@@ -125,6 +125,7 @@ public final class AppState {
     /// The feeds behind Home's arrivals, activity and handoff notice. Each is nil or empty until the server answers, and stays so
     /// when a route is not served yet (D2, D3): a missing answer is "not available", never a zero.
     public private(set) var radioPlays: [RadioPlay] = []
+    public internal(set) var fadedFavorites: [FadedFavoriteItem] = []
     public private(set) var popularityStatus: JobStatus?
     public private(set) var insightsJobStatus: JobStatus?
     public private(set) var phoneQueue: NavidromePlayQueue?
@@ -340,11 +341,13 @@ public final class AppState {
     public func loadHomeFeeds() async {
         guard let session else { return }
         async let plays = Self.attempt { try await session.librarian?.radioPlays(limit: Self.heardLimit) }
+        async let faded = Self.attempt { try await session.librarian?.fadedFavorites(limit: HomeRediscovery.fadedFavoritesLimit) }
         async let popularity = Self.attempt { try await session.librarian?.popularityStatus() }
         async let insightsJob = Self.attempt { try await session.librarian?.insightsRefreshStatus() }
         async let queue = Self.attempt { try await session.navidrome?.playQueue() }
         async let random = Self.attempt { try await session.navidrome?.randomSongs(count: 50) }
         radioPlays = await plays ?? []
+        fadedFavorites = await faded?.items ?? []
         popularityStatus = await popularity
         insightsJobStatus = await insightsJob
         phoneQueue = await queue ?? nil

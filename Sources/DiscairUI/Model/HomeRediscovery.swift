@@ -1,3 +1,4 @@
+import DiscairLibrarian
 import DiscairNavidrome
 import Foundation
 
@@ -519,13 +520,27 @@ enum HomeRediscovery {
     }
 
     /// Picks up to `limit` faded-favorite albums for the spotlight card (index 0) and runners-up (indices 1–3).
+    /// When `serverItems` from `GET /api/insights/faded-favorites` match owned albums in `albums`, prefers those
+    /// true time-windowed counts (e.g. `"28 plays in October · quiet 4 wk"`), falling back seamlessly to the
+    /// Navidrome lifetime heuristic when offline or empty.
     static func fadedFavorites(
         albums: [NavidromeAlbum],
+        serverItems: [FadedFavoriteItem] = [],
         limit: Int = fadedFavoritesLimit,
         now: Date,
         calendar: Calendar = .current
     ) -> [FadedFavoriteSpot] {
         guard limit > 0 else { return [] }
+        if !serverItems.isEmpty {
+            let albumsByID = Dictionary(albums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let matched = serverItems.compactMap { item -> FadedFavoriteSpot? in
+                guard let album = albumsByID[item.albumID] else { return nil }
+                return serverFadedSpot(item: item, album: album)
+            }
+            if !matched.isEmpty {
+                return Array(matched.prefix(limit))
+            }
+        }
         return sortedFadedFavoriteAlbums(albums, now: now, calendar: calendar)
             .prefix(limit)
             .map { album in
@@ -554,5 +569,37 @@ enum HomeRediscovery {
                     subtitle: rowSubtitle
                 )
             }
+    }
+
+    private static func serverFadedSpot(item: FadedFavoriteItem, album: NavidromeAlbum) -> FadedFavoriteSpot {
+        let artist = album.artist?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fallbackArtist = item.artist.trimmingCharacters(in: .whitespacesAndNewlines)
+        let artistName = (artist?.isEmpty == false) ? artist! : (!fallbackArtist.isEmpty ? fallbackArtist : "Unknown Artist")
+
+        let playPart: String
+        let month = item.peakMonth.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !month.isEmpty, item.peakMonthPlays > 0 {
+            playPart = "\(countLabel(item.peakMonthPlays, singular: "play", plural: "plays")) in \(month)"
+        } else {
+            playPart = countLabel(item.plays, singular: "play", plural: "plays")
+        }
+
+        let quietAgo = item.daysQuiet == 0 ? "today" : "\(shortAge(days: item.daysQuiet)) ago"
+        let quietShort = "quiet \(shortAge(days: item.daysQuiet))"
+
+        var spotlightParts: [String] = [artistName]
+        let year = album.year ?? item.year
+        if let year, year > 0 {
+            spotlightParts.append(String(year))
+        }
+        spotlightParts.append("\(playPart) · \(quietShort)")
+
+        return FadedFavoriteSpot(
+            id: album.id,
+            album: album,
+            quietAgo: quietAgo,
+            spotlightSubtitle: spotlightParts.joined(separator: " · "),
+            subtitle: "\(artistName) · \(playPart) · \(quietShort)"
+        )
     }
 }
