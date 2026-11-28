@@ -690,3 +690,187 @@ private struct CrateDiggerRow: View {
         .onHover { isHovered = $0 }
     }
 }
+
+/// Heavy rotation, gone quiet (Option B, Left Bento): spotlight card for 1 faded favorite
+/// plus up to 3 compact runner-up rows.
+/// Mockups: `docs/design/macos-home-rediscovery/mockups.html` (`renderOptionB()`).
+struct HomeFadedFavoritesSection: View {
+    let state: AppState
+
+    var body: some View {
+        let albums = state.library.allNavidromeAlbums
+        if albums.isEmpty {
+            EmptyView()
+        } else {
+            let spots = HomeRediscovery.fadedFavorites(albums: albums, now: Date())
+            if let spotlight = spots.first {
+                let spotlightItem = HomeCovers.item(spotlight.album)
+                let runnersUp = Array(spots.dropFirst())
+
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(alignment: .center, spacing: CU.Space.s) {
+                        Text("HEAVY ROTATION, GONE QUIET")
+                            .font(.system(size: 11, weight: .bold))
+                            .tracking(0.6)
+                            .foregroundStyle(CU.accentStrong)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer(minLength: CU.Space.s)
+                        if !spotlight.quietAgo.isEmpty {
+                            Text(spotlight.quietAgo)
+                                .font(.system(size: 12))
+                                .foregroundStyle(CU.textSecondary)
+                        }
+                    }
+
+                    HStack(alignment: .center, spacing: 16) {
+                        Button {
+                            state.open(album: spotlightItem)
+                        } label: {
+                            CoverView(album: spotlightItem, px: 240)
+                                .frame(width: 96, height: 96)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .shadow(color: CU.shadowInk.opacity(0.16), radius: 12, y: 4)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Open \(spotlightItem.title)")
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Button {
+                                state.open(album: spotlightItem)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(spotlightItem.title)
+                                        .font(.system(size: 18, weight: .bold))
+                                        .foregroundStyle(CU.text)
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.leading)
+                                    Text(spotlight.spotlightSubtitle)
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(CU.textSecondary)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(spotlightItem.title), \(spotlight.spotlightSubtitle)")
+
+                            HStack(spacing: 8) {
+                                Button {
+                                    state.playAlbum(spotlightItem)
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "play.fill")
+                                            .font(.system(size: 11, weight: .semibold))
+                                        Text("Play album")
+                                            .font(.system(size: 12, weight: .semibold))
+                                    }
+                                    .foregroundStyle(CU.onAccent)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 6)
+                                    .background(CU.accent, in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Play \(spotlightItem.title)")
+
+                                Button {
+                                    state.queueAlbum(spotlightItem)
+                                } label: {
+                                    Text("Queue")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(CU.text)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6)
+                                        .background(CU.bgFillOnPanel, in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Queue \(spotlightItem.title)")
+                            }
+                            .padding(.top, 8)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    if !runnersUp.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Rectangle()
+                                .fill(CU.separator)
+                                .frame(height: 1)
+
+                            Text("Also quiet lately")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(CU.textSecondary)
+                                .padding(.top, 4)
+
+                            ForEach(runnersUp) { entry in
+                                let item = HomeCovers.item(entry.album)
+                                FadedFavoriteRunnerUpRow(
+                                    item: item,
+                                    subtitle: entry.subtitle,
+                                    onOpen: { state.open(album: item) },
+                                    onPlay: { state.playAlbum(item) }
+                                )
+                            }
+                        }
+                        .padding(.top, 2)
+                    }
+                }
+                .padding(20)
+                .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .environment(\.cuInPanel, true)
+                .accessibilityElement(children: .contain)
+            } else {
+                EmptyView()
+            }
+        }
+    }
+}
+
+private struct FadedFavoriteRunnerUpRow: View {
+    let item: AlbumItem
+    let subtitle: String
+    let onOpen: () -> Void
+    let onPlay: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onOpen) {
+                HStack(spacing: 10) {
+                    CoverView(album: item, px: 96)
+                        .frame(width: 32, height: 32)
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(item.title)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(CU.text)
+                            .lineLimit(1)
+                        Text(subtitle)
+                            .font(.system(size: 11))
+                            .foregroundStyle(CU.textSecondary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(item.title), \(subtitle)")
+
+            Button(action: onPlay) {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(CU.text)
+                    .frame(width: 28, height: 28)
+                    .background(CU.bgFillOnPanel, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .opacity(isHovered ? 1 : 0.7)
+            .animation(.easeInOut(duration: 0.15), value: isHovered)
+            .accessibilityLabel("Play \(item.title)")
+        }
+        .padding(.vertical, 4)
+        .onHover { isHovered = $0 }
+    }
+}

@@ -57,7 +57,7 @@ struct CupertinoHome: View {
     }
 
     /// Notice, marquee, radio card, New on the shelf, Rediscover your library, Artists you haven't visited,
-    /// Songs from the back catalog, Crate digger, summary line, Liner note.
+    /// Songs from the back catalog, Crate digger, Heavy rotation gone quiet, summary line, Liner note.
     @ViewBuilder private var page: some View {
         notice
         marquee
@@ -67,6 +67,7 @@ struct CupertinoHome: View {
         HomeUnvisitedArtistsSection(state: state, stacked: stacked)
         HomeBackCatalogSongsSection(state: state, stacked: stacked)
         HomeCrateDiggerSection(state: state, selectedPromptID: selectedPromptID)
+        HomeFadedFavoritesSection(state: state)
         HomeSummaryLine(state: state, stacked: stacked)
         // Draws nothing until today's picture is found; kept from the earlier Home.
         if state.library.isLive { LinerNoteCard(albums: state.visible(state.library.missing)) }
