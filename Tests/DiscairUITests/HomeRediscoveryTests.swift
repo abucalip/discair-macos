@@ -76,15 +76,19 @@ import Testing
 
     private static func album(
         id: String,
+        artist: String? = nil,
+        artistId: String? = nil,
         createdDaysAgo: Int? = nil,
         playedDaysAgo: Int? = nil,
         playCount: Int? = nil
     ) -> NavidromeAlbum {
+        let artistName = artist ?? "Artist \(id)"
+        let resolvedArtistId = artistId ?? "ar-\(id)"
         var fields = [
             #""id":"\#(id)""#,
             #""name":"Album \#(id)""#,
-            #""artist":"Artist \#(id)""#,
-            #""artistId":"ar-\#(id)""#,
+            #""artist":"\#(artistName)""#,
+            #""artistId":"\#(resolvedArtistId)""#,
             #""coverArt":"al-\#(id)""#,
             #""year":2020"#,
             #""genre":"Electronic""#,
@@ -196,5 +200,65 @@ import Testing
 
         let d = Self.album(id: "d", createdDaysAgo: 400, playedDaysAgo: 240, playCount: 3)
         #expect(HomeRediscovery.shelfAlbumStatus(d, promptID: "dusty", now: Self.now, calendar: Self.utc) == "Last played 8 mo ago")
+    }
+
+    // MARK: Slice 3 — Artists you haven't visited
+
+    @Test func unvisitedArtistsAggregatesByArtistAndRespectsRecencyCutoff() {
+        let albums: [NavidromeAlbum] = [
+            // Recent artist (played 10 days ago on one album, 90 on another) -> excluded
+            Self.album(id: "rec-1", artist: "Recent Artist", artistId: "ar-rec", createdDaysAgo: 200, playedDaysAgo: 90, playCount: 4),
+            Self.album(id: "rec-2", artist: "Recent Artist", artistId: "ar-rec", createdDaysAgo: 200, playedDaysAgo: 10, playCount: 2),
+            // Boundary: played 29 days ago -> excluded
+            Self.album(id: "b29", artist: "Day 29 Artist", artistId: "ar-29", createdDaysAgo: 100, playedDaysAgo: 29, playCount: 3),
+            // Boundary: played 30 days ago -> included
+            Self.album(id: "b30", artist: "Day 30 Artist", artistId: "ar-30", createdDaysAgo: 100, playedDaysAgo: 30, playCount: 3),
+            // Multi-album played 42 days ago (6 wk) -> included and preferred over single-album artists
+            Self.album(id: "m-1", artist: "Boards of Canada", artistId: "ar-boc", createdDaysAgo: 300, playedDaysAgo: 90, playCount: 5),
+            Self.album(id: "m-2", artist: "Boards of Canada", artistId: "ar-boc", createdDaysAgo: 250, playedDaysAgo: 42, playCount: 12),
+            // Multi-album unplayed, added 90 days ago (3 mo) -> included with Added status
+            Self.album(id: "u-1", artist: "Grouper", artistId: "ar-grp", createdDaysAgo: 120, playCount: 0),
+            Self.album(id: "u-2", artist: "Grouper", artistId: "ar-grp", createdDaysAgo: 90, playCount: 0),
+            Self.album(id: "u-3", artist: "Grouper", artistId: "ar-grp", createdDaysAgo: 150, playCount: 0),
+            // Unplayed, added 20 days ago -> excluded
+            Self.album(id: "new-1", artist: "Too New", artistId: "ar-new", createdDaysAgo: 20, playCount: 0),
+            // Plays > 0 but missing played timestamp -> excluded honestly
+            Self.album(id: "nodate-1", artist: "No Date", artistId: "ar-nd", createdDaysAgo: 200, playCount: 4),
+        ]
+
+        let result = HomeRediscovery.unvisitedArtists(albums: albums, now: Self.now, calendar: Self.utc)
+
+        #expect(result.map(\.name) == ["Grouper", "Boards of Canada", "Day 30 Artist"])
+
+        let grouper = result[0]
+        #expect(grouper.albumCount == 3)
+        #expect(grouper.status == "Added 3 mo ago · 3 albums")
+
+        let boc = result[1]
+        #expect(boc.albumCount == 2)
+        #expect(boc.representativeAlbum.id == "m-2")
+        #expect(boc.status == "Quiet 6 wk · 2 albums")
+
+        let day30 = result[2]
+        #expect(day30.albumCount == 1)
+        #expect(day30.status == "Quiet 4 wk · 1 album")
+    }
+
+    @Test func unvisitedArtistsCapsAtLimitAndPrefersMultiAlbumArtists() {
+        var albums: [NavidromeAlbum] = [
+            // Single-album artist quiet for 500 days
+            Self.album(id: "single-old", artist: "Solo Old", artistId: "ar-solo", createdDaysAgo: 600, playedDaysAgo: 500, playCount: 2),
+        ]
+        // 6 multi-album artists quiet for 40..90 days
+        for i in 1...6 {
+            albums.append(Self.album(id: "ma-\(i)-a", artist: "Multi \(i)", artistId: "ar-m\(i)", createdDaysAgo: 200, playedDaysAgo: 35 + i, playCount: 2))
+            albums.append(Self.album(id: "ma-\(i)-b", artist: "Multi \(i)", artistId: "ar-m\(i)", createdDaysAgo: 200, playedDaysAgo: 80 + i, playCount: 1))
+        }
+
+        let result = HomeRediscovery.unvisitedArtists(albums: albums, now: Self.now, calendar: Self.utc)
+
+        #expect(result.count == 6)
+        #expect(result.allSatisfy { $0.albumCount == 2 })
+        #expect(!result.contains(where: { $0.name == "Solo Old" }))
     }
 }

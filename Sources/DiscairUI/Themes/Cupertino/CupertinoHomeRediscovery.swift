@@ -243,3 +243,107 @@ private struct RediscoveryShelfTile: View {
         .onHover { isHovered = $0 }
     }
 }
+
+/// Artists you haven't visited (Option C, Module 1): 6-up circular artist portraits with owned-mix play.
+/// Mockups: `docs/design/macos-home-rediscovery/mockups.html` (`renderOptionC()`).
+struct HomeUnvisitedArtistsSection: View {
+    let state: AppState
+    let stacked: Bool
+
+    var body: some View {
+        let artists = HomeRediscovery.unvisitedArtists(
+            albums: state.library.allNavidromeAlbums,
+            now: Date()
+        )
+        if artists.isEmpty {
+            EmptyView()
+        } else {
+            VStack(alignment: .leading, spacing: CU.Space.m) {
+                HomeShelfHeader(
+                    title: "Artists you haven't visited",
+                    subtitle: "Tap to start an owned mix",
+                    buttonTitle: "All artists"
+                ) {
+                    state.libraryTab = .artists
+                    state.screen = .library
+                }
+
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: CU.Space.m, alignment: .top), count: stacked ? 3 : 6),
+                    alignment: .leading,
+                    spacing: CU.Space.m
+                ) {
+                    ForEach(artists) { artist in
+                        UnvisitedArtistTile(
+                            artist: artist,
+                            onOpen: { state.openArtist(named: artist.name) },
+                            onPlay: { state.playAlbums(artist.albums.map(HomeCovers.item), shuffle: true) }
+                        )
+                    }
+                }
+            }
+            .accessibilityElement(children: .contain)
+        }
+    }
+}
+
+private struct UnvisitedArtistTile: View {
+    let artist: HomeRediscovery.UnvisitedArtist
+    let onOpen: () -> Void
+    let onPlay: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        VStack(alignment: .center, spacing: 6) {
+            ZStack {
+                Button(action: onOpen) {
+                    CoverView(album: HomeCovers.item(artist.representativeAlbum), px: 240)
+                        .clipShape(Circle())
+                        .shadow(color: CU.shadowInk.opacity(0.16), radius: 12, y: 4)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(artist.name), \(artist.status)")
+
+                ZStack {
+                    Circle()
+                        .fill(Color.black.opacity(0.35))
+                        .allowsHitTesting(false)
+                    Button(action: onPlay) {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(CU.onAccent)
+                            .frame(width: 36, height: 36)
+                            .background(CU.accent, in: Circle())
+                            .shadow(color: CU.shadowInk.opacity(0.25), radius: 6, y: 2)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Play \(artist.name) mix")
+                }
+                .opacity(isHovered ? 1 : 0)
+                .animation(.easeInOut(duration: 0.15), value: isHovered)
+            }
+            .padding(.horizontal, 4)
+            .onHover { isHovered = $0 }
+
+            Button(action: onOpen) {
+                VStack(alignment: .center, spacing: 2) {
+                    Text(artist.name)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(CU.text)
+                        .lineLimit(1)
+                    Text(artist.status)
+                        .font(.system(size: 11))
+                        .foregroundStyle(CU.textSecondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}

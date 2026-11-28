@@ -11,6 +11,7 @@ enum HomeRediscovery {
     static let fadedPlayCountMinimum = 5
     static let fadedWindowDays = 21...120
     static let dustyQuietMinimumDays = 180
+    static let unvisitedArtistMinimumDays = 30
     static let shelfLimit = 6
     static let collageLimit = 4
 
@@ -54,6 +55,7 @@ enum HomeRediscovery {
         let name: String
         let albumCount: Int
         let representativeAlbum: NavidromeAlbum
+        let albums: [NavidromeAlbum]
         let status: String
     }
 
@@ -250,5 +252,113 @@ enum HomeRediscovery {
                 albums: randomShelf
             ),
         ]
+    }
+
+    // MARK: Slice 3 — Artists you haven't visited
+
+    /// Aggregates owned albums by artist and selects up to `limit` artists unvisited for 30+ days,
+    /// preferring artists with 2+ owned albums.
+    static func unvisitedArtists(
+        albums: [NavidromeAlbum],
+        limit: Int = shelfLimit,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> [UnvisitedArtist] {
+        struct Group {
+            let id: String
+            var name: String
+            var albums: [NavidromeAlbum]
+        }
+
+        var groups: [String: Group] = [:]
+        for album in albums {
+            let trimmedID = album.artistId?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let trimmedName = album.artist?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !trimmedID.isEmpty || !trimmedName.isEmpty else { continue }
+
+            let key = !trimmedID.isEmpty ? "id:\(trimmedID)" : "name:\(trimmedName.lowercased())"
+            let displayName = !trimmedName.isEmpty ? trimmedName : "Unknown Artist"
+            if var existing = groups[key] {
+                if existing.name == "Unknown Artist", !trimmedName.isEmpty {
+                    existing.name = trimmedName
+                }
+                existing.albums.append(album)
+                groups[key] = existing
+            } else {
+                groups[key] = Group(id: key, name: displayName, albums: [album])
+            }
+        }
+
+        struct Candidate {
+            let artist: UnvisitedArtist
+            let quietDays: Int
+        }
+
+        let candidates: [Candidate] = groups.values.compactMap { group in
+            let sortedAlbums = group.albums.sorted { a, b in
+                let aHasCover = !(a.coverArt ?? "").isEmpty
+                let bHasCover = !(b.coverArt ?? "").isEmpty
+                if aHasCover != bHasCover { return aHasCover }
+                let pa = a.playCount ?? 0, pb = b.playCount ?? 0
+                if pa != pb { return pa > pb }
+                let ya = a.year ?? 0, yb = b.year ?? 0
+                if ya != yb { return ya > yb }
+                return a.id < b.id
+            }
+            guard let representative = sortedAlbums.first else { return nil }
+
+            let mostRecentPlayed = sortedAlbums
+                .compactMap { parseDate($0.played) }
+                .filter { daysElapsed(since: $0, relativeTo: now, calendar: calendar) != nil }
+                .max()
+
+            let mostRecentCreated = sortedAlbums
+                .compactMap { parseDate($0.created) }
+                .filter { daysElapsed(since: $0, relativeTo: now, calendar: calendar) != nil }
+                .max()
+
+            let totalPlays = sortedAlbums.reduce(0) { $0 + ($1.playCount ?? 0) }
+            let countText = countLabel(sortedAlbums.count, singular: "album", plural: "albums")
+
+            let quietDays: Int
+            let status: String
+            if let played = mostRecentPlayed,
+               let days = daysElapsed(since: played, relativeTo: now, calendar: calendar),
+               days >= unvisitedArtistMinimumDays {
+                quietDays = days
+                status = "Quiet \(shortAge(days: days)) · \(countText)"
+            } else if mostRecentPlayed == nil,
+                      totalPlays == 0,
+                      let created = mostRecentCreated,
+                      let days = daysElapsed(since: created, relativeTo: now, calendar: calendar),
+                      days >= unvisitedArtistMinimumDays {
+                quietDays = days
+                status = "Added \(shortAge(days: days)) ago · \(countText)"
+            } else {
+                return nil
+            }
+
+            let artist = UnvisitedArtist(
+                id: group.id,
+                name: group.name,
+                albumCount: sortedAlbums.count,
+                representativeAlbum: representative,
+                albums: sortedAlbums,
+                status: status
+            )
+            return Candidate(artist: artist, quietDays: quietDays)
+        }
+
+        return candidates
+            .sorted { a, b in
+                let aMulti = a.artist.albumCount >= 2
+                let bMulti = b.artist.albumCount >= 2
+                if aMulti != bMulti { return aMulti }
+                if a.quietDays != b.quietDays { return a.quietDays > b.quietDays }
+                if a.artist.albumCount != b.artist.albumCount { return a.artist.albumCount > b.artist.albumCount }
+                return a.artist.id < b.artist.id
+            }
+            .prefix(max(0, limit))
+            .map(\.artist)
     }
 }
