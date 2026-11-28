@@ -37,33 +37,53 @@ public final class RelatedModel {
     /// Albums of an artist the library does not hold (unowned artist page).
     public private(set) var artistAlbums: [AlbumItem] = []
 
-    public func loadAlbum(_ album: AlbumItem, librarian: LibrarianClient?) async {
+    public func loadAlbum(_ album: AlbumItem, librarian: LibrarianClient?, onTracks: (@MainActor ([RelatedTrack]) -> Void)? = nil) async {
         let key = "album|\(album.artist.lowercased())|\(album.title.lowercased())"
         guard let librarian else { clear(); return }
         if loadedFor == key, !incomplete { return }
         if loadedFor != key { clear() }
         loadedFor = key; loading = true; incomplete = false
         defer { loading = false; if Task.isCancelled { loadedFor = nil } }
+        let year: Int? = album.year > 0 ? album.year : nil
         for attempt in 1...Self.attempts {
-            guard let page = await ask({ try await librarian.albumPage(artist: album.artist, album: album.title) }) else {
-                if attempt == Self.attempts { incomplete = true }
-                else { try? await Task.sleep(for: retryPause) }
-                if Task.isCancelled { return }
-                continue
-            }
-            guard !Task.isCancelled, loadedFor == key else { return }
-            if !page.similarArtists.isEmpty { artists = Self.cleaned(page.similarArtists) }
-            if !page.similarAlbums.isEmpty {
-                albums = page.similarAlbums.enumerated().map { i, a in
-                    AlbumItem(id: 7000 + i, title: a.name, artist: a.artist, year: a.year ?? 0, genre: "", format: "", owned: false, hue: LibraryModel.hue(for: a.name))
+            var latest: AlbumPageRelated?
+            var failed = false
+            do {
+                for try await page in librarian.albumPageStream(artist: album.artist, album: album.title, year: year, mbid: album.releaseGroupMBID) {
+                    guard !Task.isCancelled, loadedFor == key else { return }
+                    lastError = nil
+                    latest = page
+                    applyAlbumPage(page, onTracks: onTracks)
                 }
+            } catch {
+                failed = true
+                lastError = ((error as? DiscairError)?.summary) ?? "The Librarian did not answer."
             }
-            if !page.tracks.isEmpty { tracks = page.tracks }
-            if let rg = page.releaseGroupMBID { releaseGroupMBID = rg }
-            if !page.partial { incomplete = false; return }
+            if Task.isCancelled || loadedFor != key { return }
+            if let page = latest, !failed, !page.partial {
+                incomplete = false
+                return
+            }
             incomplete = true
-            if attempt < Self.attempts { try? await Task.sleep(for: retryPause); if Task.isCancelled { return } }
+            if attempt < Self.attempts {
+                try? await Task.sleep(for: retryPause)
+                if Task.isCancelled || loadedFor != key { return }
+            }
         }
+    }
+
+    private func applyAlbumPage(_ page: AlbumPageRelated, onTracks: (@MainActor ([RelatedTrack]) -> Void)?) {
+        if !page.similarArtists.isEmpty { artists = Self.cleaned(page.similarArtists) }
+        if !page.similarAlbums.isEmpty {
+            albums = page.similarAlbums.enumerated().map { i, a in
+                AlbumItem(id: 7000 + i, title: a.name, artist: a.artist, year: a.year ?? 0, genre: "", format: "", owned: false, hue: LibraryModel.hue(for: a.name))
+            }
+        }
+        if !page.tracks.isEmpty {
+            tracks = page.tracks
+            onTracks?(page.tracks)
+        }
+        if let rg = page.releaseGroupMBID { releaseGroupMBID = rg }
     }
 
     public func loadArtist(name: String, remoteID: String?, librarian: LibrarianClient?) async {

@@ -337,10 +337,63 @@ public struct LibrarianClient: Sendable {
 
     /// The related parts of an album page (`GET /api/albums/{artist_key}/{album_key}`, JSON form): similar artists, similar
     /// albums the library lacks, and the track list for an album the library does not hold.
-    public func albumPage(artist: String, album: String) async throws -> AlbumPageRelated {
-        let path = "api/albums/\(Self.key(artist))/\(Self.key(album))?" + Self.nameQuery(artist: artist, name: album)
+    public func albumPage(artist: String, album: String, year: Int? = nil, mbid: String? = nil) async throws -> AlbumPageRelated {
+        let path = Self.albumPagePath(artist: artist, album: album, year: year, mbid: mbid)
         let (data, http) = try await authedSend("GET", path, body: nil)
         return try decode(AlbumPageEnvelope.self, data, http).related
+    }
+
+    /// Streams the album page over SSE (`Accept: text/event-stream`), yielding the accumulated `AlbumPageRelated` as each
+    /// section (`album`, `tracks`, `similar_artists`, `similar_albums`) and `done` arrive. Falls back to JSON if the
+    /// server or transport returns a single JSON body.
+    public func albumPageStream(artist: String, album: String, year: Int? = nil, mbid: String? = nil) -> AsyncThrowingStream<AlbumPageRelated, Error> {
+        let path = Self.albumPagePath(artist: artist, album: album, year: year, mbid: mbid)
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    let (events, http) = try await authedStream("GET", path)
+                    if let failure = failure(http, Data()) {
+                        continuation.finish(throwing: failure)
+                        return
+                    }
+                    var page = AlbumPageRelated()
+                    let decoder = JSONDecoder()
+                    for try await ev in events {
+                        let data = Data(ev.data.utf8)
+                        switch ev.event {
+                        case "section":
+                            page.apply(sectionData: data, decoder: decoder)
+                            continuation.yield(page)
+                        case "done":
+                            page.apply(doneData: data, decoder: decoder)
+                            continuation.yield(page)
+                        case "capabilities":
+                            break
+                        default:
+                            if ev.event == nil, let envelope = try? decoder.decode(AlbumPageEnvelope.self, from: data) {
+                                page = envelope.related
+                                continuation.yield(page)
+                            }
+                        }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: ErrorMapping.map(error, tailscaleHint: tailscaleHint()))
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    static func albumPagePath(artist: String, album: String, year: Int? = nil, mbid: String? = nil) -> String {
+        let artistKey = key(artist)
+        let albumKey = key(album)
+        let safeArtist = artistKey.isEmpty ? "_" : artistKey
+        let safeAlbum = albumKey.isEmpty ? "_" : albumKey
+        var q = nameQuery(artist: artist, name: album)
+        if let year, year > 0 { q += "&year=\(year)" }
+        if let mbid, !mbid.isEmpty { q += "&mbid=\(enc(mbid))" }
+        return "api/albums/\(safeArtist)/\(safeAlbum)?\(q)"
     }
 
     /// Similar artists for an artist page (`GET /api/artists/{key}`, JSON form). The server marks which the library holds.
@@ -466,7 +519,20 @@ public struct LibrarianClient: Sendable {
         return (data, http)
     }
 
-    private func send(_ method: String, _ path: String, body: Data?, contentType: String = "application/json") async throws -> (Data, HTTPURLResponse) {
+    private func authedStream(_ method: String, _ path: String) async throws -> (AsyncThrowingStream<ServerSentEvent, Error>, HTTPURLResponse) {
+        let req = makeRequest(method, path, body: nil, contentType: "application/json", accept: "text/event-stream")
+        var (events, http): (AsyncThrowingStream<ServerSentEvent, Error>, HTTPURLResponse)
+        do { (events, http) = try await transport.stream(req) }
+        catch { throw ErrorMapping.map(error, tailscaleHint: tailscaleHint()) }
+        if http.statusCode == 401 {
+            try await login()
+            do { (events, http) = try await transport.stream(req) }
+            catch { throw ErrorMapping.map(error, tailscaleHint: tailscaleHint()) }
+        }
+        return (events, http)
+    }
+
+    private func makeRequest(_ method: String, _ path: String, body: Data?, contentType: String, accept: String) -> URLRequest {
         let parts = path.split(separator: "?", maxSplits: 1).map(String.init)
         var comps = URLComponents(url: base, resolvingAgainstBaseURL: false)!
         // The path is already percent-encoded (page keys carry %20); setting `path` would encode the % again.
@@ -474,7 +540,7 @@ public struct LibrarianClient: Sendable {
         if parts.count > 1 { comps.percentEncodedQuery = parts[1] }
         var request = URLRequest(url: comps.url!)
         request.httpMethod = method
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(accept, forHTTPHeaderField: "Accept")
         if let body {
             request.httpBody = body
             request.setValue(contentType, forHTTPHeaderField: "Content-Type")
@@ -484,6 +550,11 @@ public struct LibrarianClient: Sendable {
         // A popularity fill makes up to five ListenBrainz batch calls in a row, each with its own 30 s limit on the server, so the
         // 30 s default cut the app off while the server was still working and the fill read as failed.
         if parts[0].hasSuffix("popularity/fill") { request.timeoutInterval = 200 }
+        return request
+    }
+
+    private func send(_ method: String, _ path: String, body: Data?, contentType: String = "application/json") async throws -> (Data, HTTPURLResponse) {
+        let request = makeRequest(method, path, body: body, contentType: contentType, accept: "application/json")
         do { return try await transport.send(request) }
         catch { throw ErrorMapping.map(error, tailscaleHint: tailscaleHint()) }
     }

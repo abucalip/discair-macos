@@ -105,7 +105,7 @@ struct AlbumRelatedGrids: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onChange(of: state.selectedAlbum.id) { _, _ in salt = .random(in: 0...UInt64.max) }
+        .onChange(of: "\(state.selectedAlbum.id)|\(state.selectedAlbum.remoteID ?? "")|\(state.selectedAlbum.artist)|\(state.selectedAlbum.title)") { _, _ in salt = .random(in: 0...UInt64.max) }
     }
 
     private func box<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {

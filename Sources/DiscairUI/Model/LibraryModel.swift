@@ -244,14 +244,20 @@ public final class LibraryModel {
                 TrackItem(id: $0.offset, title: $0.element, duration: "", format: "", owned: false, playing: false)
             }
             // A pick (or a similar album) with no suggested songs: the server lists the album's songs from public sources.
-            if tracks.isEmpty, let librarian {
-                let listed: [RelatedTrack]
-                if let related, !related.tracks.isEmpty { listed = related.tracks }
-                else { listed = (try? await librarian.albumPage(artist: album.artist, album: album.title))?.tracks ?? [] }
-                tracks = listed.enumerated().map {
-                    TrackItem(id: $0.offset, title: $0.element.title, duration: Self.clock($0.element.durationSeconds), format: "", owned: false, playing: false)
-                }
+            if let related, !related.tracks.isEmpty {
+                showRelatedTracks(related.tracks)
+            } else if tracks.isEmpty, let librarian {
+                let year: Int? = album.year > 0 ? album.year : nil
+                let listed = (try? await librarian.albumPage(artist: album.artist, album: album.title, year: year, mbid: album.releaseGroupMBID))?.tracks ?? []
+                showRelatedTracks(listed)
             }
+        }
+    }
+
+    public func showRelatedTracks(_ listed: [RelatedTrack]) {
+        guard !listed.isEmpty else { return }
+        tracks = listed.enumerated().map {
+            TrackItem(id: $0.offset, title: $0.element.title, duration: Self.clock($0.element.durationSeconds), format: "", owned: false, playing: false)
         }
     }
 
