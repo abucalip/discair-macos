@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discair macOS — Home Library Rediscovery Mockups</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Discair Cupertino Day & Night palettes (from CupertinoPalette.swift) */
+    .cu-day {
+      --cu-content: #FFFFFF;
+      --cu-panel: #F5F5F7;
+      --cu-fill: #ECECF0;
+      --cu-fill-panel: #E6E6EB;
+      --cu-text: #1D1D1F;
+      --cu-text-2: #636368;
+      --cu-text-3: #8E8E93;
+      --cu-sep: #E5E5EA;
+      --cu-accent: #D61F4A;
+      --cu-accent-strong: #C8163F;
+      --cu-accent-tint: #FCE8EC;
+      --cu-on-accent: #FFFFFF;
+      --cu-shadow: rgba(0, 0, 0, 0.14);
+    }
+    .cu-night {
+      --cu-content: #0B0B0D;
+      --cu-panel: #151518;
+      --cu-fill: #202025;
+      --cu-fill-panel: #26262B;
+      --cu-text: #F2F2F4;
+      --cu-text-2: #9E9EA7;
+      --cu-text-3: #6E6E78;
+      --cu-sep: #27272C;
+      --cu-accent: #FF7A8F;
+      --cu-accent-strong: #FF7A8F;
+      --cu-accent-tint: rgba(255, 122, 143, 0.16);
+      --cu-on-accent: #0B0B0D;
+      --cu-shadow: rgba(0, 0, 0, 0.45);
+    }
+    .cu-window {
+      background: var(--cu-content);
+      color: var(--cu-text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+    }
+    .cu-panel { background: var(--cu-panel); }
+    .cu-fill { background: var(--cu-fill); }
+    .cu-text { color: var(--cu-text); }
+    .cu-text-2 { color: var(--cu-text-2); }
+    .cu-text-3 { color: var(--cu-text-3); }
+    .cu-sep { border-color: var(--cu-sep); }
+    .cu-accent { color: var(--cu-accent-strong); }
+    .cu-accent-bg { background: var(--cu-accent); color: var(--cu-on-accent); }
+    .cu-accent-tint { background: var(--cu-accent-tint); color: var(--cu-accent-strong); }
+    .cover-shadow { box-shadow: 0 4px 12px var(--cu-shadow); }
+    .tile-play {
+      opacity: 0;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+    .group:hover .tile-play, .tile-play-always {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-6xl mx-auto px-5 py-6 space-y-5">
+
+    <!-- Explorer Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight">Discair macOS · Home Page Rediscovery Mockups</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          "Waiting longest" removed · 4 design concepts for resurfacing albums, artists, and songs from your library
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-xs text-[var(--muted-foreground)]">Preview theme:</span>
+        <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--card)] p-0.5 text-xs">
+          <button id="btn-day" onclick="setMode('day')" class="px-2.5 py-1 rounded-md font-medium transition">Day</button>
+          <button id="btn-night" onclick="setMode('night')" class="px-2.5 py-1 rounded-md font-medium transition">Night</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Concept Selector Tabs -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" id="concept-tabs">
+      <button onclick="setConcept('A')" data-concept="A" class="concept-tab text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider opacity-70">Option A</span>
+          <span class="text-[11px] px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">Familiar</span>
+        </div>
+        <div class="text-sm font-semibold mt-1">Time-Capsule Shelves</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Added 1–3 mo ago (filterable) + Faded favorites</div>
+      </button>
+
+      <button onclick="setConcept('B')" data-concept="B" class="concept-tab text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider opacity-70">Option B</span>
+          <span class="text-[11px] px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">Editorial</span>
+        </div>
+        <div class="text-sm font-semibold mt-1">Rediscover Deck</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-0.5">2-up split bento: Faded spotlight + Crate Digger</div>
+      </button>
+
+      <button onclick="setConcept('C')" data-concept="C" class="concept-tab text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider opacity-70">Option C</span>
+          <span class="text-[11px] px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">Mixed Media</span>
+        </div>
+        <div class="text-sm font-semibold mt-1">Library Pulse</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Circular artist strip + 2-col deep-cut songs</div>
+      </button>
+
+      <button onclick="setConcept('D')" data-concept="D" class="concept-tab text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider opacity-70">Option D</span>
+          <span class="text-[11px] px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">Compact</span>
+        </div>
+        <div class="text-sm font-semibold mt-1">Listening Prompts</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-0.5">4 collage prompt cards + 1 adaptive shelf</div>
+      </button>
+    </div>
+
+    <!-- macOS Window Preview Frame -->
+    <div id="mac-frame" class="cu-day cu-window rounded-2xl border border-[var(--border)] shadow-xl overflow-hidden transition-colors">
+      <!-- Simulated macOS Toolbar -->
+      <div class="flex items-center justify-between px-4 py-2.5 border-b cu-sep cu-panel">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-[#FF5F56] inline-block"></span>
+          <span class="w-3 h-3 rounded-full bg-[#FFBD2E] inline-block"></span>
+          <span class="w-3 h-3 rounded-full bg-[#27C93F] inline-block"></span>
+          <span class="ml-3 text-xs font-medium cu-text-2">Discair · Home</span>
+        </div>
+        <div class="text-xs cu-text-3 font-medium">Now Playing: Broadcast — Tender Buttons</div>
+        <div class="text-xs cu-text-3">Search ⌘K</div>
+      </div>
+
+      <!-- Home Scroll Content -->
+      <div class="px-8 py-6 space-y-7">
+        <!-- Existing Header -->
+        <div class="flex items-baseline justify-between">
+          <h2 class="text-[28px] font-bold tracking-tight cu-text leading-none">Home</h2>
+          <span class="text-xs cu-text-2">Saturday, 28 November</span>
+        </div>
+
+        <!-- Existing Marquee (Collapsed Context Banner) -->
+        <div class="rounded-2xl p-4 flex items-center justify-between gap-4 text-white relative overflow-hidden"
+             style="background: linear-gradient(135deg, #2d3a4b 0%, #1b222c 60%, #3b2636 100%);">
+          <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-lg shrink-0 shadow-lg" style="background: linear-gradient(135deg, #e07a5f, #3d405b);"></div>
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-widest opacity-70">Today's Pick · 1 of 6 (Existing Marquee)</div>
+              <div class="text-base font-bold leading-tight mt-0.5">Hex Enduction Hour — The Fall</div>
+              <div class="text-xs opacity-75 mt-0.5">Not in your library · Because you played Wire and Gang of Four</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="px-3 py-1.5 rounded-full bg-white text-[#C8163F] text-xs font-semibold">Get album</span>
+            <span class="px-3 py-1.5 rounded-full bg-white/15 text-xs font-medium">Save</span>
+          </div>
+        </div>
+
+        <!-- Existing "New on the shelf" (Compact Context) -->
+        <div class="space-y-3">
+          <div class="flex items-baseline justify-between">
+            <div class="flex items-baseline gap-2">
+              <h3 class="text-[17px] font-bold tracking-tight cu-text">New on the shelf</h3>
+              <span class="text-xs cu-text-2">6 recently added (existing)</span>
+            </div>
+            <span class="text-xs font-semibold cu-accent">All downloads</span>
+          </div>
+          <div class="grid grid-cols-6 gap-4 opacity-75">
+            <div class="space-y-1">
+              <div class="aspect-square rounded-lg cover-shadow" style="background: linear-gradient(135deg, #4f46e5, #06b6d4);"></div>
+              <div class="text-xs font-semibold cu-text truncate">Imaginal Disk</div>
+              <div class="text-[11px] cu-text-2 truncate">Magdalena Bay</div>
+            </div>
+            <div class="space-y-1">
+              <div class="aspect-square rounded-lg cover-shadow" style="background: linear-gradient(135deg, #f59e0b, #b45309);"></div>
+              <div class="text-xs font-semibold cu-text truncate">The New Sound</div>
+              <div class="text-[11px] cu-text-2 truncate">Geordie Greep</div>
+            </div>
+            <div class="space-y-1">
+              <div class="aspect-square rounded-lg cover-shadow" style="background: linear-gradient(135deg, #10b981, #065f46);"></div>
+              <div class="text-xs font-semibold cu-text truncate">Three</div>
+              <div class="text-[11px] cu-text-2 truncate">Four Tet</div>
+            </div>
+            <div class="space-y-1">
+              <div class="aspect-square rounded-lg cover-shadow" style="background: linear-gradient(135deg, #ec4899, #831843);"></div>
+              <div class="text-xs font-semibold cu-text truncate">Manning Fireworks</div>
+              <div class="text-[11px] cu-text-2 truncate">MJ Lenderman</div>
+            </div>
+            <div class="space-y-1">
+              <div class="aspect-square rounded-lg cover-shadow" style="background: linear-gradient(135deg, #6366f1, #312e81);"></div>
+              <div class="text-xs font-semibold cu-text truncate">Diamond Jubilee</div>
+              <div class="text-[11px] cu-text-2 truncate">Cindy Lee</div>
+            </div>
+            <div class="space-y-1">
+              <div class="aspect-square rounded-lg cover-shadow" style="background: linear-gradient(135deg, #64748b, #1e293b);"></div>
+              <div class="text-xs font-semibold cu-text truncate">No Name</div>
+              <div class="text-[11px] cu-text-2 truncate">Jack White</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Divider showing where "Waiting longest" was removed -->
+        <div class="flex items-center gap-3 py-1">
+          <div class="h-px flex-1 border-t border-dashed cu-sep"></div>
+          <span class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full cu-accent-tint">
+            New Library Rediscovery Area · Replaces "Waiting longest"
+          </span>
+          <div class="h-px flex-1 border-t border-dashed cu-sep"></div>
+        </div>
+
+        <!-- Dynamic Concept Container -->
+        <div id="concept-stage" class="space-y-7"></div>
+
+        <!-- Existing Summary Line -->
+        <div class="pt-3 border-t cu-sep flex items-center justify-between text-xs cu-text-2">
+          <span>1,482 albums in your library · 18,940 songs · 142 artists</span>
+          <span class="cu-accent font-semibold">Open Library</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Design Notes Footer -->
+    <div id="concept-notes" class="p-4 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs space-y-1.5"></div>
+  </div>
+
+  <script>
+    let currentMode = 'day';
+    let currentConcept = 'A';
+    let optionAWindow = '2mo';
+    let optionBRoll = 0;
+    let optionCRoll = 0;
+    let optionDTab = 'months';
+
+    const playSvg = `<svg viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5 ml-0.5"><path d="M4 2.5v11l9-5.5-9-5.5z"/></svg>`;
+    const shuffleSvg = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" class="w-3.5 h-3.5"><path d="M2 4.5h2.5l5 7H14M12 9.5l2 2-2 2M2 11.5h2.5l1.5-2.1M9.5 6.6L10.5 4.5H14M12 2.5l2 2-2 2"/></svg>`;
+    const plusSvg = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" class="w-3.5 h-3.5"><path d="M8 3v10M3 8h10"/></svg>`;
+
+    const DATA_A_WINDOWS = {
+      '1mo': [
+        { t: 'Sound of Silver', a: 'LCD Soundsystem', s: 'Added 4 wk ago · 1 play', g: 'linear-gradient(135deg,#94a3b8,#334155)' },
+        { t: 'Dots and Loops', a: 'Stereolab', s: 'Added 5 wk ago · unplayed', g: 'linear-gradient(135deg,#84cc16,#15803d)' },
+        { t: 'Endtroducing.....', a: 'DJ Shadow', s: 'Added 4 wk ago · 2 plays', g: 'linear-gradient(135deg,#78716c,#292524)' },
+        { t: 'Titanic Rising', a: 'Weyes Blood', s: 'Added 3 wk ago · 1 play', g: 'linear-gradient(135deg,#0284c7,#1e3a8a)' },
+        { t: 'Dummy', a: 'Portishead', s: 'Added 5 wk ago · unplayed', g: 'linear-gradient(135deg,#3b82f6,#0f172a)' },
+        { t: 'Vespertine', a: 'Björk', s: 'Added 4 wk ago · 1 play', g: 'linear-gradient(135deg,#cbd5e1,#64748b)' }
+      ],
+      '2mo': [
+        { t: 'Loveless', a: 'my bloody valentine', s: 'Added 2 mo ago · 1 play', g: 'linear-gradient(135deg,#f43f5e,#881337)' },
+        { t: 'Geogaddi', a: 'Boards of Canada', s: 'Added 2 mo ago · unplayed', g: 'linear-gradient(135deg,#ea580c,#7c2d12)' },
+        { t: 'Marquee Moon', a: 'Television', s: 'Added 9 wk ago · 2 plays', g: 'linear-gradient(135deg,#2563eb,#1e1b4b)' },
+        { t: 'Pink Moon', a: 'Nick Drake', s: 'Added 2 mo ago · 1 play', g: 'linear-gradient(135deg,#f472b6,#4c1d95)' },
+        { t: 'Remain in Light', a: 'Talking Heads', s: 'Added 10 wk ago · unplayed', g: 'linear-gradient(135deg,#dc2626,#450a0a)' },
+        { t: 'Laughing Stock', a: 'Talk Talk', s: 'Added 2 mo ago · 1 play', g: 'linear-gradient(135deg,#d97706,#451a03)' }
+      ],
+      '3mo': [
+        { t: 'Tago Mago', a: 'Can', s: 'Added 3 mo ago · 2 plays', g: 'linear-gradient(135deg,#f97316,#7f1d1d)' },
+        { t: 'Heaven or Las Vegas', a: 'Cocteau Twins', s: 'Added 3 mo ago · 1 play', g: 'linear-gradient(135deg,#a855f7,#ec4899)' },
+        { t: 'Spiderland', a: 'Slint', s: 'Added 14 wk ago · unplayed', g: 'linear-gradient(135deg,#475569,#0f172a)' },
+        { t: 'Another Green World', a: 'Brian Eno', s: 'Added 3 mo ago · 1 play', g: 'linear-gradient(135deg,#22c55e,#14532d)' },
+        { t: 'Disintegration', a: 'The Cure', s: 'Added 3 mo ago · 2 plays', g: 'linear-gradient(135deg,#312e81,#020617)' },
+        { t: 'Astral Weeks', a: 'Van Morrison', s: 'Added 13 wk ago · unplayed', g: 'linear-gradient(135deg,#ca8a04,#3f6212)' }
+      ],
+      '6mo': [
+        { t: 'Bitches Brew', a: 'Miles Davis', s: 'Added 7 mo ago · 1 play', g: 'linear-gradient(135deg,#b45309,#1c1917)' },
+        { t: 'Selected Ambient Works', a: 'Aphex Twin', s: 'Added 8 mo ago · 2 plays', g: 'linear-gradient(135deg,#e2e8f0,#475569)' },
+        { t: 'Hounds of Love', a: 'Kate Bush', s: 'Added 6 mo ago · 1 play', g: 'linear-gradient(135deg,#9333ea,#3b0764)' },
+        { t: 'Low', a: 'David Bowie', s: 'Added 9 mo ago · 1 play', g: 'linear-gradient(135deg,#f97316,#0c4a6e)' },
+        { t: 'Mezzanine', a: 'Massive Attack', s: 'Added 7 mo ago · 2 plays', g: 'linear-gradient(135deg,#18181b,#52525b)' },
+        { t: 'Blue', a: 'Joni Mitchell', s: 'Added 8 mo ago · unplayed', g: 'linear-gradient(135deg,#1d4ed8,#172554)' }
+      ]
+    };
+
+    const FADED_FAVORITES = [
+      { t: 'In Rainbows', a: 'Radiohead', s: '28 plays in Oct · quiet 4 wk', g: 'linear-gradient(135deg,#ef4444,#eab308)' },
+      { t: 'Untrue', a: 'Burial', s: '19 plays in Oct · quiet 5 wk', g: 'linear-gradient(135deg,#334155,#09090b)' },
+      { t: 'Currents', a: 'Tame Impala', s: '16 plays in Oct · quiet 3 wk', g: 'linear-gradient(135deg,#9333ea,#f43f5e)' },
+      { t: 'Discovery', a: 'Daft Punk', s: '22 plays in Sep · quiet 6 wk', g: 'linear-gradient(135deg,#0ea5e9,#1e293b)' },
+      { t: 'Blonde', a: 'Frank Ocean', s: '15 plays in Oct · quiet 4 wk', g: 'linear-gradient(135deg,#10b981,#f8fafc)' },
+      { t: 'Madvillainy', a: 'Madvillain', s: '24 plays in Sep · quiet 5 wk', g: 'linear-gradient(135deg,#52525b,#f97316)' }
+    ];
+
+    const CRATE_ROLLS = [
+      [
+        { t: 'Music Has the Right to Children', a: 'Boards of Canada', meta: '1998 · Electronic · last played 5 mo ago', g: 'linear-gradient(135deg,#0d9488,#115e59)' },
+        { t: 'Kind of Blue', a: 'Miles Davis', meta: '1959 · Jazz · last played 4 mo ago', g: 'linear-gradient(135deg,#1d4ed8,#0f172a)' },
+        { t: 'Souvlaki', a: 'Slowdive', meta: '1993 · Shoegaze · added 4 mo ago', g: 'linear-gradient(135deg,#6366f1,#312e81)' },
+        { t: 'Lift Your Skinny Fists', a: 'Godspeed You! Black Emperor', meta: '2000 · Post-Rock · last played 7 mo ago', g: 'linear-gradient(135deg,#a16207,#422006)' }
+      ],
+      [
+        { t: 'Moon Safari', a: 'Air', meta: '1998 · Downtempo · last played 6 mo ago', g: 'linear-gradient(135deg,#38bdf8,#0369a1)' },
+        { t: 'Doolittle', a: 'Pixies', meta: '1989 · Alt Rock · last played 3 mo ago', g: 'linear-gradient(135deg,#d97706,#78350f)' },
+        { t: 'Modal Soul', a: 'Nujabes', meta: '2005 · Hip-Hop · added 5 mo ago', g: 'linear-gradient(135deg,#ec4899,#4c1d95)' },
+        { t: 'Unknown Pleasures', a: 'Joy Division', meta: '1979 · Post-Punk · last played 8 mo ago', g: 'linear-gradient(135deg,#27272a,#09090b)' }
+      ]
+    ];
+
+    const DEEP_CUT_SONGS = [
+      [
+        { t: 'Everything In Its Right Place', a: 'Radiohead', al: 'Kid A', tag: 'Loved 5 wk ago', g: 'linear-gradient(135deg,#dc2626,#18181b)' },
+        { t: 'Roygbiv', a: 'Boards of Canada', al: 'MHTRTC', tag: 'Random pull', g: 'linear-gradient(135deg,#0d9488,#134e4a)' },
+        { t: 'Cherry-Coloured Funk', a: 'Cocteau Twins', al: 'Heaven or Las Vegas', tag: 'Added 3 mo ago', g: 'linear-gradient(135deg,#a855f7,#ec4899)' },
+        { t: 'Archangel', a: 'Burial', al: 'Untrue', tag: 'Loved 4 wk ago', g: 'linear-gradient(135deg,#334155,#09090b)' },
+        { t: 'All My Friends', a: 'LCD Soundsystem', al: 'Sound of Silver', tag: 'Added 2 mo ago', g: 'linear-gradient(135deg,#94a3b8,#334155)' },
+        { t: 'Alison', a: 'Slowdive', al: 'Souvlaki', tag: 'Random pull', g: 'linear-gradient(135deg,#6366f1,#1e1b4b)' }
+      ],
+      [
+        { t: 'Teardrop', a: 'Massive Attack', al: 'Mezzanine', tag: 'Loved 6 wk ago', g: 'linear-gradient(135deg,#27272a,#52525b)' },
+        { t: 'Nude', a: 'Radiohead', al: 'In Rainbows', tag: 'Loved 4 wk ago', g: 'linear-gradient(135deg,#ef4444,#eab308)' },
+        { t: 'Golden Brown', a: 'The Stranglers', al: 'La Folie', tag: 'Random pull', g: 'linear-gradient(135deg,#d97706,#451a03)' },
+        { t: 'Bachelorette', a: 'Björk', al: 'Homogenic', tag: 'Added 3 mo ago', g: 'linear-gradient(135deg,#2563eb,#7c3aed)' },
+        { t: 'La Femme d’Argent', a: 'Air', al: 'Moon Safari', tag: 'Random pull', g: 'linear-gradient(135deg,#38bdf8,#0284c7)' },
+        { t: 'Pink Moon', a: 'Nick Drake', al: 'Pink Moon', tag: 'Added 2 mo ago', g: 'linear-gradient(135deg,#f472b6,#4c1d95)' }
+      ]
+    ];
+
+    const ARTISTS_UNVISITED = [
+      { n: 'Stereolab', s: 'Quiet 6 wk · 8 albums', g: 'linear-gradient(135deg,#84cc16,#15803d)' },
+      { n: 'Miles Davis', s: 'Quiet 2 mo · 12 albums', g: 'linear-gradient(135deg,#b45309,#1c1917)' },
+      { n: 'Broadcast', s: 'Quiet 5 wk · 5 albums', g: 'linear-gradient(135deg,#ec4899,#831843)' },
+      { n: 'Aphex Twin', s: 'Quiet 3 mo · 7 albums', g: 'linear-gradient(135deg,#64748b,#0f172a)' },
+      { n: 'Kate Bush', s: 'Quiet 7 wk · 6 albums', g: 'linear-gradient(135deg,#9333ea,#3b0764)' },
+      { n: 'Brian Eno', s: 'Quiet 2 mo · 9 albums', g: 'linear-gradient(135deg,#0ea5e9,#1e3a8a)' }
+    ];
+
+    function albumTile(item) {
+      return `
+        <div class="group cursor-pointer space-y-1">
+          <div class="relative aspect-square rounded-lg cover-shadow overflow-hidden" style="background:${item.g}">
+            <button class="tile-play absolute bottom-2 right-2 w-8 h-8 rounded-full cu-accent-bg flex items-center justify-center shadow-md" title="Play album">
+              ${playSvg}
+            </button>
+          </div>
+          <div class="text-xs font-semibold cu-text truncate pt-0.5">${item.t}</div>
+          <div class="text-[11px] cu-text-2 truncate">${item.a}</div>
+          <div class="text-[11px] font-semibold cu-accent truncate">${item.s}</div>
+        </div>
+      `;
+    }
+
+    function renderOptionA() {
+      const pills = [
+        { id: '1mo', label: '1 mo ago' },
+        { id: '2mo', label: '2 mo ago' },
+        { id: '3mo', label: '3 mo ago' },
+        { id: '6mo', label: '6 mo+' }
+      ].map(p => `
+        <button onclick="optionAWindow='${p.id}'; render();"
+          class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${optionAWindow === p.id ? 'cu-accent-bg' : 'cu-fill cu-text-2'}">
+          ${p.label}
+        </button>
+      `).join('');
+
+      return `
+        <!-- Module 1: Added a few months ago -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-baseline gap-2">
+              <h3 class="text-[17px] font-bold tracking-tight cu-text">From a few months ago</h3>
+              <span class="text-xs cu-text-2">Added to your library, barely spun</span>
+            </div>
+            <div class="flex items-center gap-1.5">${pills}</div>
+          </div>
+          <div class="grid grid-cols-6 gap-4">
+            ${DATA_A_WINDOWS[optionAWindow].map(albumTile).join('')}
+          </div>
+        </div>
+
+        <!-- Module 2: Faded favorites -->
+        <div class="space-y-3">
+          <div class="flex items-baseline justify-between">
+            <div class="flex items-baseline gap-2">
+              <h3 class="text-[17px] font-bold tracking-tight cu-text">Heavy rotation, gone quiet</h3>
+              <span class="text-xs cu-text-2">Played a lot 3–6 weeks ago, not since</span>
+            </div>
+            <button class="text-xs font-semibold cu-accent flex items-center gap-1">Shuffle all</button>
+          </div>
+          <div class="grid grid-cols-6 gap-4">
+            ${FADED_FAVORITES.map(albumTile).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOptionB() {
+      const crates = CRATE_ROLLS[optionBRoll % CRATE_ROLLS.length];
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Left Bento: Faded Favorite Spotlight -->
+          <div class="cu-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider cu-accent">Heavy rotation, gone quiet</span>
+              <span class="text-xs cu-text-2">4 weeks ago</span>
+            </div>
+            <div class="flex items-center gap-4">
+              <div class="w-24 h-24 rounded-xl cover-shadow shrink-0" style="background: linear-gradient(135deg,#ef4444,#eab308);"></div>
+              <div class="min-w-0 space-y-1">
+                <div class="text-lg font-bold cu-text leading-tight">In Rainbows</div>
+                <div class="text-xs cu-text-2">Radiohead · 2007 · 28 plays in October</div>
+                <div class="flex items-center gap-2 pt-2">
+                  <button class="px-3.5 py-1.5 rounded-full cu-accent-bg text-xs font-semibold flex items-center gap-1.5">
+                    ${playSvg} Play album
+                  </button>
+                  <button class="px-3 py-1.5 rounded-full cu-fill cu-text text-xs font-semibold">Queue</button>
+                </div>
+              </div>
+            </div>
+            <div class="pt-3 border-t cu-sep space-y-2">
+              <div class="text-[11px] font-semibold cu-text-2">Also quiet lately</div>
+              ${FADED_FAVORITES.slice(1, 4).map(f => `
+                <div class="flex items-center justify-between gap-3 py-1 group cursor-pointer">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-md shrink-0" style="background:${f.g}"></div>
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold cu-text truncate">${f.t}</div>
+                      <div class="text-[11px] cu-text-2 truncate">${f.a} · ${f.s}</div>
+                    </div>
+                  </div>
+                  <button class="w-7 h-7 rounded-full cu-fill cu-text flex items-center justify-center shrink-0 opacity-70 group-hover:opacity-100">${playSvg}</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Right Bento: Crate Digger (Random Pull) -->
+          <div class="cu-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider cu-text-2">Crate Digger</span>
+                <div class="text-base font-bold cu-text mt-0.5">Random pulls from the shelves</div>
+              </div>
+              <button onclick="optionBRoll++; render();" class="px-3 py-1.5 rounded-full cu-fill cu-text text-xs font-semibold flex items-center gap-1.5 hover:opacity-80 transition">
+                ${shuffleSvg} Re-roll
+              </button>
+            </div>
+            <div class="space-y-2.5">
+              ${crates.map(c => `
+                <div class="flex items-center justify-between gap-3 p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition group cursor-pointer">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-11 h-11 rounded-lg cover-shadow shrink-0" style="background:${c.g}"></div>
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold cu-text truncate">${c.t}</div>
+                      <div class="text-[11px] cu-text-2 truncate">${c.a}</div>
+                      <div class="text-[10px] cu-text-3 truncate">${c.meta}</div>
+                    </div>
+                  </div>
+                  <button class="w-8 h-8 rounded-full cu-accent-bg flex items-center justify-center shrink-0 opacity-0 group-hover:opacity-100 transition">${playSvg}</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOptionC() {
+      const songs = DEEP_CUT_SONGS[optionCRoll % DEEP_CUT_SONGS.length];
+      return `
+        <!-- Module 1: Artists you haven't visited -->
+        <div class="space-y-3">
+          <div class="flex items-baseline justify-between">
+            <div class="flex items-baseline gap-2">
+              <h3 class="text-[17px] font-bold tracking-tight cu-text">Artists you haven't visited</h3>
+              <span class="text-xs cu-text-2">Tap to start an owned mix</span>
+            </div>
+            <span class="text-xs font-semibold cu-accent">All artists</span>
+          </div>
+          <div class="grid grid-cols-6 gap-4">
+            ${ARTISTS_UNVISITED.map(ar => `
+              <div class="group cursor-pointer text-center space-y-1.5">
+                <div class="relative aspect-square rounded-full cover-shadow overflow-hidden mx-1" style="background:${ar.g}">
+                  <button class="tile-play absolute inset-0 bg-black/35 text-white flex items-center justify-center">
+                    <span class="w-9 h-9 rounded-full cu-accent-bg flex items-center justify-center shadow">${playSvg}</span>
+                  </button>
+                </div>
+                <div class="text-xs font-semibold cu-text truncate">${ar.n}</div>
+                <div class="text-[11px] cu-text-2 truncate">${ar.s}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Module 2: Songs to queue -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-baseline gap-2">
+              <h3 class="text-[17px] font-bold tracking-tight cu-text">Songs from the back catalog</h3>
+              <span class="text-xs cu-text-2">Mix of faded favorites, 2–3 mo additions & random pulls</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="optionCRoll++; render();" class="px-2.5 py-1 rounded-full cu-fill cu-text text-xs font-semibold flex items-center gap-1">
+                ${shuffleSvg} Re-roll
+              </button>
+              <button class="px-3 py-1 rounded-full cu-accent-bg text-xs font-semibold flex items-center gap-1">
+                ${playSvg} Play all 6
+              </button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            ${songs.map(s => `
+              <div class="cu-panel rounded-xl p-2.5 flex items-center justify-between gap-3 group cursor-pointer">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-lg shrink-0 relative overflow-hidden" style="background:${s.g}">
+                    <span class="tile-play absolute inset-0 bg-black/40 text-white flex items-center justify-center">${playSvg}</span>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold cu-text truncate">${s.t}</div>
+                    <div class="text-[11px] cu-text-2 truncate">${s.a} · ${s.al}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full cu-accent-tint">${s.tag}</span>
+                  <button class="w-7 h-7 rounded-full cu-fill cu-text flex items-center justify-center" title="Add to queue">${plusSvg}</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOptionD() {
+      const prompts = [
+        { id: 'months', title: '1–3 months ago', sub: '18 albums barely played', colors: ['#f43f5e','#ea580c','#2563eb','#f472b6'] },
+        { id: 'faded', title: 'Faded favorites', sub: 'Heavy in Oct, quiet now', colors: ['#ef4444','#334155','#9333ea','#0ea5e9'] },
+        { id: 'dusty', title: 'Dusty shelf', sub: 'Untouched 6+ months', colors: ['#b45309','#64748b','#9333ea','#1d4ed8'] },
+        { id: 'random', title: 'Lucky dip', sub: 'Random library pull', colors: ['#0d9488','#38bdf8','#d97706','#ec4899'] }
+      ];
+
+      const shelfMap = {
+        months: { title: 'Added 1–3 months ago', items: DATA_A_WINDOWS['2mo'] },
+        faded: { title: 'Heavy rotation, gone quiet', items: FADED_FAVORITES },
+        dusty: { title: 'Dusty shelf (6+ months quiet)', items: DATA_A_WINDOWS['6mo'] },
+        random: { title: 'Lucky dip from your library', items: DATA_A_WINDOWS['3mo'] }
+      };
+      const active = shelfMap[optionDTab];
+
+      return `
+        <div class="space-y-4">
+          <div class="flex items-baseline justify-between">
+            <div class="flex items-baseline gap-2">
+              <h3 class="text-[17px] font-bold tracking-tight cu-text">Rediscover your library</h3>
+              <span class="text-xs cu-text-2">Pick a lens to browse, or hit Play to jump right in</span>
+            </div>
+          </div>
+
+          <!-- 4 Prompt Cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            ${prompts.map(p => {
+              const selected = optionDTab === p.id;
+              return `
+                <div onclick="optionDTab='${p.id}'; render();"
+                  class="cu-panel rounded-xl p-3 cursor-pointer transition border-2 ${selected ? 'border-[#D61F4A]' : 'border-transparent'} flex items-center gap-3">
+                  <div class="w-12 h-12 rounded-lg overflow-hidden grid grid-cols-2 grid-rows-2 shrink-0 cover-shadow">
+                    ${p.colors.map(c => `<div style="background:${c}"></div>`).join('')}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-bold cu-text truncate">${p.title}</div>
+                    <div class="text-[11px] cu-text-2 truncate">${p.sub}</div>
+                  </div>
+                  <button onclick="event.stopPropagation();" class="w-7 h-7 rounded-full ${selected ? 'cu-accent-bg' : 'cu-fill cu-text'} flex items-center justify-center shrink-0" title="Play mix">
+                    ${playSvg}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Single Adaptive Shelf -->
+          <div class="space-y-3 pt-1">
+            <div class="flex items-baseline justify-between">
+              <span class="text-xs font-semibold cu-text-2">${active.title}</span>
+              <span class="text-xs font-semibold cu-accent">Shuffle these 6</span>
+            </div>
+            <div class="grid grid-cols-6 gap-4">
+              ${active.items.map(albumTile).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const NOTES = {
+      A: `<strong>Option A — Time-Capsule Shelves:</strong> Lowest visual friction; reuses the exact <code>HomeShelfTile</code> 6-column grid from "New on the shelf". Adds a segmented time-window pill (<code>1 mo</code> / <code>2 mo</code> / <code>3 mo</code> / <code>6 mo+</code>) on the first shelf and pairs it with a "Heavy rotation, gone quiet" shelf.`,
+      B: `<strong>Option B — Rediscover Deck:</strong> Breaks up the wall-of-covers feel with a 2-up bento row. Left side spotlights one faded favorite with direct Play/Queue actions + 3 compact runners-up; right side is an interactive "Crate Digger" with a 1-click Re-roll button for random discovery.`,
+      C: `<strong>Option C — Library Pulse (Mixed Media):</strong> Goes beyond albums by surfacing circular artist portraits ("Artists you haven't visited") and a 2-column song list ("Songs from the back catalog") tagged by why each track surfaced, with instant Play and +Queue actions.`,
+      D: `<strong>Option D — Curated Listening Prompts:</strong> Keeps Home compact and scannable. Four 2×2 collage cards act as both instant-play buttons and tabs that swap a single 6-column preview shelf underneath—so you get all 4 discovery angles without making Home tall.`
+    };
+
+    function setMode(m) {
+      currentMode = m;
+      const frame = document.getElementById('mac-frame');
+      frame.classList.toggle('cu-day', m === 'day');
+      frame.classList.toggle('cu-night', m === 'night');
+      document.getElementById('btn-day').className = m === 'day'
+        ? 'px-2.5 py-1 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]'
+        : 'px-2.5 py-1 rounded-md font-medium text-[var(--muted-foreground)]';
+      document.getElementById('btn-night').className = m === 'night'
+        ? 'px-2.5 py-1 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]'
+        : 'px-2.5 py-1 rounded-md font-medium text-[var(--muted-foreground)]';
+    }
+
+    function setConcept(c) {
+      currentConcept = c;
+      document.querySelectorAll('.concept-tab').forEach(el => {
+        const active = el.dataset.concept === c;
+        el.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+        el.style.boxShadow = active ? '0 0 0 1px var(--primary)' : 'none';
+      });
+      render();
+    }
+
+    function render() {
+      const stage = document.getElementById('concept-stage');
+      if (currentConcept === 'A') stage.innerHTML = renderOptionA();
+      if (currentConcept === 'B') stage.innerHTML = renderOptionB();
+      if (currentConcept === 'C') stage.innerHTML = renderOptionC();
+      if (currentConcept === 'D') stage.innerHTML = renderOptionD();
+      document.getElementById('concept-notes').innerHTML = NOTES[currentConcept];
+    }
+
+    setMode('day');
+    setConcept('A');
+  </script>
+</body>
+</html>
