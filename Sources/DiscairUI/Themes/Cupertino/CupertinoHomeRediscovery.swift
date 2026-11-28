@@ -347,3 +347,195 @@ private struct UnvisitedArtistTile: View {
         .accessibilityElement(children: .contain)
     }
 }
+
+/// Songs from the back catalog (Option C, Module 2): 2-column song list (6 tracks) with reason pills,
+/// Play, `+ Queue`, `Re-roll`, and `Play all 6`.
+/// Mockups: `docs/design/macos-home-rediscovery/mockups.html` (`renderOptionC()`).
+struct HomeBackCatalogSongsSection: View {
+    let state: AppState
+    let stacked: Bool
+
+    @State private var songSeed = 0
+
+    var body: some View {
+        let songs = HomeRediscovery.backCatalogSongs(
+            songs: state.library.allNavidromeSongs,
+            randomSongs: state.library.randomSongs,
+            seed: songSeed,
+            now: Date()
+        )
+        if songs.isEmpty {
+            EmptyView()
+        } else {
+            VStack(alignment: .leading, spacing: CU.Space.m) {
+                header(songs: songs)
+
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: stacked ? 1 : 2),
+                    alignment: .leading,
+                    spacing: 10
+                ) {
+                    ForEach(songs) { entry in
+                        BackCatalogSongRow(
+                            entry: entry,
+                            onPlay: { state.player.play([PlayerModel.item(entry.song)], startAt: 0) },
+                            onQueue: { state.player.addToQueue(PlayerModel.item(entry.song)) }
+                        )
+                    }
+                }
+            }
+            .accessibilityElement(children: .contain)
+        }
+    }
+
+    @ViewBuilder
+    private func header(songs: [HomeRediscovery.BackCatalogSong]) -> some View {
+        let controls = HStack(spacing: 8) {
+            Button {
+                songSeed &+= 1
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "shuffle")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("Re-roll")
+                        .font(.system(size: 12, weight: .semibold))
+                }
+                .foregroundStyle(CU.text)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(CU.bgFill, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Re-roll back catalog songs")
+
+            Button {
+                state.player.play(songs.map { PlayerModel.item($0.song) }, startAt: 0)
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text("Play all \(songs.count)")
+                        .font(.system(size: 12, weight: .semibold))
+                }
+                .foregroundStyle(CU.onAccent)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(CU.accent, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Play all \(songs.count) back catalog songs")
+        }
+
+        if stacked {
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Songs from the back catalog")
+                        .font(.system(size: 17, weight: .bold))
+                        .tracking(-0.1)
+                        .foregroundStyle(CU.text)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Mix of faded favorites, 2–3 mo additions & random pulls")
+                        .cu(CU.Font.callout)
+                        .foregroundStyle(CU.textSecondary)
+                        .lineLimit(1)
+                }
+                controls
+            }
+        } else {
+            HStack(alignment: .center, spacing: CU.Space.s) {
+                HStack(alignment: .firstTextBaseline, spacing: CU.Space.s) {
+                    Text("Songs from the back catalog")
+                        .font(.system(size: 17, weight: .bold))
+                        .tracking(-0.1)
+                        .foregroundStyle(CU.text)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Mix of faded favorites, 2–3 mo additions & random pulls")
+                        .cu(CU.Font.callout)
+                        .foregroundStyle(CU.textSecondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: CU.Space.s)
+                controls
+            }
+        }
+    }
+}
+
+private struct BackCatalogSongRow: View {
+    let entry: HomeRediscovery.BackCatalogSong
+    let onPlay: () -> Void
+    let onQueue: () -> Void
+
+    @State private var isHovered = false
+
+    private var subtitle: String {
+        let parts = [entry.song.artist, entry.song.album]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return parts.isEmpty ? "Unknown artist" : parts.joined(separator: " · ")
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onPlay) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        CoverView(album: HomeCovers.item(entry.song), px: 120)
+                            .frame(width: 40, height: 40)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.black.opacity(0.4))
+                            .overlay {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(.white)
+                            }
+                            .opacity(isHovered ? 1 : 0)
+                            .animation(.easeInOut(duration: 0.15), value: isHovered)
+                    }
+                    .frame(width: 40, height: 40)
+                    .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(entry.song.title)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(CU.text)
+                            .lineLimit(1)
+                        Text(subtitle)
+                            .font(.system(size: 11))
+                            .foregroundStyle(CU.textSecondary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Play \(entry.song.title) by \(entry.song.artist ?? "Unknown artist")")
+
+            HStack(spacing: 8) {
+                Text(entry.reason)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(CU.accentStrong)
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .background(CU.accentTint, in: Capsule())
+
+                Button(action: onQueue) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(CU.text)
+                        .frame(width: 28, height: 28)
+                        .background(CU.bgFillOnPanel, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Add \(entry.song.title) to queue")
+            }
+        }
+        .padding(10)
+        .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .environment(\.cuInPanel, true)
+        .onHover { isHovered = $0 }
+    }
+}

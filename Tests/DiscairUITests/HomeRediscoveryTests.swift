@@ -261,4 +261,101 @@ import Testing
         #expect(result.allSatisfy { $0.albumCount == 2 })
         #expect(!result.contains(where: { $0.name == "Solo Old" }))
     }
+
+    // MARK: Slice 4 — Songs from the back catalog
+
+    private static func song(
+        id: String,
+        title: String = "Track",
+        album: String? = "Album",
+        artist: String? = "Artist",
+        createdDaysAgo: Int? = nil,
+        playedDaysAgo: Int? = nil,
+        playCount: Int? = nil
+    ) -> NavidromeSong {
+        var fields = [
+            #""id":"\#(id)""#,
+            #""title":"\#(title)""#,
+            #""albumId":"al-\#(id)""#,
+            #""artistId":"ar-\#(id)""#,
+            #""coverArt":"mf-\#(id)""#,
+            #""track":1"#,
+            #""discNumber":1"#,
+            #""year":2020"#,
+            #""genre":"Electronic""#,
+            #""duration":210"#,
+            #""bitRate":320"#,
+            #""suffix":"flac""#,
+            #""contentType":"audio/flac""#,
+        ]
+        if let album { fields.append(#""album":"\#(album)""#) }
+        if let artist { fields.append(#""artist":"\#(artist)""#) }
+        if let createdDaysAgo {
+            fields.append(#""created":"\#(daysAgo(createdDaysAgo).ISO8601Format())""#)
+        }
+        if let playedDaysAgo {
+            fields.append(#""played":"\#(daysAgo(playedDaysAgo).ISO8601Format())""#)
+        }
+        if let playCount {
+            fields.append(#""playCount":\#(playCount)"#)
+        }
+        let json = "{\(fields.joined(separator: ","))}"
+        return try! JSONDecoder().decode(NavidromeSong.self, from: Data(json.utf8))
+    }
+
+    @Test func backCatalogSongReasonTagsMatchRules() {
+        let loved = Self.song(id: "s1", createdDaysAgo: 200, playedDaysAgo: 28, playCount: 4)
+        let added = Self.song(id: "s2", createdDaysAgo: 60, playedDaysAgo: nil, playCount: 1)
+        let recentPlay = Self.song(id: "s3", createdDaysAgo: 200, playedDaysAgo: 5, playCount: 10)
+        let oldUnplayed = Self.song(id: "s4", createdDaysAgo: 200, playedDaysAgo: nil, playCount: 0)
+
+        #expect(HomeRediscovery.backCatalogReason(for: loved, now: Self.now, calendar: Self.utc) == "Loved 4 wk ago")
+        #expect(HomeRediscovery.backCatalogReason(for: added, now: Self.now, calendar: Self.utc) == "Added 2 mo ago")
+        #expect(HomeRediscovery.backCatalogReason(for: recentPlay, now: Self.now, calendar: Self.utc) == "Random pull")
+        #expect(HomeRediscovery.backCatalogReason(for: oldUnplayed, now: Self.now, calendar: Self.utc) == "Random pull")
+    }
+
+    @Test func backCatalogSongsDeduplicatesBalancesAndRerolls() {
+        #expect(HomeRediscovery.backCatalogSongs(songs: [], randomSongs: [], now: Self.now, calendar: Self.utc).isEmpty)
+
+        var librarySongs: [NavidromeSong] = []
+        var randomPulls: [NavidromeSong] = []
+        for i in 1...4 {
+            librarySongs.append(Self.song(id: "loved-\(i)", title: "Loved \(i)", createdDaysAgo: 200, playedDaysAgo: 25 + i, playCount: 5))
+            librarySongs.append(Self.song(id: "added-\(i)", title: "Added \(i)", createdDaysAgo: 45 + i, playCount: 1))
+            randomPulls.append(Self.song(id: "rand-\(i)", title: "Rand \(i)", createdDaysAgo: 300, playCount: 0))
+        }
+        // Duplicate ID in randomPulls should be deduplicated
+        randomPulls.append(Self.song(id: "loved-1", title: "Loved 1 Dup", createdDaysAgo: 200, playedDaysAgo: 26, playCount: 5))
+
+        let pick0 = HomeRediscovery.backCatalogSongs(
+            songs: librarySongs,
+            randomSongs: randomPulls,
+            seed: 0,
+            now: Self.now,
+            calendar: Self.utc
+        )
+        let pick0Repeat = HomeRediscovery.backCatalogSongs(
+            songs: librarySongs,
+            randomSongs: randomPulls,
+            seed: 0,
+            now: Self.now,
+            calendar: Self.utc
+        )
+        let pick1 = HomeRediscovery.backCatalogSongs(
+            songs: librarySongs,
+            randomSongs: randomPulls,
+            seed: 1,
+            now: Self.now,
+            calendar: Self.utc
+        )
+
+        #expect(pick0 == pick0Repeat)
+        #expect(pick0.count == 6)
+        #expect(Set(pick0.map(\.id)).count == 6)
+        #expect(pick0.filter { $0.reason.hasPrefix("Loved ") }.count == 2)
+        #expect(pick0.filter { $0.reason.hasPrefix("Added ") }.count == 2)
+        #expect(pick0.filter { $0.reason == "Random pull" }.count == 2)
+        #expect(pick0.map(\.id) != pick1.map(\.id))
+    }
 }

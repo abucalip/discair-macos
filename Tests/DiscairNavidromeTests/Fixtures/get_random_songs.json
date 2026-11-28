@@ -1,0 +1,69 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/rest/getRandomSongs",
+    "query": {
+      "size": 2
+    }
+  },
+  "response": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "randomSongs": {
+          "song": [
+            {
+              "id": "1aF3pKQJpLQmSVb50IlxsP",
+              "parent": "7y8UEyluchKVjyUsqNJQRQ",
+              "isDir": false,
+              "title": "''Woo Hoo''",
+              "album": "Kill Bill (Volume One)",
+              "artist": "The 5.6.7.8's",
+              "track": 11,
+              "year": 2003,
+              "genre": "Soundtrack",
+              "coverArt": "mf-1aF3pKQJpLQmSVb50IlxsP",
+              "size": 2847952,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 118,
+              "bitRate": 192,
+              "playCount": 6,
+              "played": "2026-09-10T12:00:00Z",
+              "created": "2026-07-01T10:00:00Z",
+              "albumId": "7y8UEyluchKVjyUsqNJQRQ",
+              "artistId": "4Bd1p8malLjgFPPj6RsNxQ"
+            },
+            {
+              "id": "2bG4qLRKqMRnTWc61JmytQ",
+              "parent": "8z9VFzmvdiLWkzVtrOKRSR",
+              "isDir": false,
+              "title": "Nights",
+              "album": "Blonde",
+              "artist": "Frank Ocean",
+              "track": 9,
+              "year": 2016,
+              "genre": "R&B",
+              "coverArt": "mf-2bG4qLRKqMRnTWc61JmytQ",
+              "size": 5242880,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 307,
+              "bitRate": 1000,
+              "playCount": 1,
+              "created": "2026-09-15T08:30:00Z",
+              "albumId": "8z9VFzmvdiLWkzVtrOKRSR",
+              "artistId": "5Ce2q9nbmMkhGQQk7StOyR"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

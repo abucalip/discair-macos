@@ -84,6 +84,20 @@ import DiscairCore
         #expect(queryValue(t.sent[0], "songCount") == "500" && queryValue(t.sent[0], "artistCount") == "0" && queryValue(t.sent[0], "albumCount") == "0")
     }
 
+    @Test func randomSongsFromFixtureAndSizeClamp() async throws {
+        let t = fixtureServer(["getRandomSongs": "get_random_songs"])
+        let songs = try await client(t).randomSongs(count: 25)
+        #expect(songs.count == 2)
+        #expect(songs[0].id == "1aF3pKQJpLQmSVb50IlxsP" && songs[0].playCount == 6 && songs[0].played != nil)
+        #expect(songs[1].id == "2bG4qLRKqMRnTWc61JmytQ" && songs[1].title == "Nights")
+        #expect(queryValue(t.sent[0], "size") == "25")
+
+        _ = try await client(t).randomSongs(count: 99999)
+        #expect(queryValue(t.sent[1], "size") == "500")
+        _ = try await client(t).randomSongs(count: 0)
+        #expect(queryValue(t.sent[2], "size") == "1")
+    }
+
     @Test func allAlbumsPagesUntilAShortPage() async throws {
         let page: @Sendable (Int) -> Data = { n in
             let albums = (0..<n).map { "{\"id\":\"a\($0)\",\"name\":\"A\($0)\"}" }.joined(separator: ",")
