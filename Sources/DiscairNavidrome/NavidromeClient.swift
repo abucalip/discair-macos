@@ -2,7 +2,7 @@ import DiscairCore
 import Foundation
 
 /// Direct Navidrome access over the Subsonic API (ANDROID_CLIENT_CONTRACT 4.2 and 5.1).
-/// Calls used: ping, getArtists, getArtist, getAlbum, getAlbumList2, plus the playlist calls needed for
+/// Calls used: ping, getArtists, getArtist, getAlbum, getAlbumList2, getRandomSongs, plus the playlist calls needed for
 /// smart playlists (getPlaylists, getPlaylist, createPlaylist, updatePlaylist, deletePlaylist).
 public struct NavidromeClient: Sendable {
     public let urls: StreamURLBuilder
@@ -83,6 +83,14 @@ public struct NavidromeClient: Sendable {
             .init(name: "songOffset", value: String(max(offset, 0))),
         ]
         return try await call("search3", q, as: SongSearchPayload.self).searchResult3?.song ?? []
+    }
+
+    /// Random songs from `getRandomSongs` (`size` 1...500).
+    public func randomSongs(count: Int = 50) async throws -> [NavidromeSong] {
+        let q: [URLQueryItem] = [
+            .init(name: "size", value: String(min(max(count, 1), 500))),
+        ]
+        return try await call("getRandomSongs", q, as: RandomSongsPayload.self).randomSongs?.song ?? []
     }
 
     /// Songs whose title, artist or album match `query`, asked of the server so the whole library is searched, not only the

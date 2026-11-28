@@ -343,10 +343,12 @@ public final class AppState {
         async let popularity = Self.attempt { try await session.librarian?.popularityStatus() }
         async let insightsJob = Self.attempt { try await session.librarian?.insightsRefreshStatus() }
         async let queue = Self.attempt { try await session.navidrome?.playQueue() }
+        async let random = Self.attempt { try await session.navidrome?.randomSongs(count: 50) }
         radioPlays = await plays ?? []
         popularityStatus = await popularity
         insightsJobStatus = await insightsJob
         phoneQueue = await queue ?? nil
+        if let random = await random { library.setRandomSongs(random) }
         await refreshHomeDashboard()
     }
 

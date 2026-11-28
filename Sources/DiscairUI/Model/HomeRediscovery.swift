@@ -12,6 +12,9 @@ enum HomeRediscovery {
     static let fadedWindowDays = 21...120
     static let dustyQuietMinimumDays = 180
     static let unvisitedArtistMinimumDays = 30
+    static let songLovedPlayCountMinimum = 3
+    static let songAddedPlayCountMaximum = 2
+    static let backCatalogLimit = 6
     static let shelfLimit = 6
     static let collageLimit = 4
 
@@ -360,5 +363,88 @@ enum HomeRediscovery {
             }
             .prefix(max(0, limit))
             .map(\.artist)
+    }
+
+    // MARK: Slice 4 — Songs from the back catalog
+
+    /// Honest reason pill for a back-catalog song.
+    static func backCatalogReason(
+        for song: NavidromeSong,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> String {
+        let plays = song.playCount ?? 0
+        if plays >= songLovedPlayCountMinimum,
+           let days = daysElapsed(since: parseDate(song.played), relativeTo: now, calendar: calendar),
+           fadedWindowDays.contains(days) {
+            return "Loved \(shortAge(days: days)) ago"
+        }
+        if plays <= songAddedPlayCountMaximum,
+           let days = daysElapsed(since: parseDate(song.created), relativeTo: now, calendar: calendar),
+           addedWindowDays.contains(days) {
+            return "Added \(shortAge(days: days)) ago"
+        }
+        return "Random pull"
+    }
+
+    /// Combines loaded library songs and `getRandomSongs` pulls into up to `limit` tracks
+    /// tagged by why they surfaced, deterministically shuffled by `seed`.
+    static func backCatalogSongs(
+        songs: [NavidromeSong],
+        randomSongs: [NavidromeSong] = [],
+        seed: Int = 0,
+        limit: Int = backCatalogLimit,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> [BackCatalogSong] {
+        guard limit > 0 else { return [] }
+
+        var seen = Set<String>()
+        var unique: [NavidromeSong] = []
+        for song in songs + randomSongs where seen.insert(song.id).inserted {
+            unique.append(song)
+        }
+        guard !unique.isEmpty else { return [] }
+
+        var rng = generator(seed: seed)
+        let sorted = unique.sorted { $0.id < $1.id }
+
+        var loved: [BackCatalogSong] = []
+        var added: [BackCatalogSong] = []
+        var random: [BackCatalogSong] = []
+
+        for song in sorted {
+            let reason = backCatalogReason(for: song, now: now, calendar: calendar)
+            let entry = BackCatalogSong(id: song.id, song: song, reason: reason)
+            if reason.hasPrefix("Loved ") {
+                loved.append(entry)
+            } else if reason.hasPrefix("Added ") {
+                added.append(entry)
+            } else {
+                random.append(entry)
+            }
+        }
+
+        loved.shuffle(using: &rng)
+        added.shuffle(using: &rng)
+        random.shuffle(using: &rng)
+
+        let quota = max(1, limit / 3)
+        var picked: [BackCatalogSong] = []
+        var leftovers: [BackCatalogSong] = []
+
+        for bucket in [loved, added, random] {
+            let take = min(quota, bucket.count)
+            picked.append(contentsOf: bucket.prefix(take))
+            if take < bucket.count {
+                leftovers.append(contentsOf: bucket.dropFirst(take))
+            }
+        }
+
+        if picked.count < limit && !leftovers.isEmpty {
+            picked.append(contentsOf: leftovers.prefix(limit - picked.count))
+        }
+
+        return Array(picked.prefix(limit))
     }
 }

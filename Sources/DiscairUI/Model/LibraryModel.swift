@@ -62,6 +62,10 @@ public final class LibraryModel {
 
     /// The Songs table: sample rows until live, then pages of the whole library read from Navidrome.
     public private(set) var songs: [SongRow] = Fixtures.songs
+    /// Raw Navidrome songs matching the loaded pages (dates and play counts preserved for Home rediscovery).
+    public private(set) var allNavidromeSongs: [NavidromeSong] = []
+    /// Random song pulls from `getRandomSongs` for Home's back-catalog section.
+    public private(set) var randomSongs: [NavidromeSong] = []
     public private(set) var songsLoading = false
     public private(set) var songsHaveMore = false
     public private(set) var songsError: String?
@@ -204,12 +208,12 @@ public final class LibraryModel {
 
     private func fail(_ message: String) {
         recent = []; missing = []; albums = []; allAlbums = []; allNavidromeAlbums = []; artists = []; allPicks = []; picksNote = nil; gapRadar = []
-        songs = []; songsLoaded = false; songsHaveMore = false; songsError = nil
+        songs = []; allNavidromeSongs = []; randomSongs = []; songsLoaded = false; songsHaveMore = false; songsError = nil
         phase = .failed(message)
     }
 
     func apply(newest: [NavidromeAlbum], first: [NavidromeAlbum], artists a: [NavidromeArtist], picks: [DashboardPick], picksNote: String? = nil) {
-        songs = []; songsLoaded = false; songsHaveMore = false; songsError = nil   // never show sample songs next to a live library
+        songs = []; allNavidromeSongs = []; randomSongs = []; songsLoaded = false; songsHaveMore = false; songsError = nil   // never show sample songs next to a live library
         recent = newest.enumerated().map { Self.item($0.element, index: $0.offset) }
         albums = first.enumerated().map { Self.item($0.element, index: 1000 + $0.offset) }
         artists = a.enumerated().map { ArtistItem(id: $0.offset, remoteID: $0.element.id, name: $0.element.name, albumCount: $0.element.albumCount ?? 0, musicBrainzID: $0.element.musicBrainzId) }
@@ -337,6 +341,7 @@ public final class LibraryModel {
             let page = try await navidrome.songs(offset: offset, count: Self.songPage)
             let rows = page.enumerated().map { Self.row($0.element, id: offset + $0.offset) }
             songs = more ? songs + rows : rows
+            allNavidromeSongs = more ? allNavidromeSongs + page : page
             songsHaveMore = page.count == Self.songPage
             songsLoaded = true
             if !more { songServerPaths = page.compactMap(\.path); cache?.put("songs-first", page) }
@@ -344,6 +349,7 @@ public final class LibraryModel {
             let e = (error as? DiscairError) ?? ErrorMapping.map(error)
             if !more, let hit = cache?.get("songs-first", as: [NavidromeSong].self) {
                 songs = hit.value.enumerated().map { Self.row($0.element, id: $0.offset) }
+                allNavidromeSongs = hit.value
                 songsHaveMore = false; songsLoaded = false      // the next visit tries the server again
                 markSaved(hit.savedAt, reason: e.summary)
             } else { songsError = (error as? DiscairError).map(AcquisitionModel.text) ?? e.summary }
@@ -370,14 +376,17 @@ public final class LibraryModel {
                     return out
                 }
                 var added: [SongRow] = []
+                var addedRaw: [NavidromeSong] = []
                 var ended = false
                 for i in 0..<width {
                     let page = pages[i] ?? []
                     added += page.enumerated().map { Self.row($0.element, id: start + i * size + $0.offset) }
+                    addedRaw += page
                     songServerPaths += page.compactMap(\.path)
                     if page.count < size { ended = true; break }
                 }
                 songs += added
+                allNavidromeSongs += addedRaw
                 if ended || added.isEmpty { songsHaveMore = false }
             }
         } catch {
@@ -390,6 +399,12 @@ public final class LibraryModel {
 
     /// Test hook: shows these song rows without a server.
     func showSongs(_ rows: [SongRow], more: Bool = false) { songs = rows; songsHaveMore = more; songsLoaded = true }
+
+    /// Sets random song pulls for Home's back-catalog section.
+    func setRandomSongs(_ list: [NavidromeSong]) { randomSongs = list }
+
+    /// Sets raw Navidrome songs (used by tests and previews).
+    func setAllNavidromeSongs(_ list: [NavidromeSong]) { allNavidromeSongs = list }
 
     static func row(_ s: NavidromeSong, id: Int) -> SongRow {
         let album = AlbumItem(id: id, title: s.album ?? "", artist: s.artist ?? "Unknown artist", year: s.year ?? 0, genre: s.genre ?? "",

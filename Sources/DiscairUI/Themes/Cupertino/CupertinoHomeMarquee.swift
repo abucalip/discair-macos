@@ -12,6 +12,22 @@ enum HomeCovers {
     }
 
     static func item(_ album: NavidromeAlbum) -> AlbumItem { LibraryModel.item(album, index: 0) }
+
+    static func item(_ song: NavidromeSong) -> AlbumItem {
+        let title = song.album ?? song.title
+        return AlbumItem(
+            id: 0,
+            title: title,
+            artist: song.artist ?? "Unknown artist",
+            year: song.year ?? 0,
+            genre: song.genre ?? "",
+            format: LibraryModel.rowFormat(song),
+            owned: true,
+            hue: LibraryModel.hue(for: title),
+            remoteID: song.albumId,
+            coverArt: song.coverArt ?? ""
+        )
+    }
 }
 
 /// A shelf's title (17 bold), its subtitle (12, secondary) on the same baseline, and a text button at the trailing edge.

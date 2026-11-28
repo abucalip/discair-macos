@@ -150,6 +150,11 @@ struct SongSearchPayload: Decodable {
     let searchResult3: Result?
 }
 
+struct RandomSongsPayload: Decodable {
+    struct List: Decodable { let song: [NavidromeSong]? }
+    let randomSongs: List?
+}
+
 struct PlaylistsPayload: Decodable {
     struct List: Decodable { let playlist: [NavidromePlaylist]? }
     let playlists: List?
