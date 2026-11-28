@@ -702,7 +702,7 @@ struct HomeFadedFavoritesSection: View {
         if albums.isEmpty {
             EmptyView()
         } else {
-            let spots = HomeRediscovery.fadedFavorites(albums: albums, now: Date())
+            let spots = HomeRediscovery.fadedFavorites(albums: albums, serverItems: state.fadedFavorites, now: Date())
             if let spotlight = spots.first {
                 let spotlightItem = HomeCovers.item(spotlight.album)
                 let runnersUp = Array(spots.dropFirst())

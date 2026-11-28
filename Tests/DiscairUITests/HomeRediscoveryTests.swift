@@ -1,3 +1,4 @@
+import DiscairLibrarian
 import DiscairNavidrome
 import Foundation
 import Testing
@@ -453,5 +454,57 @@ import Testing
             calendar: Self.utc
         )
         #expect(empty.isEmpty)
+    }
+
+    // MARK: Slice 7 — True time-windowed Heavy rotation, gone quiet
+
+    @Test func fadedFavoritesPrefersServerWindowedItemsAndFallsBackWhenUnmatched() {
+        let albums = [
+            Self.album(id: "alb-1", artist: "Radiohead", year: 2007, playedDaysAgo: 28, playCount: 40),
+            Self.album(id: "alb-2", artist: "Portishead", year: 1994, playedDaysAgo: 45, playCount: 12),
+        ]
+        let serverItems = [
+            FadedFavoriteItem(
+                albumID: "alb-1",
+                artist: "Radiohead",
+                album: "In Rainbows",
+                year: 2007,
+                plays: 28,
+                peakMonth: "October",
+                peakMonthPlays: 28,
+                daysQuiet: 28
+            ),
+            FadedFavoriteItem(
+                albumID: "alb-2",
+                artist: "Portishead",
+                album: "Dummy",
+                year: 1994,
+                plays: 19,
+                peakMonth: "September",
+                peakMonthPlays: 14,
+                daysQuiet: 48
+            ),
+        ]
+
+        let spots = HomeRediscovery.fadedFavorites(
+            albums: albums,
+            serverItems: serverItems,
+            now: Self.now,
+            calendar: Self.utc
+        )
+        #expect(spots.map(\.id) == ["alb-1", "alb-2"])
+        #expect(spots[0].quietAgo == "4 wk ago")
+        #expect(spots[0].spotlightSubtitle == "Radiohead · 2007 · 28 plays in October · quiet 4 wk")
+        #expect(spots[1].subtitle == "Portishead · 14 plays in September · quiet 1 mo")
+
+        // Unmatched server IDs fall back to the Slice 6 Navidrome heuristic.
+        let fallback = HomeRediscovery.fadedFavorites(
+            albums: albums,
+            serverItems: [FadedFavoriteItem(albumID: "missing", plays: 10, daysQuiet: 30)],
+            now: Self.now,
+            calendar: Self.utc
+        )
+        #expect(fallback.map(\.id) == ["alb-1", "alb-2"])
+        #expect(fallback[0].spotlightSubtitle == "Radiohead · 2007 · 40 plays · quiet 4 wk")
     }
 }

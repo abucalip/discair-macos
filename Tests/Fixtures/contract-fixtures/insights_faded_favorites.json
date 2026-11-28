@@ -1,0 +1,29 @@
+{
+  "items": [
+    {
+      "album_id": "alb-in-rainbows",
+      "artist": "Radiohead",
+      "album": "In Rainbows",
+      "year": 2007,
+      "plays": 28,
+      "peak_month": "October",
+      "peak_month_plays": 28,
+      "last_played": "2026-10-29T18:42:00Z",
+      "days_quiet": 31
+    },
+    {
+      "album_id": "alb-dummy",
+      "artist": "Portishead",
+      "album": "Dummy",
+      "year": 1994,
+      "plays": 19,
+      "peak_month": "September",
+      "peak_month_plays": 14,
+      "last_played": "2026-10-12T21:10:00Z",
+      "days_quiet": 48
+    }
+  ],
+  "source": "listenbrainz",
+  "window_days": 120,
+  "quiet_days": 21
+}

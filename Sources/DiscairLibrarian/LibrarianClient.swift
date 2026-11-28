@@ -206,6 +206,12 @@ public struct LibrarianClient: Sendable {
         return try decode(InsightsResponse.self, data, http)
     }
 
+    /// `GET /api/insights/faded-favorites`: true time-windowed heavy-rotation albums gone quiet (MacHome Slice 7).
+    public func fadedFavorites(limit: Int = 4) async throws -> FadedFavoritesResponse {
+        let (data, http) = try await authedSend("GET", "api/insights/faded-favorites?limit=\(min(max(limit, 1), 20))", body: nil)
+        return try decode(FadedFavoritesResponse.self, data, http)
+    }
+
     /// `POST /api/insights/dismiss`: the card stays gone and feeds the suppression memory. `kind` and `key` are the card's own.
     public func dismissInsight(kind: String, key: String) async throws { try await insightWrite("dismiss", kind: kind, key: key) }
     /// `POST /api/insights/restore`: undoes a dismissal.
