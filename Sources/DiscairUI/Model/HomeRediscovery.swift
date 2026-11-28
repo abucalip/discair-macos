@@ -16,6 +16,7 @@ enum HomeRediscovery {
     static let songAddedPlayCountMaximum = 2
     static let backCatalogLimit = 6
     static let crateDiggerLimit = 4
+    static let fadedFavoritesLimit = 4
     static let shelfLimit = 6
     static let collageLimit = 4
 
@@ -78,6 +79,8 @@ enum HomeRediscovery {
     struct FadedFavoriteSpot: Equatable, Identifiable {
         let id: String
         let album: NavidromeAlbum
+        let quietAgo: String
+        let spotlightSubtitle: String
         let subtitle: String
     }
 
@@ -199,16 +202,7 @@ enum HomeRediscovery {
             }
         let monthsShelf = Array(monthsMatches.prefix(shelfLimit))
 
-        let fadedMatches = albums
-            .filter { isFadedFavorite(playCount: $0.playCount, played: parseDate($0.played), now: now, calendar: calendar) }
-            .sorted { a, b in
-                let pa = a.playCount ?? 0, pb = b.playCount ?? 0
-                if pa != pb { return pa > pb }
-                let da = parseDate(a.played) ?? .distantPast
-                let db = parseDate(b.played) ?? .distantPast
-                if da != db { return da < db }
-                return a.id < b.id
-            }
+        let fadedMatches = sortedFadedFavoriteAlbums(albums, now: now, calendar: calendar)
         let fadedShelf = Array(fadedMatches.prefix(shelfLimit))
 
         let dustyMatches = albums
@@ -501,5 +495,64 @@ enum HomeRediscovery {
                 metadata: crateMetadata(for: album, now: now, calendar: calendar)
             )
         }
+    }
+
+    // MARK: Slice 6 — Heavy rotation, gone quiet
+
+    /// Owned albums matching the faded-favorite rule (`playCount >= 5`, last played 21–120 days ago),
+    /// sorted by highest `playCount`, then oldest `played`, then `id`.
+    static func sortedFadedFavoriteAlbums(
+        _ albums: [NavidromeAlbum],
+        now: Date,
+        calendar: Calendar = .current
+    ) -> [NavidromeAlbum] {
+        albums
+            .filter { isFadedFavorite(playCount: $0.playCount, played: parseDate($0.played), now: now, calendar: calendar) }
+            .sorted { a, b in
+                let pa = a.playCount ?? 0, pb = b.playCount ?? 0
+                if pa != pb { return pa > pb }
+                let da = parseDate(a.played) ?? .distantPast
+                let db = parseDate(b.played) ?? .distantPast
+                if da != db { return da < db }
+                return a.id < b.id
+            }
+    }
+
+    /// Picks up to `limit` faded-favorite albums for the spotlight card (index 0) and runners-up (indices 1–3).
+    static func fadedFavorites(
+        albums: [NavidromeAlbum],
+        limit: Int = fadedFavoritesLimit,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> [FadedFavoriteSpot] {
+        guard limit > 0 else { return [] }
+        return sortedFadedFavoriteAlbums(albums, now: now, calendar: calendar)
+            .prefix(limit)
+            .map { album in
+                let artist = album.artist?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let artistName = (artist?.isEmpty == false) ? artist! : "Unknown Artist"
+                let plays = album.playCount ?? 0
+                let playPart = countLabel(plays, singular: "play", plural: "plays")
+                let days = daysElapsed(since: parseDate(album.played), relativeTo: now, calendar: calendar)
+                let quietAgo = days.map { $0 == 0 ? "today" : "\(shortAge(days: $0)) ago" } ?? ""
+                let quietShort = days.map { "quiet \(shortAge(days: $0))" }
+
+                var spotlightParts: [String] = [artistName]
+                if let year = album.year, year > 0 {
+                    spotlightParts.append(String(year))
+                }
+                spotlightParts.append([playPart, quietShort].compactMap { $0 }.joined(separator: " · "))
+
+                let rowStatus = [playPart, quietShort].compactMap { $0 }.joined(separator: " · ")
+                let rowSubtitle = "\(artistName) · \(rowStatus)"
+
+                return FadedFavoriteSpot(
+                    id: album.id,
+                    album: album,
+                    quietAgo: quietAgo,
+                    spotlightSubtitle: spotlightParts.joined(separator: " · "),
+                    subtitle: rowSubtitle
+                )
+            }
     }
 }

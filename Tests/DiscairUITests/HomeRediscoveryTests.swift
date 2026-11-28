@@ -424,4 +424,34 @@ import Testing
         )
         #expect(emptyWhenAllExcluded.isEmpty)
     }
+
+    // MARK: Slice 6 — Heavy rotation, gone quiet
+
+    @Test func fadedFavoritesSelectsTopFourSortedByPlayCountAndFormatsSubtitles() {
+        let albums = [
+            Self.album(id: "too-few-plays", artist: "Artist A", year: 2010, playedDaysAgo: 40, playCount: 4),
+            Self.album(id: "too-recent", artist: "Artist B", year: 2011, playedDaysAgo: 20, playCount: 50),
+            Self.album(id: "too-old", artist: "Artist C", year: 2012, playedDaysAgo: 121, playCount: 40),
+            Self.album(id: "spot", artist: "Radiohead", year: 2007, playedDaysAgo: 28, playCount: 28),
+            Self.album(id: "run-1", artist: "Beach House", year: 2010, playedDaysAgo: 42, playCount: 18),
+            Self.album(id: "run-2", artist: "LCD Soundsystem", year: nil, playedDaysAgo: 60, playCount: 14),
+            Self.album(id: "run-3", artist: "Boards of Canada", year: 2002, playedDaysAgo: 90, playCount: 9),
+            Self.album(id: "run-4", artist: "Four Tet", year: 2015, playedDaysAgo: 35, playCount: 5),
+        ]
+
+        let spots = HomeRediscovery.fadedFavorites(albums: albums, now: Self.now, calendar: Self.utc)
+        #expect(spots.map(\.id) == ["spot", "run-1", "run-2", "run-3"])
+        #expect(spots[0].quietAgo == "4 wk ago")
+        #expect(spots[0].spotlightSubtitle == "Radiohead · 2007 · 28 plays · quiet 4 wk")
+        #expect(spots[1].subtitle == "Beach House · 18 plays · quiet 6 wk")
+        #expect(spots[2].spotlightSubtitle == "LCD Soundsystem · 14 plays · quiet 2 mo")
+        #expect(spots[3].subtitle == "Boards of Canada · 9 plays · quiet 3 mo")
+
+        let empty = HomeRediscovery.fadedFavorites(
+            albums: [Self.album(id: "fresh", playedDaysAgo: 5, playCount: 10)],
+            now: Self.now,
+            calendar: Self.utc
+        )
+        #expect(empty.isEmpty)
+    }
 }

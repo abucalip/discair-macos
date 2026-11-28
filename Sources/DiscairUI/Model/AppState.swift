@@ -545,6 +545,15 @@ public final class AppState {
         }
     }
 
+    /// Appends an owned album's songs to the playback queue.
+    public func queueAlbum(_ album: AlbumItem) {
+        guard let id = album.remoteID, album.owned, let navidrome = session?.navidrome else { return }
+        Task {
+            guard let detail = try? await navidrome.album(id: id), !detail.songs.isEmpty else { return }
+            player.addToQueue(detail.songs.map(PlayerModel.item))
+        }
+    }
+
     /// Plays a collection of owned albums (optionally shuffled across their tracks).
     public func playAlbums(_ albums: [AlbumItem], shuffle: Bool = true) {
         let targets = albums.compactMap { album -> String? in
