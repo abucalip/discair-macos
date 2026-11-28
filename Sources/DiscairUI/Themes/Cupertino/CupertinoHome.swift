@@ -9,6 +9,7 @@ struct CupertinoHome: View {
     let state: AppState
     @State private var width: CGFloat = 980
     @State private var pickIndex = 0
+    @State private var selectedPromptID = "months"
     @FocusState private var pickFocused: Bool
     @State private var pickNotice: String?
 
@@ -56,15 +57,16 @@ struct CupertinoHome: View {
     }
 
     /// Notice, marquee, radio card, New on the shelf, Rediscover your library, Artists you haven't visited,
-    /// Songs from the back catalog, summary line, Liner note.
+    /// Songs from the back catalog, Crate digger, summary line, Liner note.
     @ViewBuilder private var page: some View {
         notice
         marquee
         radioCard
         HomeShelfSection(state: state, stacked: stacked)
-        HomeRediscoverSection(state: state, stacked: stacked)
+        HomeRediscoverSection(state: state, stacked: stacked, selectedPromptID: $selectedPromptID)
         HomeUnvisitedArtistsSection(state: state, stacked: stacked)
         HomeBackCatalogSongsSection(state: state, stacked: stacked)
+        HomeCrateDiggerSection(state: state, selectedPromptID: selectedPromptID)
         HomeSummaryLine(state: state, stacked: stacked)
         // Draws nothing until today's picture is found; kept from the earlier Home.
         if state.library.isLive { LinerNoteCard(albums: state.visible(state.library.missing)) }

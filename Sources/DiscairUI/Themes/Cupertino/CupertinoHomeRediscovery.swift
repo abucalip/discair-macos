@@ -6,8 +6,7 @@ import SwiftUI
 struct HomeRediscoverSection: View {
     let state: AppState
     let stacked: Bool
-
-    @State private var selectedPromptID = "months"
+    @Binding var selectedPromptID: String
 
     var body: some View {
         let albums = state.library.allNavidromeAlbums
@@ -15,7 +14,7 @@ struct HomeRediscoverSection: View {
             EmptyView()
         } else {
             let now = Date()
-            let excluding = newOnShelfAlbumIDs()
+            let excluding = Self.newOnShelfAlbumIDs(for: state)
             let cards = HomeRediscovery.promptCards(
                 albums: albums,
                 excludingNewOnShelf: excluding,
@@ -92,7 +91,7 @@ struct HomeRediscoverSection: View {
         }
     }
 
-    private func newOnShelfAlbumIDs() -> Set<String> {
+    static func newOnShelfAlbumIDs(for state: AppState) -> Set<String> {
         let d = state.homeDashboard
         let byID = Dictionary(state.library.allNavidromeAlbums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let arrivals = d.notice == .librarianUnreachable ? [] : d.arrivals
@@ -536,6 +535,158 @@ private struct BackCatalogSongRow: View {
         .padding(10)
         .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .environment(\.cuInPanel, true)
+        .onHover { isHovered = $0 }
+    }
+}
+
+/// Crate digger (Option B, Right Bento): 4 random album pulls from deeper in the library with 1-click Re-roll.
+/// Mockups: `docs/design/macos-home-rediscovery/mockups.html` (`renderOptionB()`).
+struct HomeCrateDiggerSection: View {
+    let state: AppState
+    let selectedPromptID: String
+
+    @State private var crateSeed = 0
+
+    var body: some View {
+        let albums = state.library.allNavidromeAlbums
+        if albums.isEmpty {
+            EmptyView()
+        } else {
+            let now = Date()
+            let newOnShelfIDs = HomeRediscoverSection.newOnShelfAlbumIDs(for: state)
+            let cards = HomeRediscovery.promptCards(
+                albums: albums,
+                excludingNewOnShelf: newOnShelfIDs,
+                now: now
+            )
+            let activeCard = cards.first(where: { $0.id == selectedPromptID }) ?? cards.first
+            let activeShelfIDs = Set(activeCard?.albums.map(\.id) ?? [])
+            let crates = HomeRediscovery.crateDiggerAlbums(
+                albums: albums,
+                excluding: newOnShelfIDs.union(activeShelfIDs),
+                seed: crateSeed,
+                now: now
+            )
+
+            if crates.isEmpty {
+                EmptyView()
+            } else {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(alignment: .center, spacing: CU.Space.s) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("CRATE DIGGER")
+                                .font(.system(size: 11, weight: .bold))
+                                .tracking(0.6)
+                                .foregroundStyle(CU.textSecondary)
+                            Text("Random pulls from the shelves")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(CU.text)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        Spacer(minLength: CU.Space.s)
+                        Button {
+                            crateSeed &+= 1
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "shuffle")
+                                    .font(.system(size: 11, weight: .semibold))
+                                Text("Re-roll")
+                                    .font(.system(size: 12, weight: .semibold))
+                            }
+                            .foregroundStyle(CU.text)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(CU.bgFillOnPanel, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Re-roll crate digger albums")
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(crates) { entry in
+                            let item = HomeCovers.item(entry.album)
+                            CrateDiggerRow(
+                                item: item,
+                                metadata: entry.metadata,
+                                onOpen: { state.open(album: item) },
+                                onPlay: { state.playAlbum(item) }
+                            )
+                        }
+                    }
+                }
+                .padding(20)
+                .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .environment(\.cuInPanel, true)
+                .accessibilityElement(children: .contain)
+            }
+        }
+    }
+}
+
+private struct CrateDiggerRow: View {
+    let item: AlbumItem
+    let metadata: String
+    let onOpen: () -> Void
+    let onPlay: () -> Void
+
+    @State private var isHovered = false
+
+    private var accessibilityLabel: String {
+        metadata.isEmpty
+            ? "\(item.title) by \(item.artist)"
+            : "\(item.title) by \(item.artist), \(metadata)"
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onOpen) {
+                HStack(spacing: 12) {
+                    CoverView(album: item, px: 120)
+                        .frame(width: 44, height: 44)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .shadow(color: CU.shadowInk.opacity(0.16), radius: 12, y: 4)
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(item.title)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(CU.text)
+                            .lineLimit(1)
+                        Text(item.artist)
+                            .font(.system(size: 11))
+                            .foregroundStyle(CU.textSecondary)
+                            .lineLimit(1)
+                        if !metadata.isEmpty {
+                            Text(metadata)
+                                .font(.system(size: 10))
+                                .foregroundStyle(CU.textTertiary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(accessibilityLabel)
+
+            Button(action: onPlay) {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(CU.onAccent)
+                    .frame(width: 32, height: 32)
+                    .background(CU.accent, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .opacity(isHovered ? 1 : 0)
+            .animation(.easeInOut(duration: 0.15), value: isHovered)
+            .accessibilityLabel("Play \(item.title)")
+        }
+        .padding(8)
+        .background(
+            isHovered ? CU.bgFillOnPanel : Color.clear,
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
         .onHover { isHovered = $0 }
     }
 }

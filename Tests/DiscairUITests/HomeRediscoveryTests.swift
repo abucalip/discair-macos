@@ -78,6 +78,8 @@ import Testing
         id: String,
         artist: String? = nil,
         artistId: String? = nil,
+        year: Int? = 2020,
+        genre: String? = "Electronic",
         createdDaysAgo: Int? = nil,
         playedDaysAgo: Int? = nil,
         playCount: Int? = nil
@@ -90,9 +92,13 @@ import Testing
             #""artist":"\#(artistName)""#,
             #""artistId":"\#(resolvedArtistId)""#,
             #""coverArt":"al-\#(id)""#,
-            #""year":2020"#,
-            #""genre":"Electronic""#,
         ]
+        if let year {
+            fields.append(#""year":\#(year)"#)
+        }
+        if let genre {
+            fields.append(#""genre":"\#(genre)""#)
+        }
         if let createdDaysAgo {
             fields.append(#""created":"\#(daysAgo(createdDaysAgo).ISO8601Format())""#)
         }
@@ -357,5 +363,65 @@ import Testing
         #expect(pick0.filter { $0.reason.hasPrefix("Added ") }.count == 2)
         #expect(pick0.filter { $0.reason == "Random pull" }.count == 2)
         #expect(pick0.map(\.id) != pick1.map(\.id))
+    }
+
+    // MARK: Slice 5 — Crate digger
+
+    @Test func crateMetadataOmitsMissingFieldsCleanly() {
+        let full = Self.album(id: "c1", year: 1998, genre: "Electronic", createdDaysAgo: 200, playedDaysAgo: 150)
+        #expect(HomeRediscovery.crateMetadata(for: full, now: Self.now, calendar: Self.utc) == "1998 · Electronic · last played 5 mo ago")
+
+        let unplayed = Self.album(id: "c2", year: 1993, genre: "Shoegaze", createdDaysAgo: 120)
+        #expect(HomeRediscovery.crateMetadata(for: unplayed, now: Self.now, calendar: Self.utc) == "1993 · Shoegaze · added 4 mo ago")
+
+        let partial = Self.album(id: "c3", year: nil, genre: "   ", playedDaysAgo: 0)
+        #expect(HomeRediscovery.crateMetadata(for: partial, now: Self.now, calendar: Self.utc) == "last played today")
+
+        let bare = Self.album(id: "c4", year: 0, genre: nil)
+        #expect(HomeRediscovery.crateMetadata(for: bare, now: Self.now, calendar: Self.utc) == "")
+    }
+
+    @Test func crateDiggerExcludesOtherShelvesAndIsDeterministicBySeed() {
+        let albums = (1...12).map { i in
+            Self.album(id: "al-\(i)", createdDaysAgo: 200, playedDaysAgo: 90 + i)
+        }
+        let excluded: Set<String> = ["al-1", "al-2", "al-3", "al-4"]
+
+        let roll0 = HomeRediscovery.crateDiggerAlbums(
+            albums: albums,
+            excluding: excluded,
+            seed: 0,
+            now: Self.now,
+            calendar: Self.utc
+        )
+        let roll0Reordered = HomeRediscovery.crateDiggerAlbums(
+            albums: albums.reversed(),
+            excluding: excluded,
+            seed: 0,
+            now: Self.now,
+            calendar: Self.utc
+        )
+        let roll1 = HomeRediscovery.crateDiggerAlbums(
+            albums: albums,
+            excluding: excluded,
+            seed: 1,
+            now: Self.now,
+            calendar: Self.utc
+        )
+
+        #expect(roll0.count == 4)
+        #expect(roll0 == roll0Reordered)
+        #expect(Set(roll0.map(\.id)).isDisjoint(with: excluded))
+        #expect(Set(roll0.map(\.id)).count == 4)
+        #expect(roll0.map(\.id) != roll1.map(\.id))
+
+        let emptyWhenAllExcluded = HomeRediscovery.crateDiggerAlbums(
+            albums: Array(albums.prefix(4)),
+            excluding: excluded,
+            seed: 0,
+            now: Self.now,
+            calendar: Self.utc
+        )
+        #expect(emptyWhenAllExcluded.isEmpty)
     }
 }
