@@ -11,17 +11,24 @@ import DiscairLibrarian
         #"{"mbid":"\#(name)-id","canonical_name":"\#(name)","type":"\#(type)","owned":\#(owned)}"#
     }
 
-    /// One reason. `evidence` is the relation of its first credit, when it has one.
-    private func reason(_ code: String, via: (String, String)? = nil, anchor: (String, String)? = nil, relation: String? = nil) -> String {
+    /// One reason. `evidence` is the relation (and optional role) of its first credit, when it has one.
+    private func reason(_ code: String, via: (String, String)? = nil, anchor: (String, String)? = nil, relation: String? = nil, role: String? = nil) -> String {
         var parts = [#""code":"\#(code)","text":"why""#]
         if let via { parts.append(#""via":\#(entity(via.0, via.1))"#) }
         if let anchor { parts.append(#""anchor":\#(entity(anchor.0, anchor.1))"#) }
-        if let relation { parts.append(#""evidence":[{"relation":"\#(relation)","evidence_class":"source_explicit","match_quality":"exact_mbid","source":"musicbrainz_dump"}]"#) }
+        if let relation {
+            let rolePart = role.map { #","role":"\#($0)""# } ?? ""
+            parts.append(#""evidence":[{"relation":"\#(relation)"\#(rolePart),"evidence_class":"source_explicit","match_quality":"exact_mbid","source":"musicbrainz_dump"}]"#)
+        }
         return "{" + parts.joined(separator: ",") + "}"
     }
 
-    private func stop(_ name: String, owned: Bool = false, type: String = "release", reasons: [String]) -> String {
-        #"{"entity":\#(entity(name, type, owned: owned)),"presentation":{"album_artist":"Someone"},"reasons":[\#(reasons.joined(separator: ","))]}"#
+    private func stop(_ name: String, owned: Bool = false, type: String = "release", album: String? = nil, albumArtist: String? = "Someone", artist: String? = nil, reasons: [String]) -> String {
+        var pres: [String] = []
+        if let album { pres.append(#""album":"\#(album)""#) }
+        if let albumArtist { pres.append(#""album_artist":"\#(albumArtist)""#) }
+        if let artist { pres.append(#""artist":"\#(artist)""#) }
+        return #"{"entity":\#(entity(name, type, owned: owned)),"presentation":{\#(pres.joined(separator: ","))},"reasons":[\#(reasons.joined(separator: ","))]}"#
     }
 
     private func decode(_ stops: [String], kind: String = "album_crew", type: String = "release", extra: String = "") throws -> KnowledgePaths {
@@ -330,5 +337,61 @@ import DiscairLibrarian
         let m = sheet(a)
         #expect(m.groups.count == 1 && m.groups[0].cappedMore == 3)
         #expect(m.looseNotes == ["1 more album with Zed is not shown."])
+    }
+
+    // MARK: Guest / artist credit labels & artist path deduplication/ordering
+
+    @Test func guestAndArtistLinksShowInstrumentOrRoleInsteadOfGenericLabel() throws {
+        let drumGuest = try album([stop("S", reasons: [reason("guest_on", via: ("Philly Joe", "artist"), relation: "instrument", role: "additional, drums (drum set)")])])
+        #expect(PathTrail.link(album: drumGuest.steps[0], tab: .guestList) == PathLink(name: "Philly Joe", kind: "drums"))
+        #expect(PathTrail.link(album: drumGuest.steps[0], tab: .listenThroughGaps) == PathLink(name: "Philly Joe", kind: "drums"))
+        #expect(drumGuest.steps[0].reasons[0].eyebrow == "Drums")
+
+        let engGuest = try album([stop("S", reasons: [reason("guest_on", via: ("Rudy", "artist"), relation: "engineer")])])
+        #expect(PathTrail.link(album: engGuest.steps[0], tab: .guestList) == PathLink(name: "Rudy", kind: "engineer"))
+        #expect(engGuest.steps[0].reasons[0].eyebrow == "Engineer")
+
+        let vocalGuest = try album([stop("S", reasons: [reason("guest_on", via: ("Billie", "artist"), relation: "vocal")])])
+        #expect(PathTrail.link(album: vocalGuest.steps[0], tab: .guestList) == PathLink(name: "Billie", kind: "vocals"))
+
+        let follow = try artist([stop("Giant Steps", type: "recording", reasons: [reason("shared_musician", via: ("Coltrane", "artist"), relation: "instrument", role: "tenor saxophone")])], kind: .followTheMusician)
+        #expect(PathTrail.link(artist: follow.steps[0], kind: .followTheMusician) == PathLink(name: "Coltrane", kind: "tenor saxophone"))
+
+        let sideman = try artist([stop("Cannonball", type: "artist", reasons: [reason("sideman_on", via: ("Somethin' Else", "release"), relation: "instrument", role: "trumpet")])], kind: .sidemanToLeader)
+        #expect(PathTrail.link(artist: sideman.steps[0], kind: .sidemanToLeader) == PathLink(name: "Somethin' Else", kind: "trumpet"))
+        #expect(sideman.steps[0].reasons[0].eyebrow == "Trumpet")
+    }
+
+    @Test func sidemanOrdersUnownedFirst() throws {
+        let a = try artist([
+            stop("Owned A", owned: true, type: "artist", reasons: [reason("sideman_on", via: ("Rec A", "release"))]),
+            stop("Unowned B", owned: false, type: "artist", reasons: [reason("sideman_on", via: ("Rec B", "release"))]),
+            stop("Owned C", owned: true, type: "artist", reasons: [reason("sideman_on", via: ("Rec C", "release"))]),
+            stop("Unowned D", owned: false, type: "artist", reasons: [reason("sideman_on", via: ("Rec D", "release"))]),
+        ], kind: .sidemanToLeader)
+        #expect(a.steps.map(\.name) == ["Unowned B", "Unowned D", "Owned A", "Owned C"])
+        #expect(a.steps.map(\.id) == [0, 1, 2, 3])
+    }
+
+    @Test func compositionDoesNotRepeatSameArtistUnderSameWork() throws {
+        let a = try artist([
+            stop("Naima (studio)", type: "recording", artist: "John Coltrane", reasons: [reason("same_work", via: ("Naima", "work"))]),
+            stop("Naima (live)", type: "recording", artist: "john coltrane", reasons: [reason("same_work", via: ("Naima", "work"))]),
+            stop("Naima (cover)", type: "recording", artist: "McCoy Tyner", reasons: [reason("same_work", via: ("Naima", "work"))]),
+            stop("Blue Train", type: "recording", artist: "John Coltrane", reasons: [reason("same_work", via: ("Blue Train", "work"))]),
+        ], kind: .compositionPath)
+        #expect(a.steps.map(\.name) == ["John Coltrane", "McCoy Tyner", "John Coltrane"])
+        #expect(a.steps.map(\.detail) == ["Naima (studio)", "Naima (cover)", "Blue Train"])
+        #expect(a.steps.map(\.id) == [0, 1, 2])
+    }
+
+    @Test func followTheMusicianShowsOnlyOneTrackPerAlbum() throws {
+        let a = try artist([
+            stop("So What", type: "recording", album: "Kind of Blue", albumArtist: "Miles Davis", reasons: [reason("shared_musician", via: ("Coltrane", "artist"))]),
+            stop("Freddie Freeloader", type: "recording", album: "kind of blue", albumArtist: "miles davis", reasons: [reason("shared_musician", via: ("Coltrane", "artist"))]),
+            stop("Blue in Green", type: "recording", album: "Milestones", albumArtist: "Miles Davis", reasons: [reason("shared_musician", via: ("Coltrane", "artist"))]),
+        ], kind: .followTheMusician)
+        #expect(a.steps.map(\.name) == ["So What", "Blue in Green"])
+        #expect(a.steps.map(\.id) == [0, 1])
     }
 }

@@ -153,7 +153,7 @@ struct CupertinoNowPlaying: View {
             CU.playerGround
             RadialGradient(colors: [warm.opacity(0.9), .clear], center: UnitPoint(x: 0.1, y: 0.1), startRadius: 0, endRadius: 900)
             RadialGradient(colors: [deep.opacity(0.9), .clear], center: UnitPoint(x: 0.85, y: 0.95), startRadius: 0, endRadius: 800)
-            if let id = a.coverArt, !id.isEmpty {
+            if !(a.coverArt ?? "").isEmpty || !(a.remoteID ?? "").isEmpty {
                 BlurredArtwork(album: a)                                              // the real cover, blurred, over the colour fields
                 if slideshowOn { SlideshowBackdrop(slides: slides, playing: state.player.isPlaying) }
                 CU.shadowInk.opacity(slideshowOn ? 0.38 : 0.22)

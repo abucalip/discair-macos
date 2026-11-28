@@ -85,16 +85,55 @@ public enum PathTrail {
 
     private static func isRelated(_ code: String) -> Bool { code == "derived_work" || code == "related_work" }
 
+    private static let roleNoise: Set<String> = ["additional", "guest", "solo"]
+
+    /// An instrument or role as it reads in a pill: "additional, guitar" is "guitar", "drums (drum set)" is "drums".
+    static func cleanRole(_ role: String?) -> String? {
+        guard let role else { return nil }
+        let stripped = role.replacingOccurrences(of: #"\s*\(.*?\)"#, with: "", options: .regularExpression)
+        let parts = stripped.split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && !roleNoise.contains($0.lowercased()) }
+        let joined = parts.joined(separator: " and ")
+        return joined.isEmpty ? nil : joined
+    }
+
+    /// The label for a guest/sideman/musician credit: prefers the instrument played, then any other specific
+    /// credit relation (vocals, engineer, producer, etc.), and falls back to `fallback` only when none is present.
+    static func guestKind(_ credits: [KnowledgeCredit], fallback: String = "guest credit") -> String {
+        for c in credits {
+            if c.relation.caseInsensitiveCompare("instrument") == .orderedSame,
+               let role = cleanRole(c.role)?.lowercased() {
+                return role
+            }
+        }
+        for c in credits {
+            let rel = c.relation.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let role = cleanRole(c.role)?.lowercased()
+            switch rel {
+            case "instrument", "", "guest", "guest_on": continue
+            case "vocal": return role ?? "vocals"
+            case "producer": return "producer"
+            case "engineer": return "engineer"
+            case "mix": return "mixing"
+            case "mastering": return "mastering"
+            case "performer", "main performer", "performing orchestra": return role ?? "performer"
+            default: return role ?? rel.replacingOccurrences(of: "_", with: " ")
+            }
+        }
+        return fallback
+    }
+
     /// The link of an album step, from its first reason so the grouping is stable. Neighbours by Ear has none (a flat answer).
     public static func link(album step: PathStep, tab: AlbumPathTab) -> PathLink? {
         let via = name(step.firstVia)
         switch tab {
         case .studioCrew: return PathLink(name: via, kind: crewKind(step.creditRole))
-        case .guestList: return PathLink(name: via, kind: "guest credit")
+        case .guestList: return PathLink(name: via, kind: guestKind(step.firstEvidence))
         case .coversAndSources: return PathLink(name: via, kind: isRelated(step.firstCode) ? "related work" : "same work")
         case .sameYearSameScene: return PathLink(name: via, kind: sceneKind(step.firstCode))
         case .sameRoom: return PathLink(name: via, kind: "recorded at")
-        case .listenThroughGaps: return PathLink(name: via, kind: PathStepReason.eyebrow(for: step.firstCode).lowercased())
+        case .listenThroughGaps: return PathLink(name: via, kind: step.firstCode == "guest_on" ? guestKind(step.firstEvidence) : PathStepReason.eyebrow(for: step.firstCode).lowercased())
         case .neighboursByEar: return nil
         }
     }
@@ -106,9 +145,9 @@ public enum PathTrail {
         switch kind {
         case .followTheMusician:
             let isMusician = ["artist", "person", "group"].contains(via?.type ?? "")
-            return PathLink(name: isMusician ? name(via) : "", kind: "musician")
+            return PathLink(name: isMusician ? name(via) : "", kind: guestKind(step.firstEvidence, fallback: "musician"))
         case .sidemanToLeader:
-            return PathLink(name: via?.type == "release" ? name(via) : "", kind: "a record they led")
+            return PathLink(name: via?.type == "release" ? name(via) : "", kind: guestKind(step.firstEvidence, fallback: "a record they led"))
         case .labelPath: return PathLink(name: name(via), kind: "same label")
         case .compositionPath: return PathLink(name: name(via), kind: isRelated(step.firstCode) ? "related work" : "same work")
         case .scenePath: return PathLink(name: name(via), kind: "same place")

@@ -43,7 +43,13 @@ struct ArtworkTint: Equatable {
 extension ArtworkStore {
     /// The tint of an owned cover (nil until the image is available or when it cannot be read).
     func tint(coverArt: String) async -> ArtworkTint? {
-        guard let image = await image(coverArt: coverArt, px: 300) else { return nil }
+        await tint(albumID: nil, coverArt: coverArt)
+    }
+
+    /// The tint of an owned cover, using the same library cover resolution (owner pick, song cover, album cover, Librarian fallback)
+    /// as the cover views so the player bar blur never drops out when the song's cover id is missing or stale.
+    func tint(albumID: String?, coverArt: String?) async -> ArtworkTint? {
+        guard let image = await libraryCover(albumID: albumID, coverArt: coverArt, px: 300) else { return nil }
         return ArtworkTint.from(image)
     }
 }
