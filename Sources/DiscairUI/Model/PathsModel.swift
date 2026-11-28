@@ -91,8 +91,23 @@ public struct PathStepReason: Equatable, Sendable {
     public let code: String
     public let text: String
     public let via: String?
-    /// "Production credit", "Same label"...: the small label above the reason.
-    public var eyebrow: String { Self.eyebrow(for: code) }
+    public let evidence: [KnowledgeCredit]
+    public init(code: String, text: String, via: String?, evidence: [KnowledgeCredit] = []) {
+        self.code = code; self.text = text; self.via = via; self.evidence = evidence
+    }
+    /// "Production credit", "Same label", or the instrument/role for guest/sideman credits: the small label above the reason.
+    public var eyebrow: String {
+        switch code {
+        case "guest_on":
+            let kind = PathTrail.guestKind(evidence)
+            return kind.prefix(1).uppercased() + kind.dropFirst()
+        case "sideman_on":
+            let kind = PathTrail.guestKind(evidence, fallback: "sideman")
+            return kind.prefix(1).uppercased() + kind.dropFirst()
+        default:
+            return Self.eyebrow(for: code)
+        }
+    }
     static func eyebrow(for code: String) -> String {
         switch code {
         case "crew_on": "Production credit"
@@ -141,6 +156,7 @@ public struct PathStep: Identifiable, Equatable, Sendable {
     public var firstVia: KnowledgeEntity? = nil
     public var firstCode: String = ""
     public var creditRole: String? = nil
+    public var firstEvidence: [KnowledgeCredit] = []
     public var anchors: [KnowledgeEntity] = []
     /// The start-side anchors of the reasons that share the first reason's link (same code, same `via`), so a group's role line
     /// never shows an anchor that belongs to another link of the same step.
@@ -208,11 +224,12 @@ public struct PathAnswer: Equatable, Sendable {
             return PathStep(
                 id: i, name: stop.entity.name, detail: by, why: stop.play ?? first?.via?.name ?? first?.text ?? "", year: nil,
                 cover: .init(title: stop.entity.name, artist: by, albumID: nil, coverArt: nil), symbol: "opticaldisc",
-                reasons: stop.reasons.map { PathStepReason(code: $0.code, text: $0.text, via: $0.via?.name) },
+                reasons: stop.reasons.map { PathStepReason(code: $0.code, text: $0.text, via: $0.via?.name, evidence: $0.evidence) },
                 evidence: Self.evidence(first), target: .album(title: stop.entity.name, artist: by, albumID: nil),
                 artistName: by.isEmpty ? nil : by, owned: stop.entity.owned, play: stop.play,
                 story: PathStory.compose(stop.reasons, start: p.start.name, stop: stop.entity.name),
                 firstVia: first?.via, firstCode: first?.code ?? "", creditRole: first?.evidence.first?.relation,
+                firstEvidence: first?.evidence ?? [],
                 anchors: PathStep.linkAnchors(stop.reasons))
         }
         if let h = p.history, h.state == "ok", steps.isEmpty, h.filteredOut > 0 {
@@ -250,13 +267,14 @@ public struct PathAnswer: Equatable, Sendable {
         steps = p.stops.enumerated().map { i, stop in
             let first = stop.reasons.first
             let name = stop.entity.name
-            let reasons = stop.reasons.map { PathStepReason(code: $0.code, text: $0.text, via: $0.via?.name) }
+            let reasons = stop.reasons.map { PathStepReason(code: $0.code, text: $0.text, via: $0.via?.name, evidence: $0.evidence) }
             let owned = stop.entity.owned
             func step(_ n: String, _ detail: String, _ why: String, symbol: String, cover: PathStep.AlbumCover? = nil,
                       target: PathTarget?, artist: String?) -> PathStep {
                 PathStep(id: i, name: n, detail: detail, why: why, year: nil, cover: cover, symbol: symbol, reasons: reasons,
                          evidence: Self.evidence(first), target: target, artistName: artist, owned: owned,
                          firstVia: first?.via, firstCode: first?.code ?? "", creditRole: first?.evidence.first?.relation,
+                         firstEvidence: first?.evidence ?? [],
                          anchors: PathStep.linkAnchors(stop.reasons))
             }
             switch kind {
@@ -285,13 +303,36 @@ public struct PathAnswer: Equatable, Sendable {
                             symbol: "person.fill", target: .artist(name: name), artist: name)
             }
         }
-        // The server collapses repeats; this guards older answers (one row per place a row leads to).
+        // Deduplicate and order artist paths cleanly.
         var seen = Set<String>()
-        if kind == .followTheMusician || kind == .labelPath {
+        switch kind {
+        case .followTheMusician:
+            // Show only one track from the same album (and collapse duplicate song titles when no album is present).
             steps = steps.filter { s in
-                guard let key = (s.artistName.map { $0.lowercased() }) else { return true }
-                return seen.insert(kind == .followTheMusician ? "song:" + s.name.lowercased() : key).inserted
+                if let c = s.cover {
+                    return seen.insert("album:\(PathTrail.fold(c.title))|\(PathTrail.fold(c.artist))").inserted
+                }
+                return seen.insert("song:\(PathTrail.fold(s.name))").inserted
             }.enumerated().map { i, s in s.with(id: i) }
+        case .labelPath:
+            steps = steps.filter { s in
+                guard let key = s.artistName.map({ $0.lowercased() }) else { return true }
+                return seen.insert(key).inserted
+            }.enumerated().map { i, s in s.with(id: i) }
+        case .compositionPath:
+            // Don't repeat the same artist under the same work.
+            steps = steps.filter { s in
+                guard let artist = s.artistName else { return true }
+                let work = PathTrail.fold(s.firstVia?.name ?? "")
+                return seen.insert("\(work)|\(PathTrail.fold(artist))").inserted
+            }.enumerated().map { i, s in s.with(id: i) }
+        case .sidemanToLeader:
+            // Unowned albums/artists appear first, preserving server order within each bucket.
+            let unowned = steps.filter { !$0.owned }
+            let owned = steps.filter(\.owned)
+            steps = (unowned + owned).enumerated().map { i, s in s.with(id: i) }
+        case .scenePath:
+            break
         }
         notes = p.truncated.map { [Self.truncation($0)] } ?? []
         startType = p.start.type

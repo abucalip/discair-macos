@@ -27,9 +27,9 @@ struct CupertinoPlayerBar: View {
             .frame(height: Self.height)
             .foregroundStyle(ink)
             .animation(RenderMode.offscreenScreenshot ? nil : .easeInOut(duration: 0.5), value: tint)
-            .task(id: "\(p.current?.coverArt ?? "")|\(state.artwork.generation)") {
-                guard let id = p.current?.coverArt else { tint = nil; return }
-                tint = await state.artwork.tint(coverArt: id)
+            .task(id: "\(p.current?.albumID ?? "")|\(p.current?.coverArt ?? "")|\(state.artwork.generation)|\(p.current?.albumID.flatMap { state.artwork.choices[$0] } ?? 0)") {
+                guard let c = p.current, !(c.coverArt ?? "").isEmpty || !(c.albumID ?? "").isEmpty else { tint = nil; return }
+                tint = await state.artwork.tint(albumID: c.albumID, coverArt: c.coverArt)
             }
             // The lyrics of the playing song are read for the middle line, only while that line is switched on.
             .task(id: "\(p.current?.songID ?? "")|\(state.barOptions.showLyrics)|\(state.lyrics.state == .idle)") {
@@ -51,7 +51,7 @@ struct CupertinoPlayerBar: View {
     }
 
     private var coverItem: AlbumItem? {
-        guard let c = p.current, !(c.coverArt ?? "").isEmpty else { return nil }
+        guard let c = p.current, !(c.coverArt ?? "").isEmpty || !(c.albumID ?? "").isEmpty else { return nil }
         return AlbumItem(id: -1, title: c.album, artist: c.artist, year: 0, genre: "", format: "", owned: true, hue: 200, remoteID: c.albumID, coverArt: c.coverArt)
     }
 

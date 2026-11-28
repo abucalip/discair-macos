@@ -217,7 +217,7 @@ struct CupertinoQueueInspector: View {
     private func songRow<T: View>(_ q: QueueItem, time: String, playing: Bool, grab: ReorderGrab? = nil, onDouble: (() -> Void)? = nil, @ViewBuilder trailing: () -> T = { EmptyView() }) -> some View {
         HStack(spacing: Self.rowSpacing) {
             HStack(spacing: Self.rowSpacing) {
-                CoverView(album: AlbumItem(id: -1, title: q.album, artist: q.artist, year: 0, genre: "", format: "", owned: true, hue: 200, coverArt: q.coverArt))
+                CoverView(album: AlbumItem(id: -1, title: q.album, artist: q.artist, year: 0, genre: "", format: "", owned: true, hue: 200, remoteID: q.albumID, coverArt: q.coverArt))
                     .frame(width: 40).clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous)).accessibilityHidden(true)
                 ZStack {
                     if playing { PlayingBars(active: state.player.isPlaying, color: CU.textSecondary, pointSize: CU.Font.callout.size) }
