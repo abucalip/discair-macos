@@ -15,6 +15,7 @@ enum HomeRediscovery {
     static let songLovedPlayCountMinimum = 3
     static let songAddedPlayCountMaximum = 2
     static let backCatalogLimit = 6
+    static let crateDiggerLimit = 4
     static let shelfLimit = 6
     static let collageLimit = 4
 
@@ -66,6 +67,12 @@ enum HomeRediscovery {
         let id: String
         let song: NavidromeSong
         let reason: String
+    }
+
+    struct CrateDiggerAlbum: Equatable, Identifiable {
+        let id: String
+        let album: NavidromeAlbum
+        let metadata: String
     }
 
     struct FadedFavoriteSpot: Equatable, Identifiable {
@@ -446,5 +453,53 @@ enum HomeRediscovery {
         }
 
         return Array(picked.prefix(limit))
+    }
+
+    // MARK: Slice 5 — Crate digger
+
+    /// Formats `year · genre · last played N mo ago` (or `added N mo ago` when unplayed),
+    /// omitting missing fields cleanly.
+    static func crateMetadata(
+        for album: NavidromeAlbum,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> String {
+        var parts: [String] = []
+        if let year = album.year, year > 0 {
+            parts.append(String(year))
+        }
+        if let genre = album.genre?.trimmingCharacters(in: .whitespacesAndNewlines), !genre.isEmpty {
+            parts.append(genre)
+        }
+        if let days = daysElapsed(since: parseDate(album.played), relativeTo: now, calendar: calendar) {
+            parts.append(days == 0 ? "last played today" : "last played \(shortAge(days: days)) ago")
+        } else if let days = daysElapsed(since: parseDate(album.created), relativeTo: now, calendar: calendar) {
+            parts.append(days == 0 ? "added today" : "added \(shortAge(days: days)) ago")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Picks up to `limit` random owned albums excluding `excluding`, deterministically shuffled by `seed`.
+    static func crateDiggerAlbums(
+        albums: [NavidromeAlbum],
+        excluding: Set<String> = [],
+        seed: Int = 0,
+        limit: Int = crateDiggerLimit,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> [CrateDiggerAlbum] {
+        guard limit > 0 else { return [] }
+        var rng = generator(seed: seed)
+        let pool = albums
+            .filter { !excluding.contains($0.id) }
+            .sorted { $0.id < $1.id }
+            .shuffled(using: &rng)
+        return pool.prefix(limit).map { album in
+            CrateDiggerAlbum(
+                id: album.id,
+                album: album,
+                metadata: crateMetadata(for: album, now: now, calendar: calendar)
+            )
+        }
     }
 }
