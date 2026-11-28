@@ -130,8 +130,8 @@ struct CupertinoAlbum: View {
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
         .reportsHeroOffset(heroOffset)
-        .task(id: a.id) { await state.loadSelectedAlbum() }
-        .onChange(of: a.id) { _, _ in tab = .tracks }
+        .task(id: "\(a.id)|\(a.remoteID ?? "")|\(a.artist)|\(a.title)") { await state.loadSelectedAlbum() }
+        .onChange(of: "\(a.id)|\(a.remoteID ?? "")|\(a.artist)|\(a.title)") { _, _ in tab = .tracks }
         // A song opened from a Library search is marked and scrolled into view once the tracks arrive.
         .onChange(of: state.library.tracks) { _, tracks in
             if let t = tracks.first(where: { isHighlighted($0) }) { tab = .tracks; withAnimation { proxy.scrollTo(t.id, anchor: .center) } }

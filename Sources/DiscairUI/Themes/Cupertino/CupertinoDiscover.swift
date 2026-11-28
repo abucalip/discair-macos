@@ -69,10 +69,11 @@ struct CupertinoDiscover: View {
             Button { state.open(album: a) } label: {
                 CoverView(album: a).frame(width: 84).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .shadow(color: CU.shadowInk.opacity(0.15), radius: 5, y: 3)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityLabel("Open \(a.title)")
             VStack(alignment: .leading, spacing: 4) {
-                Button { state.open(album: a) } label: { Text(a.title).font(CU.Font.title3.weighted(.semibold)).lineLimit(1) }
+                Button { state.open(album: a) } label: { Text(a.title).font(CU.Font.title3.weighted(.semibold)).lineLimit(1).contentShape(Rectangle()) }
                     .buttonStyle(.plain).accessibilityLabel("Open \(a.title)")
                 Button(a.artist) { state.openArtist(named: a.artist) }.buttonStyle(.plain).foregroundStyle(CU.textSecondary)
                 if let line = a.reasonLine { Text(line).font(CU.Font.callout.weighted(.semibold)).lineLimit(2) }

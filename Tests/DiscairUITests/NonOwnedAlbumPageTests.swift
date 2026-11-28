@@ -1,0 +1,172 @@
+import DiscairCore
+import DiscairLibrarian
+import Foundation
+import Testing
+@testable import DiscairLibrarian
+@testable import DiscairUI
+
+private actor AlbumStreamTransport: HTTPTransport {
+    var requests: [URLRequest] = []
+    private let responder: @Sendable (URLRequest, Int) -> (Data, Int, [String: String])
+
+    init(_ responder: @escaping @Sendable (URLRequest, Int) -> (Data, Int, [String: String])) {
+        self.responder = responder
+    }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        requests.append(request)
+        let (data, status, headers) = responder(request, requests.count)
+        let http = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
+        return (data, http)
+    }
+
+    func stream(_ request: URLRequest) async throws -> (AsyncThrowingStream<ServerSentEvent, Error>, HTTPURLResponse) {
+        let (data, http) = try await send(request)
+        let contentType = http.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
+        let text = String(decoding: data, as: UTF8.self)
+        let stream = AsyncThrowingStream<ServerSentEvent, Error> { continuation in
+            if contentType.contains("text/event-stream") {
+                var parser = SSEParser()
+                for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+                    if let ev = parser.feed(line: String(line)) { continuation.yield(ev) }
+                }
+                if let ev = parser.finish() { continuation.yield(ev) }
+            } else if !text.isEmpty {
+                continuation.yield(ServerSentEvent(event: nil, data: text))
+            }
+            continuation.finish()
+        }
+        return (stream, http)
+    }
+}
+
+struct NonOwnedAlbumPageTests {
+    @Test func sseParserSplitsEventsOnBlankLinesAndCRLF() {
+        var parser = SSEParser()
+        #expect(parser.feed(line: "event: section\r") == nil)
+        #expect(parser.feed(line: "data: {\"section\":\"tracks\"}\r") == nil)
+        let first = parser.feed(line: "\r")
+        #expect(first == ServerSentEvent(event: "section", data: "{\"section\":\"tracks\"}"))
+
+        #expect(parser.feed(line: ": keepalive") == nil)
+        #expect(parser.feed(line: "event: done") == nil)
+        #expect(parser.feed(line: "data: {\"partial\":false}") == nil)
+        #expect(parser.finish() == ServerSentEvent(event: "done", data: "{\"partial\":false}"))
+    }
+
+    @Test func albumPagePathIncludesYearMbidAndSafeEmptyKeys() {
+        let path = LibrarianClient.albumPagePath(artist: "...", album: "Kid A", year: 2000, mbid: "rg-123")
+        #expect(path.hasPrefix("api/albums/_/kid%20a?"))
+        #expect(path.contains("year=2000"))
+        #expect(path.contains("mbid=rg-123"))
+    }
+
+    @Test func albumPageStreamDecodesIncrementalSectionsAndDone() async throws {
+        let sse = """
+        event: capabilities
+        data: {"sources":{}}
+
+        event: section
+        data: {"section":"album","album":{"release_group_mbid":"rg-abc"}}
+
+        event: section
+        data: {"section":"tracks","items":[{"title":"Everything In Its Right Place","track_number":1,"duration_seconds":251}]}
+
+        event: section
+        data: {"section":"similar_artists","items":[{"name":"Boards of Canada","key":"boards of canada","owned":false}]}
+
+        event: section
+        data: {"section":"similar_albums","items":[{"name":"Geogaddi","artist":"Boards of Canada","year":2002,"owned":false}]}
+
+        event: done
+        data: {"partial":true}
+
+        """
+        let transport = AlbumStreamTransport { _, _ in
+            (Data(sse.utf8), 200, ["Content-Type": "text/event-stream"])
+        }
+        let client = try LibrarianClient(
+            baseURL: URL(string: "https://lib.example.ts.net")!,
+            credential: Credential(username: "owner", password: "pw"),
+            transport: transport
+        )
+
+        var snapshots: [AlbumPageRelated] = []
+        for try await page in client.albumPageStream(artist: "Radiohead", album: "Kid A", year: 2000, mbid: "rg-abc") {
+            snapshots.append(page)
+        }
+
+        let requests = await transport.requests
+        #expect(requests.count == 1)
+        #expect(requests[0].value(forHTTPHeaderField: "Accept") == "text/event-stream")
+        #expect(snapshots.count == 5)
+        #expect(snapshots[0].releaseGroupMBID == "rg-abc")
+        #expect(snapshots[1].tracks.map(\.title) == ["Everything In Its Right Place"])
+        #expect(snapshots[2].similarArtists.map(\.name) == ["Boards of Canada"])
+        #expect(snapshots[3].similarAlbums.map(\.name) == ["Geogaddi"])
+        #expect(snapshots[4].partial == true)
+    }
+
+    @MainActor
+    @Test func relatedModelStreamsSectionsAndUpdatesTracks() async throws {
+        let sse = """
+        event: section
+        data: {"section":"album","album":{"release_group_mbid":"rg-1"}}
+
+        event: section
+        data: {"section":"tracks","items":[{"title":"Track One","track_number":1,"duration_seconds":180},{"title":"Track Two","track_number":2,"duration_seconds":210}]}
+
+        event: section
+        data: {"section":"similar_artists","items":[{"name":"Talk Talk","key":"talk talk","owned":true}]}
+
+        event: section
+        data: {"section":"similar_albums","items":[{"name":"Spirit of Eden","artist":"Talk Talk","year":1988,"owned":false}]}
+
+        event: done
+        data: {"partial":false}
+
+        """
+        let transport = AlbumStreamTransport { _, _ in
+            (Data(sse.utf8), 200, ["Content-Type": "text/event-stream"])
+        }
+        let client = try LibrarianClient(
+            baseURL: URL(string: "https://lib.example.ts.net")!,
+            credential: Credential(username: "owner", password: "pw"),
+            transport: transport
+        )
+
+        let model = RelatedModel()
+        model.retryPause = .milliseconds(1)
+        let library = LibraryModel()
+        library.apply(newest: [], first: [], artists: [], picks: [])
+
+        let album = AlbumItem(id: 7000, title: "Hex", artist: "Bark Psychosis", year: 1994, genre: "", format: "", owned: false, hue: 10, suggestedTracks: ["Provisional"])
+        await library.loadTracks(for: album, navidrome: nil, librarian: nil, related: model)
+        #expect(library.tracks.map(\.title) == ["Provisional"])
+
+        await model.loadAlbum(album, librarian: client) { listed in
+            library.showRelatedTracks(listed)
+        }
+
+        let requests = await transport.requests
+        #expect(requests.count == 1)
+        #expect(!model.incomplete)
+        #expect(model.releaseGroupMBID == "rg-1")
+        #expect(model.artists.map(\.name) == ["Talk Talk"])
+        #expect(model.albums.map(\.title) == ["Spirit of Eden"])
+        #expect(library.tracks.map(\.title) == ["Track One", "Track Two"])
+        #expect(library.tracks.map(\.duration) == ["3:00", "3:30"])
+    }
+
+    @MainActor
+    @Test func openAlbumClearsStateWhenArtistDiffersWithSameIdAndTitle() {
+        let state = AppState(screen: .album)
+        let first = AlbumItem(id: 7000, title: "self titled", artist: "Artist A", year: 2020, genre: "", format: "", owned: false, hue: 1)
+        let second = AlbumItem(id: 7000, title: "self titled", artist: "Artist B", year: 2021, genre: "", format: "", owned: false, hue: 2)
+        state.open(album: first)
+        state.library.showTracks([TrackItem(id: 0, title: "Old Track", duration: "1:00", format: "", owned: false, playing: false)])
+        state.open(album: second)
+        #expect(state.selectedAlbum.artist == "Artist B")
+        #expect(state.library.tracks.isEmpty)
+    }
+}

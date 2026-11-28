@@ -695,10 +695,16 @@ public final class AppState {
     }
 
     public func loadSelectedAlbum() async {
-        async let relatedLoad: Void = related.loadAlbum(selectedAlbum, librarian: session?.librarian)
-        await library.loadTracks(for: selectedAlbum, navidrome: session?.navidrome, librarian: session?.librarian, related: related)
+        let album = selectedAlbum
+        async let relatedLoad: Void = related.loadAlbum(album, librarian: session?.librarian) { [weak self] listed in
+            guard let self, self.selectedAlbum.remoteID == nil,
+                  self.selectedAlbum.artist == album.artist,
+                  self.selectedAlbum.title == album.title else { return }
+            self.library.showRelatedTracks(listed)
+        }
+        await library.loadTracks(for: album, navidrome: session?.navidrome, librarian: nil, related: related)
         await relatedLoad
-        await spread.load(album: selectedAlbum, navidrome: session?.navidrome, librarian: session?.librarian, libraryArtists: library.artists.map(\.name), releaseGroupMBID: related.releaseGroupMBID)
+        await spread.load(album: album, navidrome: session?.navidrome, librarian: session?.librarian, libraryArtists: library.artists.map(\.name), releaseGroupMBID: related.releaseGroupMBID)
         await albumCredits.load(rgid: related.releaseGroupMBID, librarian: session?.librarian)
     }
 
@@ -814,7 +820,7 @@ public final class AppState {
         highlightedSong = nil
         if screen != .album && screen != .nowPlaying { albumBack = Self.listScreen(screen) }
         // The previous album's songs, notes and similar lists are cleared at once, so the page never shows them under the new title.
-        if album.id != selectedAlbum.id || album.remoteID != selectedAlbum.remoteID || album.title != selectedAlbum.title {
+        if album.id != selectedAlbum.id || album.remoteID != selectedAlbum.remoteID || album.title != selectedAlbum.title || album.artist != selectedAlbum.artist {
             library.showTracks([]); related.clear(); spread.startNewAlbum(); albumCredits.forget()
         }
         selectedAlbum = album; screen = .album

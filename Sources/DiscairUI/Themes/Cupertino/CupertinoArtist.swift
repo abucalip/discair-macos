@@ -281,14 +281,19 @@ struct CupertinoArtist: View {
     private func albumTile(_ a: AlbumItem) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Button { state.open(album: a) } label: {
-            CoverView(album: a).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .opacity(a.owned ? 1 : 0.35)
-                .overlay { if !a.owned { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(CU.textTertiary, style: StrokeStyle(lineWidth: 2, dash: [5, 4])).padding(-4) } }
-                .shadow(color: CU.shadowInk.opacity(a.owned ? 0.2 : 0), radius: 7, y: 4)
+                VStack(alignment: .leading, spacing: 0) {
+                    CoverView(album: a).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .opacity(a.owned ? 1 : 0.35)
+                        .overlay { if !a.owned { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(CU.textTertiary, style: StrokeStyle(lineWidth: 2, dash: [5, 4])).padding(-4) } }
+                        .shadow(color: CU.shadowInk.opacity(a.owned ? 0.2 : 0), radius: 7, y: 4)
+                        .padding(.bottom, 8)
+                    Text(a.title).fontWeight(.semibold).lineLimit(1)
+                    Text(a.line([a.yearText, a.owned ? "" : "Missing"])).foregroundStyle(CU.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).padding(.bottom, 8).accessibilityLabel(a.owned ? "Open \(a.title)" : "\(a.title), missing")
-            Text(a.title).fontWeight(.semibold).lineLimit(1)
-            Text(a.line([a.yearText, a.owned ? "" : "Missing"])).foregroundStyle(CU.textSecondary)
+            .buttonStyle(.plain).accessibilityLabel(a.owned ? "Open \(a.title)" : "\(a.title), missing")
             if !a.owned {
                 Button(state.acquisition.buttonLabel(for: a)) { state.actions.get(album: a) }
                     .buttonStyle(CapsuleButtonStyle(small: true)).padding(.top, 8).disabled(!state.acquisition.canGet(a))

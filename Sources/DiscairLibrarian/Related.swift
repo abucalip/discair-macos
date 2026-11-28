@@ -124,6 +124,42 @@ struct AlbumPageEnvelope: Decodable {
     }
 }
 
+extension AlbumPageRelated {
+    private struct SectionHeader: Decodable { let section: String }
+
+    mutating func apply(sectionData data: Data, decoder: JSONDecoder = JSONDecoder()) {
+        guard let name = try? decoder.decode(SectionHeader.self, from: data).section else { return }
+        switch name {
+        case "album":
+            if let rg = (try? decoder.decode(AlbumPageEnvelope.Sections.AlbumBlock.self, from: data))?.album?.releaseGroupMBID,
+               !rg.isEmpty {
+                releaseGroupMBID = rg
+            }
+        case "tracks":
+            if let items = (try? decoder.decode(Section<RelatedTrack>.self, from: data))?.items, !items.isEmpty {
+                tracks = items
+            }
+        case "similar_artists":
+            if let items = (try? decoder.decode(Section<SimilarArtistEntry>.self, from: data))?.items, !items.isEmpty {
+                similarArtists = items
+            }
+        case "similar_albums":
+            if let items = (try? decoder.decode(Section<SimilarAlbumEntry>.self, from: data))?.items {
+                let unowned = items.filter { !$0.owned && !$0.name.isEmpty }
+                if !unowned.isEmpty { similarAlbums = unowned }
+            }
+        default:
+            break
+        }
+    }
+
+    mutating func apply(doneData data: Data, decoder: JSONDecoder = JSONDecoder()) {
+        if let done = try? decoder.decode(PageDone.self, from: data) {
+            partial = done.partial ?? false
+        }
+    }
+}
+
 /// One of an artist's most listened songs (`top_songs` on the artist page).
 public struct TopSongEntry: Decodable, Equatable, Sendable, Identifiable {
     public var id: Int { rank }
