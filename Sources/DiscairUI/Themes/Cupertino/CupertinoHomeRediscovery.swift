@@ -1,0 +1,245 @@
+import DiscairNavidrome
+import SwiftUI
+
+/// Rediscover your library (Option D): 4 collage prompt cards + 1 adaptive 6-column album shelf.
+/// Mockups: `docs/design/macos-home-rediscovery/mockups.html` (`renderOptionD()`).
+struct HomeRediscoverSection: View {
+    let state: AppState
+    let stacked: Bool
+
+    @State private var selectedPromptID = "months"
+
+    var body: some View {
+        let albums = state.library.allNavidromeAlbums
+        if albums.isEmpty {
+            EmptyView()
+        } else {
+            let now = Date()
+            let excluding = newOnShelfAlbumIDs()
+            let cards = HomeRediscovery.promptCards(
+                albums: albums,
+                excludingNewOnShelf: excluding,
+                now: now
+            )
+            let active = cards.first(where: { $0.id == selectedPromptID }) ?? cards[0]
+
+            VStack(alignment: .leading, spacing: CU.Space.m) {
+                HomeShelfHeader(
+                    title: "Rediscover your library",
+                    subtitle: "Pick a lens to browse, or hit Play to jump right in"
+                )
+
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: stacked ? 2 : 4),
+                    alignment: .leading,
+                    spacing: 12
+                ) {
+                    ForEach(cards) { card in
+                        PromptCardView(
+                            card: card,
+                            isSelected: card.id == active.id,
+                            onSelect: { selectedPromptID = card.id },
+                            onPlay: {
+                                selectedPromptID = card.id
+                                state.playAlbums(card.albums.map(HomeCovers.item), shuffle: true)
+                            }
+                        )
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .firstTextBaseline, spacing: CU.Space.s) {
+                        Text(active.shelfTitle)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(CU.textSecondary)
+                        Spacer(minLength: CU.Space.s)
+                        if !active.albums.isEmpty {
+                            Button("Shuffle these \(active.albums.count)") {
+                                state.playAlbums(active.albums.map(HomeCovers.item), shuffle: true)
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(CU.accentStrong)
+                        }
+                    }
+
+                    if active.albums.isEmpty {
+                        Text("No albums match this lens yet.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(CU.textSecondary)
+                    } else {
+                        LazyVGrid(
+                            columns: Array(repeating: GridItem(.flexible(), spacing: CU.Space.m, alignment: .top), count: stacked ? 3 : 6),
+                            alignment: .leading,
+                            spacing: CU.Space.m
+                        ) {
+                            ForEach(active.albums) { album in
+                                let item = HomeCovers.item(album)
+                                let status = HomeRediscovery.shelfAlbumStatus(album, promptID: active.id, now: now)
+                                RediscoveryShelfTile(
+                                    album: item,
+                                    status: status,
+                                    onOpen: { state.open(album: item) },
+                                    onPlay: { state.playAlbum(item) }
+                                )
+                            }
+                        }
+                    }
+                }
+                .padding(.top, CU.Space.xs)
+            }
+            .accessibilityElement(children: .contain)
+        }
+    }
+
+    private func newOnShelfAlbumIDs() -> Set<String> {
+        let d = state.homeDashboard
+        let byID = Dictionary(state.library.allNavidromeAlbums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let arrivals = d.notice == .librarianUnreachable ? [] : d.arrivals
+        var dates: [String: Date] = [:]
+        for case let .arrived(id, _, _) in arrivals {
+            if let created = byID[id]?.created, let date = HomeScreen.parseDate(created) { dates[id] = date }
+        }
+        let tiles = HomeScreen.shelfTiles(
+            arrivals: arrivals,
+            recentlyAdded: d.recentlyAdded.compactMap { byID[$0] },
+            arrivedDates: dates
+        )
+        var ids = Set<String>()
+        for tile in tiles {
+            switch tile {
+            case let .arrived(albumID, _, _, _), let .added(albumID, _, _, _):
+                ids.insert(albumID)
+            case .job, .radio:
+                break
+            }
+        }
+        return ids
+    }
+}
+
+private struct PromptCardView: View {
+    let card: HomeRediscovery.PromptCard
+    let isSelected: Bool
+    let onSelect: () -> Void
+    let onPlay: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onSelect) {
+                HStack(spacing: 12) {
+                    PromptCollage(covers: card.covers)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(card.title)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(CU.text)
+                            .lineLimit(1)
+                        Text(card.subtitle)
+                            .font(.system(size: 11))
+                            .foregroundStyle(CU.textSecondary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(card.title), \(card.subtitle)")
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+
+            Button(action: onPlay) {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(isSelected ? CU.onAccent : CU.text)
+                    .frame(width: 28, height: 28)
+                    .background(isSelected ? CU.accent : CU.bgFill, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(card.albums.isEmpty)
+            .opacity(card.albums.isEmpty ? 0.45 : 1)
+            .accessibilityLabel("Play \(card.title)")
+        }
+        .padding(12)
+        .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isSelected ? CU.accent : Color.clear, lineWidth: 2)
+        )
+        .environment(\.cuInPanel, true)
+    }
+}
+
+private struct PromptCollage: View {
+    let covers: [NavidromeAlbum]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                cell(0)
+                cell(1)
+            }
+            HStack(spacing: 0) {
+                cell(2)
+                cell(3)
+            }
+        }
+        .frame(width: 48, height: 48)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .shadow(color: CU.shadowInk.opacity(0.16), radius: 12, y: 4)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func cell(_ index: Int) -> some View {
+        if covers.indices.contains(index) {
+            CoverView(album: HomeCovers.item(covers[index]), px: 120)
+                .frame(width: 24, height: 24)
+                .clipped()
+        } else {
+            Rectangle()
+                .fill(CU.bgFillOnPanel)
+                .frame(width: 24, height: 24)
+        }
+    }
+}
+
+private struct RediscoveryShelfTile: View {
+    let album: AlbumItem
+    let status: String
+    let onOpen: () -> Void
+    let onPlay: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        HomeShelfTile(
+            cover: album,
+            title: album.title,
+            artist: album.artist,
+            status: status,
+            statusColor: CU.accentStrong,
+            label: HomeScreen.tileLabel(title: album.title, artist: album.artist, status: status),
+            action: onOpen,
+            overlay: { EmptyView() },
+            accessory: {
+                GeometryReader { g in
+                    Button(action: onPlay) {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(CU.onAccent)
+                            .frame(width: 32, height: 32)
+                            .background(CU.accent, in: Circle())
+                            .shadow(color: CU.shadowInk.opacity(0.25), radius: 6, y: 2)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Play \(album.title)")
+                    .opacity(isHovered ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.15), value: isHovered)
+                    .position(x: g.size.width - 8 - 16, y: g.size.width - 8 - 16)
+                }
+                .aspectRatio(1, contentMode: .fit)
+            }
+        )
+        .onHover { isHovered = $0 }
+    }
+}

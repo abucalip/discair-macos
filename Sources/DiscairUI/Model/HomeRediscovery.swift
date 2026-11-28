@@ -5,12 +5,14 @@ import Foundation
 /// No SwiftUI, no network; views only render computed state.
 enum HomeRediscovery {
 
-    // MARK: Window constants
+    // MARK: Constants
 
     static let addedWindowDays = 30...105
     static let fadedPlayCountMinimum = 5
     static let fadedWindowDays = 21...120
     static let dustyQuietMinimumDays = 180
+    static let shelfLimit = 6
+    static let collageLimit = 4
 
     // MARK: Deterministic RNG
 
@@ -42,6 +44,7 @@ enum HomeRediscovery {
         let id: String
         let title: String
         let subtitle: String
+        let shelfTitle: String
         let covers: [NavidromeAlbum]
         let albums: [NavidromeAlbum]
     }
@@ -107,5 +110,145 @@ enum HomeRediscovery {
             return false
         }
         return fadedWindowDays.contains(days)
+    }
+
+    // MARK: Formatting helpers
+
+    static func countLabel(_ count: Int, singular: String, plural: String) -> String {
+        "\(count) \(count == 1 ? singular : plural)"
+    }
+
+    static func shortAge(days: Int) -> String {
+        if days <= 0 { return "today" }
+        if days < 7 { return "\(days) d" }
+        if days < 45 { return "\(max(1, days / 7)) wk" }
+        if days < 365 { return "\(max(1, days / 30)) mo" }
+        return "\(days / 365) yr"
+    }
+
+    /// Honest status line under each album tile in the Rediscover adaptive shelf.
+    static func shelfAlbumStatus(_ album: NavidromeAlbum, promptID: String, now: Date, calendar: Calendar = .current) -> String {
+        let created = parseDate(album.created)
+        let played = parseDate(album.played)
+        let plays = album.playCount ?? 0
+
+        switch promptID {
+        case "months":
+            let addedPart: String? = daysElapsed(since: created, relativeTo: now, calendar: calendar)
+                .map { "Added \(shortAge(days: $0)) ago" }
+            let playPart = plays == 0 ? "unplayed" : countLabel(plays, singular: "play", plural: "plays")
+            return [addedPart, playPart].compactMap { $0 }.joined(separator: " · ")
+
+        case "faded":
+            let playPart = countLabel(plays, singular: "play", plural: "plays")
+            let quietPart: String? = daysElapsed(since: played, relativeTo: now, calendar: calendar)
+                .map { "quiet \(shortAge(days: $0))" }
+            return [playPart, quietPart].compactMap { $0 }.joined(separator: " · ")
+
+        case "dusty":
+            if let days = daysElapsed(since: played, relativeTo: now, calendar: calendar) {
+                return "Last played \(shortAge(days: days)) ago"
+            }
+            if let days = daysElapsed(since: created, relativeTo: now, calendar: calendar) {
+                return "Added \(shortAge(days: days)) ago · unplayed"
+            }
+            return "Unplayed"
+
+        default:
+            if let days = daysElapsed(since: played, relativeTo: now, calendar: calendar), plays > 0 {
+                return "\(countLabel(plays, singular: "play", plural: "plays")) · \(shortAge(days: days)) ago"
+            }
+            if let days = daysElapsed(since: created, relativeTo: now, calendar: calendar) {
+                return "Added \(shortAge(days: days)) ago"
+            }
+            return album.year.map(String.init) ?? "In library"
+        }
+    }
+
+    // MARK: Slice 2 — Rediscover your library
+
+    /// Builds the 4 prompt cards (`months`, `faded`, `dusty`, `random`) from owned Navidrome albums.
+    static func promptCards(
+        albums: [NavidromeAlbum],
+        excludingNewOnShelf: Set<String>,
+        luckyDipSeed: Int = 0,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> [PromptCard] {
+        let monthsMatches = albums
+            .filter { isAddedOneToThreeMonthsAgo(created: parseDate($0.created), now: now, calendar: calendar) }
+            .sorted { a, b in
+                let pa = a.playCount ?? 0, pb = b.playCount ?? 0
+                if pa != pb { return pa < pb }
+                let da = parseDate(a.played) ?? .distantPast
+                let db = parseDate(b.played) ?? .distantPast
+                if da != db { return da < db }
+                return a.id < b.id
+            }
+        let monthsShelf = Array(monthsMatches.prefix(shelfLimit))
+
+        let fadedMatches = albums
+            .filter { isFadedFavorite(playCount: $0.playCount, played: parseDate($0.played), now: now, calendar: calendar) }
+            .sorted { a, b in
+                let pa = a.playCount ?? 0, pb = b.playCount ?? 0
+                if pa != pb { return pa > pb }
+                let da = parseDate(a.played) ?? .distantPast
+                let db = parseDate(b.played) ?? .distantPast
+                if da != db { return da < db }
+                return a.id < b.id
+            }
+        let fadedShelf = Array(fadedMatches.prefix(shelfLimit))
+
+        let dustyMatches = albums
+            .filter { isSixMonthsQuiet(created: parseDate($0.created), played: parseDate($0.played), playCount: $0.playCount, now: now, calendar: calendar) }
+            .sorted { a, b in
+                let da = parseDate(a.played) ?? parseDate(a.created) ?? .distantPast
+                let db = parseDate(b.played) ?? parseDate(b.created) ?? .distantPast
+                if da != db { return da < db }
+                return a.id < b.id
+            }
+        let dustyShelf = Array(dustyMatches.prefix(shelfLimit))
+
+        var rng = generator(seed: luckyDipSeed)
+        let randomPool = albums
+            .filter { !excludingNewOnShelf.contains($0.id) }
+            .sorted { $0.id < $1.id }
+            .shuffled(using: &rng)
+        let randomShelf = Array(randomPool.prefix(shelfLimit))
+
+        return [
+            PromptCard(
+                id: "months",
+                title: "1–3 months ago",
+                subtitle: countLabel(monthsMatches.count, singular: "album", plural: "albums"),
+                shelfTitle: "Added 1–3 months ago",
+                covers: Array(monthsShelf.prefix(collageLimit)),
+                albums: monthsShelf
+            ),
+            PromptCard(
+                id: "faded",
+                title: "Faded favorites",
+                subtitle: countLabel(fadedMatches.count, singular: "album", plural: "albums"),
+                shelfTitle: "Heavy rotation, gone quiet",
+                covers: Array(fadedShelf.prefix(collageLimit)),
+                albums: fadedShelf
+            ),
+            PromptCard(
+                id: "dusty",
+                title: "Dusty shelf",
+                subtitle: countLabel(dustyMatches.count, singular: "album", plural: "albums"),
+                shelfTitle: "Dusty shelf (6+ months quiet)",
+                covers: Array(dustyShelf.prefix(collageLimit)),
+                albums: dustyShelf
+            ),
+            PromptCard(
+                id: "random",
+                title: "Lucky dip",
+                subtitle: countLabel(randomPool.count, singular: "album", plural: "albums"),
+                shelfTitle: "Lucky dip from your library",
+                covers: Array(randomShelf.prefix(collageLimit)),
+                albums: randomShelf
+            ),
+        ]
     }
 }

@@ -543,6 +543,31 @@ public final class AppState {
         }
     }
 
+    /// Plays a collection of owned albums (optionally shuffled across their tracks).
+    public func playAlbums(_ albums: [AlbumItem], shuffle: Bool = true) {
+        let targets = albums.compactMap { album -> String? in
+            guard album.owned, let id = album.remoteID else { return nil }
+            return id
+        }
+        guard !targets.isEmpty, let navidrome = session?.navidrome else { return }
+        Task {
+            var collected: [NavidromeSong] = []
+            await withTaskGroup(of: [NavidromeSong].self) { group in
+                for id in targets {
+                    group.addTask {
+                        (try? await navidrome.album(id: id))?.songs ?? []
+                    }
+                }
+                for await songs in group {
+                    collected.append(contentsOf: songs)
+                }
+            }
+            guard !collected.isEmpty else { return }
+            let items = collected.map(PlayerModel.item)
+            player.play(shuffle ? items.shuffled() : items, startAt: 0)
+        }
+    }
+
     /// True when this track of the album on screen is the song loaded in the player.
     public func isCurrent(_ track: TrackItem) -> Bool {
         guard let c = player.current else { return false }
