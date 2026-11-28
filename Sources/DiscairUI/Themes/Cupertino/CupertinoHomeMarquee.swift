@@ -211,42 +211,6 @@ struct HomeShelfSection: View {
     }
 }
 
-// MARK: Waiting longest
-
-/// Six albums that have waited longest for a play (plan 3.3).
-struct HomeWaitingSection: View {
-    let state: AppState
-    let stacked: Bool
-
-    var body: some View {
-        let d = state.homeDashboard
-        let byID = Dictionary(state.library.allNavidromeAlbums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let albums = (d.shelfLife?.longestUnplayed ?? []).compactMap { byID[$0] }
-        let never = { (a: NavidromeAlbum) in (a.playCount ?? 0) == 0 && a.played == nil }
-        let allNever = !albums.isEmpty && albums.allSatisfy(never)
-        return VStack(alignment: .leading, spacing: CU.Space.m) {
-            HomeShelfHeader(title: "Waiting longest", subtitle: HomeScreen.waitingSubtitle(allNeverPlayed: allNever),
-                            buttonTitle: (d.neverPlayed ?? 0) > 0 ? "Play something unplayed" : nil) { state.playSomethingUnplayed() }
-            if albums.isEmpty {
-                Text(d.load == .ready ? "Nothing is waiting. Every album you own has been played." : "Albums you own and have not played yet appear here.")
-                    .font(.system(size: 14)).foregroundStyle(CU.textSecondary).fixedSize(horizontal: false, vertical: true)
-            } else {
-                LazyVGrid(columns: shelfColumns(stacked: stacked), alignment: .leading, spacing: CU.Space.m) {
-                    ForEach(albums, id: \.id) { a in
-                        let item = HomeCovers.item(a)
-                        let caption = HomeScreen.waitingCaption(created: HomeScreen.parseDate(a.created), played: HomeScreen.parseDate(a.played), neverPlayed: never(a)) ?? ""
-                        let artist = a.artist ?? "Unknown artist"
-                        HomeShelfTile(cover: item, title: a.name, artist: artist, status: caption, statusColor: CU.textSecondary,
-                                      label: HomeScreen.tileLabel(title: a.name, artist: artist, status: caption),
-                                      action: { state.open(album: item) }, overlay: { EmptyView() })
-                    }
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
-    }
-}
-
 // MARK: Summary line
 
 /// The taste headline and up to four figures, as one line of text (plan 3.4).
