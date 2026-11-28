@@ -28,22 +28,46 @@ public final class LiveStreamPlayer: NSObject, LiveOutput {
     private var player: AVPlayer?
     private var observers: [NSKeyValueObservation] = []
     private var endObserver: (any NSObjectProtocol)?
+    private var resolveTask: Task<Void, Never>?
+    private let resolver: M3UResolver
     private var state: LiveState = .connecting
     private var generation = 0
 
-    public override init() { super.init() }
+    public init(resolver: M3UResolver = M3UResolver()) {
+        self.resolver = resolver
+        super.init()
+    }
 
     public func start(url: URL) {
         stop()
         generation += 1
         let myGeneration = generation
+        set(.connecting)
+
+        if M3UPlaylist.isM3UURL(url) {
+            resolveTask = Task { @MainActor [weak self] in
+                guard let self else { return }
+                do {
+                    let resolved = try await self.resolver.resolve(url)
+                    guard !Task.isCancelled, self.generation == myGeneration else { return }
+                    self.playResolved(resolved, generation: myGeneration)
+                } catch {
+                    guard !Task.isCancelled, self.generation == myGeneration else { return }
+                    self.set(.failed)
+                }
+            }
+        } else {
+            playResolved(url, generation: myGeneration)
+        }
+    }
+
+    private func playResolved(_ url: URL, generation myGeneration: Int) {
         let item = AVPlayerItem(url: url)
         item.preferredForwardBufferDuration = 0
         let player = AVPlayer(playerItem: item)
         player.volume = volume
         player.automaticallyWaitsToMinimizeStalling = true
         self.player = player
-        set(.connecting)
         player.play()
 
         observers.append(item.observe(\.status, options: [.new]) { [weak self] item, _ in
@@ -80,6 +104,8 @@ public final class LiveStreamPlayer: NSObject, LiveOutput {
 
     public func stop() {
         generation += 1
+        resolveTask?.cancel()
+        resolveTask = nil
         observers.removeAll()
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = nil

@@ -246,6 +246,13 @@ struct LiveSessionTests {
         #expect(live.started.count == 1)
     }
 
+    @Test func anUnrelayedM3UStationIsAllowedToPlay() throws {
+        let (p, live, _, _) = try make()
+        p.playStation(station("1", proxied: false, url: "https://radio.example.invalid/live.m3u"))
+        #expect(p.notice == nil)
+        #expect(live.started == [URL(string: "https://radio.example.invalid/live.m3u")!])
+    }
+
     @Test func theVolumeReachesTheLiveOutput() throws {
         let (p, live, _, _) = try make()
         p.volume = 0.4

@@ -53,7 +53,7 @@ extension PlayerModel {
     static func playlistRefusal(for station: RadioStation) -> String? {
         guard !station.proxied else { return nil }
         let path = (URL(string: station.playableURL)?.path ?? station.playableURL).lowercased()
-        guard path.hasSuffix(".pls") || path.hasSuffix(".m3u") else { return nil }
+        guard path.hasSuffix(".pls") else { return nil }
         return "This station's address is a playlist the Mac cannot play. Switch its relay on from the web Radio page."
     }
 
