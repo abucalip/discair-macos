@@ -82,13 +82,16 @@ struct CupertinoArtistBanner: View {
     var offset: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var collage = ArtistCollageModel()
+    @State private var pickingPhoto = false
     @Environment(\.artwork) private var artwork
 
-    /// Three dots beside the name: Connections and Timeline of this artist. Small, round and centred on the name's line.
+    /// Three dots beside the name: Connections, Timeline, and Change photo of this artist. Small, round and centred on the name's line.
     private var artistMenu: some View {
         Menu {
             Button { open(.connections) } label: { Label("Connections", systemImage: "point.3.connected.trianglepath.dotted") }
             Button { open(.timeline) } label: { Label("Timeline", systemImage: "clock") }
+            Divider()
+            Button { pickingPhoto = true } label: { Label("Change photo…", systemImage: "photo") }
         } label: {
             Image(systemName: "ellipsis").font(CU.Icon.row(.bold)).rotationEffect(.degrees(90))
                 .frame(width: 28, height: 28)
@@ -96,8 +99,11 @@ struct CupertinoArtistBanner: View {
                 .contentShape(Circle())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-        .help("Connections and Timeline of \(state.selectedArtist.name)")
+        .help("Connections, Timeline, and photo for \(state.selectedArtist.name)")
         .accessibilityLabel("More about \(state.selectedArtist.name)")
+        .sheet(isPresented: $pickingPhoto) {
+            ArtistPhotoPickerSheet(artistName: state.selectedArtist.name)
+        }
     }
 
     private func open(_ screen: Screen) {
