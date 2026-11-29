@@ -67,17 +67,11 @@ struct CapsuleButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let neutral = inPanel ? CU.bgFillOnPanel : CU.bgFill
+        let stroke: Color? = if translucent { CU.onMedia.opacity(0.7) }
+            else if outlined && !primary { CU.separatorStrong }
+            else { nil }
         configuration.label
-            .font(.system(size: size.labelSize, weight: .semibold))
-            .lineLimit(1).fixedSize()
-            .padding(.horizontal, size.horizontalPadding)
-            .frame(minHeight: size.height)
-            .foregroundStyle(labelColor)
-            .background(fill(neutral: neutral, pressed: configuration.isPressed), in: Capsule())
-            .overlay {
-                if translucent { Capsule(style: .circular).inset(by: 0.5).stroke(CU.onMedia.opacity(0.7), lineWidth: 1) }
-                else if outlined && !primary { Capsule(style: .circular).inset(by: 0.5).stroke(CU.separatorStrong, lineWidth: 1) }
-            }
+            .capsulePill(size: size, foreground: labelColor, fill: fill(neutral: neutral, pressed: configuration.isPressed), stroke: stroke)
             .opacity(configuration.isPressed && !primary ? 0.8 : 1)
     }
 
@@ -93,6 +87,22 @@ struct CapsuleButtonStyle: ButtonStyle {
         if primary { return isEnabled ? (pressed ? CU.accentStrong : CU.accent) : CU.bgFill }
         if translucent { return CU.shadowInk.opacity(0.38) }
         return outlined ? .clear : neutral
+    }
+}
+
+extension View {
+    /// Shared capsule pill appearance for buttons and menu triggers.
+    func capsulePill(size: CUButtonSize = .regular, foreground: Color, fill: Color, stroke: Color? = nil) -> some View {
+        self
+            .font(.system(size: size.labelSize, weight: .semibold))
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, size.horizontalPadding)
+            .frame(minHeight: size.height)
+            .foregroundStyle(foreground)
+            .background(fill, in: Capsule())
+            .overlay {
+                if let stroke { Capsule(style: .circular).inset(by: 0.5).stroke(stroke, lineWidth: 1) }
+            }
     }
 }
 

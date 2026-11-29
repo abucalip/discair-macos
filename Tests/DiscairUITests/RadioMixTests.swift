@@ -269,4 +269,59 @@ private actor MixTransport: HTTPTransport {
         try renderer.render("radio-mix", width: 700, height: 600, CupertinoRadioMix(state: state)) { _ in }
         try renderer.render("radio-mix-shelf", width: 700, height: 300, CupertinoMixShelf(state: state)) { _ in }
     }
+
+    @Test func fallsBackToLegacyRoutesWhenPreviewEndpointReturns404() async throws {
+        actor FallbackTransport: HTTPTransport {
+            private(set) var paths: [String] = []
+            func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+                let url = try #require(request.url)
+                paths.append("\(request.httpMethod ?? "") \(url.path)?\(url.query ?? "")")
+                let code: Int
+                let body: Data
+                switch url.path {
+                case "/api/radio-mixes/preview":
+                    code = 404
+                    body = Data(#"{"detail":"Not Found"}"#.utf8)
+                case "/api/artist-radio":
+                    code = 200
+                    body = Data(#"{"state":"ready","tracks":[{"song_id":"s1","title":"Song One","artist":"Band","album":"Album","duration":180.5,"recording_mbid":"11111111-1111-1111-1111-111111111111","owned":true}]}"#.utf8)
+                case "/api/discovery/lb-radio":
+                    code = 200
+                    body = Data(#"{"state":"ready","total_count":2,"owned_count":1,"tracks":[{"position":0,"recording_mbid":null,"title":"Owned","artist":"Band","album":"Album","duration_ms":120000,"match_state":"owned","song_id":"s2"},{"position":1,"recording_mbid":null,"title":"Missing","artist":"Band","album":null,"duration_ms":90000,"match_state":"missing","song_id":null}]}"#.utf8)
+                default:
+                    code = 500
+                    body = Data()
+                }
+                return (body, try #require(HTTPURLResponse(url: url, statusCode: code, httpVersion: nil, headerFields: nil)))
+            }
+        }
+
+        let transport = FallbackTransport()
+        let client = try LibrarianClient(baseURL: URL(string: "https://lib.example.ts.net")!,
+                                         credential: Credential(username: "owner", password: "fixture"),
+                                         transport: transport)
+        let model = RadioMixModel()
+        model.configure(librarian: client)
+
+        let artistReq = RadioMixRequest(kind: .artist, artistMBID: "22222222-2222-2222-2222-222222222222")
+        model.open(artistReq)
+        await model.generate(artistReq)
+        #expect(model.notice == nil)
+        #expect(model.mix?.previewID == nil)
+        #expect(model.mix?.ownedCount == 1)
+        #expect(RadioMixModel.playbackItems(try #require(model.mix)).map(\.songID) == ["s1"])
+        #expect(model.mix?.tracks.first?.durationMs == 180500)
+
+        let discoveryReq = RadioMixRequest(kind: .discovery, artistMBID: "22222222-2222-2222-2222-222222222222")
+        model.open(discoveryReq)
+        await model.generate(discoveryReq)
+        #expect(model.notice == nil)
+        #expect(model.mix?.previewID == nil)
+        #expect(model.mix?.ownedCount == 1)
+        #expect(model.mix?.totalCount == 2)
+        #expect(RadioMixModel.playbackItems(try #require(model.mix)).map(\.songID) == ["s2"])
+        let recorded = await transport.paths
+        #expect(recorded.contains(where: { $0.hasPrefix("GET /api/artist-radio?") }))
+        #expect(recorded.contains(where: { $0.hasPrefix("GET /api/discovery/lb-radio?") }))
+    }
 }

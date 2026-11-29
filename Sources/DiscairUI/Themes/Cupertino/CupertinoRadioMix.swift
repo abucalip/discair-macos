@@ -75,13 +75,15 @@ struct CupertinoRadioMix: View {
                     Spacer()
                     Button("Play owned tracks") { state.player.playInOrder(songs) }
                         .disabled(songs.isEmpty)
-                    Button("Refresh status") {
-                        Task { await state.acquisition.refresh(); await model.refresh() }
+                    if mix.previewID != nil {
+                        Button("Refresh status") {
+                            Task { await state.acquisition.refresh(); await model.refresh() }
+                        }
                     }
                 }
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {
-                        ForEach(mix.tracks) { row in track(row, discovery: mix.kind == "discovery") }
+                        ForEach(mix.tracks) { row in track(row, discovery: mix.kind == "discovery" && mix.previewID != nil) }
                     }
                 }
             }

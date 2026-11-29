@@ -163,8 +163,15 @@ struct CupertinoArtistBanner: View {
                                 Menu {
                                     Button("Start Artist Radio") { state.radioMix.open(.init(kind: .artist, artistMBID: mbid)) }
                                     Button("Discovery Mix") { state.radioMix.open(.init(kind: .discovery, artistMBID: mbid)) }
-                                } label: { Label("Artist Radio", systemImage: "music.note.list") }
-                                .menuStyle(.borderlessButton).fixedSize()
+                                } label: {
+                                    Label("Artist Radio", systemImage: "music.note.list")
+                                        .capsulePill(
+                                            foreground: state.radioMix.isConnected ? CU.onMedia : CU.textTertiary,
+                                            fill: CU.shadowInk.opacity(0.38),
+                                            stroke: CU.onMedia.opacity(0.7)
+                                        )
+                                }
+                                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                                 .disabled(!state.radioMix.isConnected)
                             }
                             if state.canShowArtistPaths {
