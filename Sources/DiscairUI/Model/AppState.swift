@@ -120,6 +120,8 @@ public final class AppState {
     public let library = LibraryModel()
     /// The figures behind the Cupertino Home (redesign M5). Rebuilt by `refreshHomeDashboard()`; never read from the network.
     public private(set) var homeDashboard = HomeDashboard.notLoaded
+    /// Precomputed state for the five Home library-rediscovery modules. Built off the main thread alongside `homeDashboard`.
+    internal private(set) var homeRediscovery = HomeRediscovery.Snapshot.empty
     /// What the server reports it can do (graph coverage, ListenBrainz), read once per connection for Home's Server activity.
     public private(set) var serverCapabilities: ServerCapabilities?
     /// The feeds behind Home's arrivals, activity and handoff notice. Each is nil or empty until the server answers, and stays so
@@ -130,6 +132,10 @@ public final class AppState {
     public private(set) var insightsJobStatus: JobStatus?
     public private(set) var phoneQueue: NavidromePlayQueue?
     @ObservationIgnored private var homeBuildCount = 0
+    @ObservationIgnored private var backCatalogSongSeed = 0
+    @ObservationIgnored private var crateDiggerSeed = 0
+    @ObservationIgnored private var songRerollCount = 0
+    @ObservationIgnored private var crateRerollCount = 0
     @ObservationIgnored private let homeDefaults: UserDefaults
     private static let neverPlayedKey = "discair.home.neverPlayedReadings"
     public let smart = SmartPlaylistModel()
@@ -327,12 +333,87 @@ public final class AppState {
         // drop what the feeds added meanwhile, such as the phone handoff).
         homeBuildCount += 1
         let mine = homeBuildCount
-        let built = await Task.detached(priority: .userInitiated) { HomeDashboard.build(input) }.value
+        let songs = library.allNavidromeSongs
+        let randomSongs = library.randomSongs
+        let serverFaded = fadedFavorites
+        let songSeed = backCatalogSongSeed
+        let crateSeed = crateDiggerSeed
+        let rediscoveryCalendar = Calendar.current
+        let (built, rediscovery) = await Task.detached(priority: .userInitiated) {
+            let dashboard = HomeDashboard.build(input)
+            let snap = HomeRediscovery.buildSnapshot(
+                HomeRediscovery.SnapshotInputs(
+                    albums: all,
+                    dashboard: dashboard,
+                    songs: songs,
+                    randomSongs: randomSongs,
+                    serverFadedFavorites: serverFaded,
+                    songSeed: songSeed,
+                    crateSeed: crateSeed,
+                    now: now,
+                    calendar: rediscoveryCalendar
+                )
+            )
+            return (dashboard, snap)
+        }.value
         guard mine == homeBuildCount else { return }
         homeDashboard = built
+        homeRediscovery = rediscovery
         if let never = homeDashboard.neverPlayed {
             let next = HomeScreen.recording(readings, count: never, now: now, calendar: calendar)
             if next != readings, let data = try? JSONEncoder().encode(next) { homeDefaults.set(data, forKey: Self.neverPlayedKey) }
+        }
+    }
+
+    /// Re-rolls "Songs from the back catalog" off the main thread so the UI never stalls.
+    func rerollBackCatalogSongs(now: Date = Date()) {
+        backCatalogSongSeed &+= 1
+        songRerollCount += 1
+        let mine = songRerollCount
+        let seed = backCatalogSongSeed
+        let songs = library.allNavidromeSongs
+        let randomSongs = library.randomSongs
+        let calendar = Calendar.current
+        Task { [weak self] in
+            let next = await Task.detached(priority: .userInitiated) {
+                HomeRediscovery.backCatalogSongs(
+                    songs: songs,
+                    randomSongs: randomSongs,
+                    seed: seed,
+                    now: now,
+                    calendar: calendar
+                )
+            }.value
+            guard let self, mine == self.songRerollCount else { return }
+            self.homeRediscovery = self.homeRediscovery.with(backCatalogSongs: next)
+        }
+    }
+
+    /// Re-rolls "Crate digger" off the main thread so the UI never stalls.
+    func rerollCrateDigger(now: Date = Date()) {
+        crateDiggerSeed &+= 1
+        crateRerollCount += 1
+        let mine = crateRerollCount
+        let seed = crateDiggerSeed
+        let albums = library.allNavidromeAlbums
+        let albumsByID = library.navidromeAlbumsByID
+        let dashboard = homeDashboard
+        let promptCards = homeRediscovery.promptCards
+        let calendar = Calendar.current
+        Task { [weak self] in
+            let next = await Task.detached(priority: .userInitiated) {
+                let excludingNewOnShelf = HomeRediscovery.newOnShelfAlbumIDs(dashboard: dashboard, albumsByID: albumsByID)
+                return HomeRediscovery.crateDiggerByPromptID(
+                    albums: albums,
+                    promptCards: promptCards,
+                    excludingNewOnShelf: excludingNewOnShelf,
+                    seed: seed,
+                    now: now,
+                    calendar: calendar
+                )
+            }.value
+            guard let self, mine == self.crateRerollCount else { return }
+            self.homeRediscovery = self.homeRediscovery.with(crateDiggerByPromptID: next)
         }
     }
 
@@ -736,7 +817,21 @@ public final class AppState {
     }
 
     /// Preview and test seam: shows a prepared set of Home figures without a library behind it.
-    func showHome(_ dashboard: HomeDashboard) { homeDashboard = dashboard }
+    func showHome(_ dashboard: HomeDashboard, now: Date = Date()) {
+        homeDashboard = dashboard
+        homeRediscovery = HomeRediscovery.buildSnapshot(
+            HomeRediscovery.SnapshotInputs(
+                albums: library.allNavidromeAlbums,
+                dashboard: dashboard,
+                songs: library.allNavidromeSongs,
+                randomSongs: library.randomSongs,
+                serverFadedFavorites: fadedFavorites,
+                songSeed: backCatalogSongSeed,
+                crateSeed: crateDiggerSeed,
+                now: now
+            )
+        )
+    }
 
     /// Preview and test seam: sets the feeds Home reads from the server.
     func showHomeFeeds(radio: [RadioPlay] = [], popularity: JobStatus? = nil, insightsJob: JobStatus? = nil, queue: NavidromePlayQueue? = nil) {

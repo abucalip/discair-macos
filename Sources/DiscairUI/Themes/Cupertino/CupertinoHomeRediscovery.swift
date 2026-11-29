@@ -9,17 +9,10 @@ struct HomeRediscoverSection: View {
     @Binding var selectedPromptID: String
 
     var body: some View {
-        let albums = state.library.allNavidromeAlbums
-        if albums.isEmpty {
+        let cards = state.homeRediscovery.promptCards
+        if cards.isEmpty {
             EmptyView()
         } else {
-            let now = Date()
-            let excluding = Self.newOnShelfAlbumIDs(for: state)
-            let cards = HomeRediscovery.promptCards(
-                albums: albums,
-                excludingNewOnShelf: excluding,
-                now: now
-            )
             let active = cards.first(where: { $0.id == selectedPromptID }) ?? cards[0]
 
             VStack(alignment: .leading, spacing: CU.Space.m) {
@@ -74,7 +67,7 @@ struct HomeRediscoverSection: View {
                         ) {
                             ForEach(active.albums) { album in
                                 let item = HomeCovers.item(album)
-                                let status = HomeRediscovery.shelfAlbumStatus(album, promptID: active.id, now: now)
+                                let status = state.homeRediscovery.shelfStatus(promptID: active.id, albumID: album.id)
                                 RediscoveryShelfTile(
                                     album: item,
                                     status: status,
@@ -89,31 +82,6 @@ struct HomeRediscoverSection: View {
             }
             .accessibilityElement(children: .contain)
         }
-    }
-
-    static func newOnShelfAlbumIDs(for state: AppState) -> Set<String> {
-        let d = state.homeDashboard
-        let byID = Dictionary(state.library.allNavidromeAlbums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let arrivals = d.notice == .librarianUnreachable ? [] : d.arrivals
-        var dates: [String: Date] = [:]
-        for case let .arrived(id, _, _) in arrivals {
-            if let created = byID[id]?.created, let date = HomeScreen.parseDate(created) { dates[id] = date }
-        }
-        let tiles = HomeScreen.shelfTiles(
-            arrivals: arrivals,
-            recentlyAdded: d.recentlyAdded.compactMap { byID[$0] },
-            arrivedDates: dates
-        )
-        var ids = Set<String>()
-        for tile in tiles {
-            switch tile {
-            case let .arrived(albumID, _, _, _), let .added(albumID, _, _, _):
-                ids.insert(albumID)
-            case .job, .radio:
-                break
-            }
-        }
-        return ids
     }
 }
 
@@ -250,10 +218,7 @@ struct HomeUnvisitedArtistsSection: View {
     let stacked: Bool
 
     var body: some View {
-        let artists = HomeRediscovery.unvisitedArtists(
-            albums: state.library.allNavidromeAlbums,
-            now: Date()
-        )
+        let artists = state.homeRediscovery.unvisitedArtists
         if artists.isEmpty {
             EmptyView()
         } else {
@@ -354,15 +319,8 @@ struct HomeBackCatalogSongsSection: View {
     let state: AppState
     let stacked: Bool
 
-    @State private var songSeed = 0
-
     var body: some View {
-        let songs = HomeRediscovery.backCatalogSongs(
-            songs: state.library.allNavidromeSongs,
-            randomSongs: state.library.randomSongs,
-            seed: songSeed,
-            now: Date()
-        )
+        let songs = state.homeRediscovery.backCatalogSongs
         if songs.isEmpty {
             EmptyView()
         } else {
@@ -391,7 +349,7 @@ struct HomeBackCatalogSongsSection: View {
     private func header(songs: [HomeRediscovery.BackCatalogSong]) -> some View {
         let controls = HStack(spacing: 8) {
             Button {
-                songSeed &+= 1
+                state.rerollBackCatalogSongs()
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "shuffle")
@@ -545,80 +503,58 @@ struct HomeCrateDiggerSection: View {
     let state: AppState
     let selectedPromptID: String
 
-    @State private var crateSeed = 0
-
     var body: some View {
-        let albums = state.library.allNavidromeAlbums
-        if albums.isEmpty {
+        let crates = state.homeRediscovery.crateDigger(for: selectedPromptID)
+        if crates.isEmpty {
             EmptyView()
         } else {
-            let now = Date()
-            let newOnShelfIDs = HomeRediscoverSection.newOnShelfAlbumIDs(for: state)
-            let cards = HomeRediscovery.promptCards(
-                albums: albums,
-                excludingNewOnShelf: newOnShelfIDs,
-                now: now
-            )
-            let activeCard = cards.first(where: { $0.id == selectedPromptID }) ?? cards.first
-            let activeShelfIDs = Set(activeCard?.albums.map(\.id) ?? [])
-            let crates = HomeRediscovery.crateDiggerAlbums(
-                albums: albums,
-                excluding: newOnShelfIDs.union(activeShelfIDs),
-                seed: crateSeed,
-                now: now
-            )
-
-            if crates.isEmpty {
-                EmptyView()
-            } else {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(alignment: .center, spacing: CU.Space.s) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("CRATE DIGGER")
-                                .font(.system(size: 11, weight: .bold))
-                                .tracking(0.6)
-                                .foregroundStyle(CU.textSecondary)
-                            Text("Random pulls from the shelves")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(CU.text)
-                                .accessibilityAddTraits(.isHeader)
-                        }
-                        Spacer(minLength: CU.Space.s)
-                        Button {
-                            crateSeed &+= 1
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "shuffle")
-                                    .font(.system(size: 11, weight: .semibold))
-                                Text("Re-roll")
-                                    .font(.system(size: 12, weight: .semibold))
-                            }
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .center, spacing: CU.Space.s) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("CRATE DIGGER")
+                            .font(.system(size: 11, weight: .bold))
+                            .tracking(0.6)
+                            .foregroundStyle(CU.textSecondary)
+                        Text("Random pulls from the shelves")
+                            .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(CU.text)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(CU.bgFillOnPanel, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Re-roll crate digger albums")
+                            .accessibilityAddTraits(.isHeader)
                     }
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(crates) { entry in
-                            let item = HomeCovers.item(entry.album)
-                            CrateDiggerRow(
-                                item: item,
-                                metadata: entry.metadata,
-                                onOpen: { state.open(album: item) },
-                                onPlay: { state.playAlbum(item) }
-                            )
+                    Spacer(minLength: CU.Space.s)
+                    Button {
+                        state.rerollCrateDigger()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "shuffle")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text("Re-roll")
+                                .font(.system(size: 12, weight: .semibold))
                         }
+                        .foregroundStyle(CU.text)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(CU.bgFillOnPanel, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Re-roll crate digger albums")
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(crates) { entry in
+                        let item = HomeCovers.item(entry.album)
+                        CrateDiggerRow(
+                            item: item,
+                            metadata: entry.metadata,
+                            onOpen: { state.open(album: item) },
+                            onPlay: { state.playAlbum(item) }
+                        )
                     }
                 }
-                .padding(20)
-                .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .environment(\.cuInPanel, true)
-                .accessibilityElement(children: .contain)
             }
+            .padding(20)
+            .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .environment(\.cuInPanel, true)
+            .accessibilityElement(children: .contain)
         }
     }
 }
@@ -698,128 +634,123 @@ struct HomeFadedFavoritesSection: View {
     let state: AppState
 
     var body: some View {
-        let albums = state.library.allNavidromeAlbums
-        if albums.isEmpty {
-            EmptyView()
-        } else {
-            let spots = HomeRediscovery.fadedFavorites(albums: albums, serverItems: state.fadedFavorites, now: Date())
-            if let spotlight = spots.first {
-                let spotlightItem = HomeCovers.item(spotlight.album)
-                let runnersUp = Array(spots.dropFirst())
+        let spots = state.homeRediscovery.fadedFavorites
+        if let spotlight = spots.first {
+            let spotlightItem = HomeCovers.item(spotlight.album)
+            let runnersUp = Array(spots.dropFirst())
 
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(alignment: .center, spacing: CU.Space.s) {
-                        Text("HEAVY ROTATION, GONE QUIET")
-                            .font(.system(size: 11, weight: .bold))
-                            .tracking(0.6)
-                            .foregroundStyle(CU.accentStrong)
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer(minLength: CU.Space.s)
-                        if !spotlight.quietAgo.isEmpty {
-                            Text(spotlight.quietAgo)
-                                .font(.system(size: 12))
-                                .foregroundStyle(CU.textSecondary)
-                        }
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .center, spacing: CU.Space.s) {
+                    Text("HEAVY ROTATION, GONE QUIET")
+                        .font(.system(size: 11, weight: .bold))
+                        .tracking(0.6)
+                        .foregroundStyle(CU.accentStrong)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: CU.Space.s)
+                    if !spotlight.quietAgo.isEmpty {
+                        Text(spotlight.quietAgo)
+                            .font(.system(size: 12))
+                            .foregroundStyle(CU.textSecondary)
                     }
+                }
 
-                    HStack(alignment: .center, spacing: 16) {
+                HStack(alignment: .center, spacing: 16) {
+                    Button {
+                        state.open(album: spotlightItem)
+                    } label: {
+                        CoverView(album: spotlightItem, px: 240)
+                            .frame(width: 96, height: 96)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .shadow(color: CU.shadowInk.opacity(0.16), radius: 12, y: 4)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open \(spotlightItem.title)")
+
+                    VStack(alignment: .leading, spacing: 4) {
                         Button {
                             state.open(album: spotlightItem)
                         } label: {
-                            CoverView(album: spotlightItem, px: 240)
-                                .frame(width: 96, height: 96)
-                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                .shadow(color: CU.shadowInk.opacity(0.16), radius: 12, y: 4)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(spotlightItem.title)
+                                    .font(.system(size: 18, weight: .bold))
+                                    .foregroundStyle(CU.text)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                                Text(spotlight.spotlightSubtitle)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(CU.textSecondary)
+                                    .lineLimit(1)
+                            }
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Open \(spotlightItem.title)")
+                        .accessibilityLabel("\(spotlightItem.title), \(spotlight.spotlightSubtitle)")
 
-                        VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
                             Button {
-                                state.open(album: spotlightItem)
+                                state.playAlbum(spotlightItem)
                             } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(spotlightItem.title)
-                                        .font(.system(size: 18, weight: .bold))
-                                        .foregroundStyle(CU.text)
-                                        .lineLimit(2)
-                                        .multilineTextAlignment(.leading)
-                                    Text(spotlight.spotlightSubtitle)
-                                        .font(.system(size: 12))
-                                        .foregroundStyle(CU.textSecondary)
-                                        .lineLimit(1)
+                                HStack(spacing: 6) {
+                                    Image(systemName: "play.fill")
+                                        .font(.system(size: 11, weight: .semibold))
+                                    Text("Play album")
+                                        .font(.system(size: 12, weight: .semibold))
                                 }
+                                .foregroundStyle(CU.onAccent)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 6)
+                                .background(CU.accent, in: Capsule())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(spotlightItem.title), \(spotlight.spotlightSubtitle)")
+                            .accessibilityLabel("Play \(spotlightItem.title)")
 
-                            HStack(spacing: 8) {
-                                Button {
-                                    state.playAlbum(spotlightItem)
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: "play.fill")
-                                            .font(.system(size: 11, weight: .semibold))
-                                        Text("Play album")
-                                            .font(.system(size: 12, weight: .semibold))
-                                    }
-                                    .foregroundStyle(CU.onAccent)
-                                    .padding(.horizontal, 14)
+                            Button {
+                                state.queueAlbum(spotlightItem)
+                            } label: {
+                                Text("Queue")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(CU.text)
+                                    .padding(.horizontal, 12)
                                     .padding(.vertical, 6)
-                                    .background(CU.accent, in: Capsule())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Play \(spotlightItem.title)")
-
-                                Button {
-                                    state.queueAlbum(spotlightItem)
-                                } label: {
-                                    Text("Queue")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(CU.text)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 6)
-                                        .background(CU.bgFillOnPanel, in: Capsule())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Queue \(spotlightItem.title)")
+                                    .background(CU.bgFillOnPanel, in: Capsule())
                             }
-                            .padding(.top, 8)
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Queue \(spotlightItem.title)")
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 8)
                     }
-
-                    if !runnersUp.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Rectangle()
-                                .fill(CU.separator)
-                                .frame(height: 1)
-
-                            Text("Also quiet lately")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(CU.textSecondary)
-                                .padding(.top, 4)
-
-                            ForEach(runnersUp) { entry in
-                                let item = HomeCovers.item(entry.album)
-                                FadedFavoriteRunnerUpRow(
-                                    item: item,
-                                    subtitle: entry.subtitle,
-                                    onOpen: { state.open(album: item) },
-                                    onPlay: { state.playAlbum(item) }
-                                )
-                            }
-                        }
-                        .padding(.top, 2)
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(20)
-                .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .environment(\.cuInPanel, true)
-                .accessibilityElement(children: .contain)
-            } else {
-                EmptyView()
+
+                if !runnersUp.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Rectangle()
+                            .fill(CU.separator)
+                            .frame(height: 1)
+
+                        Text("Also quiet lately")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(CU.textSecondary)
+                            .padding(.top, 4)
+
+                        ForEach(runnersUp) { entry in
+                            let item = HomeCovers.item(entry.album)
+                            FadedFavoriteRunnerUpRow(
+                                item: item,
+                                subtitle: entry.subtitle,
+                                onOpen: { state.open(album: item) },
+                                onPlay: { state.playAlbum(item) }
+                            )
+                        }
+                    }
+                    .padding(.top, 2)
+                }
             }
+            .padding(20)
+            .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .environment(\.cuInPanel, true)
+            .accessibilityElement(children: .contain)
+        } else {
+            EmptyView()
         }
     }
 }

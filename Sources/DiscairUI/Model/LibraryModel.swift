@@ -128,6 +128,8 @@ public final class LibraryModel {
     public private(set) var allAlbums: [AlbumItem] = []
     /// The same list as Navidrome sent it (dates and play counts included), read once and shared with the Home figures.
     public private(set) var allNavidromeAlbums: [NavidromeAlbum] = []
+    /// Lookup index for `allNavidromeAlbums`, built once in `setAllAlbums` so views never rebuild it per render.
+    public private(set) var navidromeAlbumsByID: [String: NavidromeAlbum] = [:]
     /// What a search or the Albums tab covers: the whole library once read, else what the home page holds.
     public var searchableAlbums: [AlbumItem] { allAlbums.isEmpty ? albums + recent : allAlbums }
 
@@ -139,6 +141,7 @@ public final class LibraryModel {
     /// Sets the album list (`loadAllAlbums` reads it from the server; tests and previews pass it in).
     func setAllAlbums(_ list: [NavidromeAlbum]) {
         allNavidromeAlbums = list
+        navidromeAlbumsByID = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         allAlbums = list.enumerated().map { Self.item($0.element, index: 1000 + $0.offset) }
     }
 
@@ -207,7 +210,7 @@ public final class LibraryModel {
     }
 
     private func fail(_ message: String) {
-        recent = []; missing = []; albums = []; allAlbums = []; allNavidromeAlbums = []; artists = []; allPicks = []; picksNote = nil; gapRadar = []
+        recent = []; missing = []; albums = []; allAlbums = []; allNavidromeAlbums = []; navidromeAlbumsByID = [:]; artists = []; allPicks = []; picksNote = nil; gapRadar = []
         songs = []; allNavidromeSongs = []; randomSongs = []; songsLoaded = false; songsHaveMore = false; songsError = nil
         phase = .failed(message)
     }

@@ -25,7 +25,7 @@ struct CupertinoHome: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CU.Space.l) {
+            LazyVStack(alignment: .leading, spacing: CU.Space.l) {
                 header
                 if loading { skeleton } else { page }
             }

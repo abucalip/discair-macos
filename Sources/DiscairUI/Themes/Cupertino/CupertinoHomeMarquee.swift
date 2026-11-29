@@ -128,7 +128,7 @@ struct HomeShelfSection: View {
 
     var body: some View {
         let d = state.homeDashboard
-        let byID = Dictionary(state.library.allNavidromeAlbums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let byID = state.library.navidromeAlbumsByID
         // With Librarian unreachable the Gets and radio songs are unknown, so only recently added albums are shown.
         let arrivals = d.notice == .librarianUnreachable ? [] : d.arrivals
         var dates: [String: Date] = [:]
