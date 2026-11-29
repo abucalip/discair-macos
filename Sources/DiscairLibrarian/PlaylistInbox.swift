@@ -45,6 +45,16 @@ public struct PlaylistInboxTrack: Decodable, Equatable, Identifiable, Sendable {
     public let acquisitionStatus: String?
     public let acquisitionKey: PlaylistInboxAcquisitionKey?
 
+    public init(position: Int, title: String? = nil, artist: String? = nil, album: String? = nil,
+                durationMs: Int? = nil, recordingMBID: String? = nil, matchState: String? = nil,
+                songID: String? = nil, acquisitionStatus: String? = nil,
+                acquisitionKey: PlaylistInboxAcquisitionKey? = nil) {
+        self.position = position; self.title = title; self.artist = artist; self.album = album
+        self.durationMs = durationMs; self.recordingMBID = recordingMBID
+        self.matchState = matchState; self.songID = songID
+        self.acquisitionStatus = acquisitionStatus; self.acquisitionKey = acquisitionKey
+    }
+
     enum CodingKeys: String, CodingKey {
         case position, title, artist, album, durationMs = "duration_ms", recordingMBID = "recording_mbid"
         case matchState = "match_state", songID = "song_id"
