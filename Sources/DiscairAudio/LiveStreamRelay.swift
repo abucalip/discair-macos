@@ -24,6 +24,8 @@ public final class LiveStreamRelay: @unchecked Sendable {
 
     private static let maxPrefixBytes = 64 * 1024
     private static let headerReadLimit = 8 * 1024
+    private static let maxRedirects = 5
+    private static let upstreamHeaderTimeoutSeconds: TimeInterval = 15
 
     private let queue = DispatchQueue(label: "com.discair.live-stream-relay")
     private let token = UUID().uuidString.lowercased()
@@ -34,6 +36,9 @@ public final class LiveStreamRelay: @unchecked Sendable {
     private var session: URLSession?
     private var task: URLSessionDataTask?
     private var delegateProxy: UpstreamDelegate?
+    private var upstreamConnection: NWConnection?
+    private var upstreamTimeout: DispatchWorkItem?
+    private var upstreamHeaderBuffer = Data()
 
     private var contentType = "application/octet-stream"
     private var prefixBuffer = Data()
@@ -103,6 +108,11 @@ public final class LiveStreamRelay: @unchecked Sendable {
             self.session?.invalidateAndCancel()
             self.session = nil
             self.delegateProxy = nil
+            self.upstreamTimeout?.cancel()
+            self.upstreamTimeout = nil
+            self.upstreamConnection?.cancel()
+            self.upstreamConnection = nil
+            self.upstreamHeaderBuffer.removeAll(keepingCapacity: false)
             self.listener?.cancel()
             self.listener = nil
             for client in self.clients.values {
@@ -246,7 +256,224 @@ public final class LiveStreamRelay: @unchecked Sendable {
 
     // MARK: - Upstream
 
-    private func startUpstream(url: URL) {
+    private func startUpstream(url: URL, redirectsRemaining: Int = maxRedirects) {
+        if url.scheme?.lowercased() == "http" {
+            startUpstreamHTTP(url: url, redirectsRemaining: redirectsRemaining)
+            return
+        }
+        startUpstreamURLSession(url: url)
+    }
+
+    /// Connects to plain `http://` radio streams over a raw TCP `NWConnection`.
+    ///
+    /// `Discair.app` keeps App Transport Security enabled (no global `NSAllowsArbitraryLoads`),
+    /// which causes `URLSession` to reject public `http://` radio hostnames with `-1022`.
+    /// Using `NWConnection` here unblocks `http://` Icecast/Shoutcast streams without weakening ATS
+    /// for the rest of the app, and also accepts Shoutcast `ICY 200 OK` responses.
+    private func startUpstreamHTTP(url: URL, redirectsRemaining: Int) {
+        guard let host = url.host, !host.isEmpty else {
+            finishStart(with: .failure(LiveStreamRelayError.httpError))
+            return
+        }
+        let portNumber = url.port ?? 80
+        guard (1...65535).contains(portNumber), let nwPort = NWEndpoint.Port(rawValue: UInt16(portNumber)) else {
+            finishStart(with: .failure(LiveStreamRelayError.httpError))
+            return
+        }
+
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        let rawPath = components?.percentEncodedPath ?? ""
+        let path = rawPath.isEmpty ? "/" : rawPath
+        let target: String
+        if let query = components?.percentEncodedQuery, !query.isEmpty {
+            target = "\(path)?\(query)"
+        } else {
+            target = path
+        }
+        let hostHeader = portNumber == 80 ? host : "\(host):\(portNumber)"
+        let requestText =
+            "GET \(target) HTTP/1.0\r\n" +
+            "Host: \(hostHeader)\r\n" +
+            "User-Agent: Discair\r\n" +
+            "Accept: */*\r\n" +
+            "Connection: close\r\n\r\n"
+
+        upstreamTimeout?.cancel()
+        upstreamConnection?.cancel()
+        upstreamHeaderBuffer.removeAll(keepingCapacity: false)
+
+        let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
+        self.upstreamConnection = connection
+
+        let timeout = DispatchWorkItem { [weak self] in
+            guard let self, !self.stopped, self.upstreamConnection === connection else { return }
+            self.upstreamConnection = nil
+            connection.cancel()
+            self.finishStart(with: .failure(LiveStreamRelayError.httpError))
+        }
+        self.upstreamTimeout = timeout
+        queue.asyncAfter(deadline: .now() + Self.upstreamHeaderTimeoutSeconds, execute: timeout)
+
+        connection.stateUpdateHandler = { [weak self] state in
+            guard let self, !self.stopped, self.upstreamConnection === connection else { return }
+            switch state {
+            case .ready:
+                connection.send(content: Data(requestText.utf8), completion: .contentProcessed { [weak self] error in
+                    guard let self, !self.stopped, self.upstreamConnection === connection else { return }
+                    if error != nil {
+                        self.failUpstreamHTTP(connection)
+                        return
+                    }
+                    self.receiveUpstreamHTTPHeaders(on: connection, url: url, redirectsRemaining: redirectsRemaining)
+                })
+            case .failed:
+                self.failUpstreamHTTP(connection)
+            default:
+                break
+            }
+        }
+        connection.start(queue: queue)
+    }
+
+    private func receiveUpstreamHTTPHeaders(on connection: NWConnection, url: URL, redirectsRemaining: Int) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] data, _, isComplete, error in
+            guard let self, !self.stopped, self.upstreamConnection === connection else { return }
+            if let data, !data.isEmpty {
+                self.upstreamHeaderBuffer.append(data)
+            }
+            if let headerEnd = self.upstreamHeaderBuffer.range(of: Data("\r\n\r\n".utf8)) {
+                let headerData = self.upstreamHeaderBuffer.subdata(in: 0..<headerEnd.lowerBound)
+                let remainder = self.upstreamHeaderBuffer.subdata(in: headerEnd.upperBound..<self.upstreamHeaderBuffer.endIndex)
+                self.upstreamHeaderBuffer.removeAll(keepingCapacity: false)
+                self.handleUpstreamHTTPHeaders(
+                    headerData,
+                    remainder: remainder,
+                    on: connection,
+                    url: url,
+                    redirectsRemaining: redirectsRemaining
+                )
+                return
+            }
+            if isComplete || error != nil || self.upstreamHeaderBuffer.count > Self.headerReadLimit {
+                self.failUpstreamHTTP(connection)
+                return
+            }
+            self.receiveUpstreamHTTPHeaders(on: connection, url: url, redirectsRemaining: redirectsRemaining)
+        }
+    }
+
+    private func handleUpstreamHTTPHeaders(
+        _ headerData: Data,
+        remainder: Data,
+        on connection: NWConnection,
+        url: URL,
+        redirectsRemaining: Int
+    ) {
+        let headerText = String(data: headerData, encoding: .utf8) ?? String(data: headerData, encoding: .isoLatin1) ?? ""
+        let lines = headerText.split(separator: "\r\n", omittingEmptySubsequences: false)
+        guard let statusLine = lines.first else {
+            failUpstreamHTTP(connection)
+            return
+        }
+        let statusParts = statusLine.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
+        guard statusParts.count >= 2, let statusCode = Int(statusParts[1]) else {
+            failUpstreamHTTP(connection)
+            return
+        }
+
+        if [301, 302, 303, 307, 308].contains(statusCode) {
+            guard redirectsRemaining > 0,
+                  let locationValue = Self.headerValue("location", in: lines.dropFirst()),
+                  let nextURL = URL(string: locationValue, relativeTo: url)?.absoluteURL,
+                  let scheme = nextURL.scheme?.lowercased(),
+                  scheme == "http" || scheme == "https" else {
+                failUpstreamHTTP(connection)
+                return
+            }
+            upstreamTimeout?.cancel()
+            upstreamTimeout = nil
+            upstreamConnection = nil
+            connection.cancel()
+            startUpstream(url: nextURL, redirectsRemaining: redirectsRemaining - 1)
+            return
+        }
+
+        guard (200..<300).contains(statusCode) else {
+            failUpstreamHTTP(connection)
+            return
+        }
+
+        upstreamTimeout?.cancel()
+        upstreamTimeout = nil
+
+        let mime = Self.headerValue("content-type", in: lines.dropFirst()) ?? "application/octet-stream"
+        if Self.isHLSMimeType(mime) {
+            upstreamConnection = nil
+            connection.cancel()
+            finishStart(with: .success(.directHLS(url)))
+            return
+        }
+
+        contentType = mime
+        if !remainder.isEmpty {
+            appendAndForwardUpstreamData(remainder)
+        }
+        if let localURL = URL(string: "http://127.0.0.1:\(port)/\(token)") {
+            finishStart(with: .success(.relayed(localURL)))
+        } else {
+            failUpstreamHTTP(connection)
+            return
+        }
+        receiveUpstreamHTTPBody(on: connection)
+    }
+
+    private func receiveUpstreamHTTPBody(on connection: NWConnection) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 16384) { [weak self] data, _, isComplete, error in
+            guard let self, !self.stopped, self.upstreamConnection === connection else { return }
+            if let data, !data.isEmpty {
+                self.appendAndForwardUpstreamData(data)
+            }
+            if isComplete || error != nil {
+                self.upstreamConnection = nil
+                connection.cancel()
+                self.upstreamFinished = true
+                for id in Array(self.clients.keys) {
+                    self.closeClient(id)
+                }
+                return
+            }
+            self.receiveUpstreamHTTPBody(on: connection)
+        }
+    }
+
+    private func failUpstreamHTTP(_ connection: NWConnection) {
+        upstreamTimeout?.cancel()
+        upstreamTimeout = nil
+        if upstreamConnection === connection {
+            upstreamConnection = nil
+        }
+        connection.cancel()
+        upstreamFinished = true
+        finishStart(with: .failure(LiveStreamRelayError.httpError))
+        for id in Array(clients.keys) {
+            closeClient(id)
+        }
+    }
+
+    private static func headerValue(_ name: String, in lines: ArraySlice<Substring>) -> String? {
+        let needle = name.lowercased()
+        for line in lines {
+            guard let colon = line.firstIndex(of: ":") else { continue }
+            let key = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
+            if key == needle {
+                let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+                if !value.isEmpty { return value }
+            }
+        }
+        return nil
+    }
+
+    private func startUpstreamURLSession(url: URL) {
         let config = sessionConfig.copy() as? URLSessionConfiguration ?? .ephemeral
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.urlCache = nil
@@ -298,18 +525,22 @@ public final class LiveStreamRelay: @unchecked Sendable {
 
     fileprivate func handleUpstreamData(_ data: Data) {
         queue.async {
-            guard !self.stopped, !data.isEmpty else { return }
-            if self.keepPrefix, self.prefixBuffer.count < Self.maxPrefixBytes {
-                let remaining = Self.maxPrefixBytes - self.prefixBuffer.count
-                self.prefixBuffer.append(data.prefix(remaining))
-            }
-            for (id, client) in self.clients where client.headersSent {
-                client.connection.send(content: data, completion: .contentProcessed { [weak self] error in
-                    if error != nil {
-                        self?.closeClient(id)
-                    }
-                })
-            }
+            self.appendAndForwardUpstreamData(data)
+        }
+    }
+
+    private func appendAndForwardUpstreamData(_ data: Data) {
+        guard !stopped, !data.isEmpty else { return }
+        if keepPrefix, prefixBuffer.count < Self.maxPrefixBytes {
+            let remaining = Self.maxPrefixBytes - prefixBuffer.count
+            prefixBuffer.append(data.prefix(remaining))
+        }
+        for (id, client) in clients where client.headersSent {
+            client.connection.send(content: data, completion: .contentProcessed { [weak self] error in
+                if error != nil {
+                    self?.closeClient(id)
+                }
+            })
         }
     }
 
