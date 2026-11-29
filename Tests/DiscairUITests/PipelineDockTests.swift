@@ -92,6 +92,10 @@ struct PipelineDockTests {
         // Inside the main column, one margin clear of the queue when it is open.
         #expect(PipelineDockPlacement.trailingMargin(queueOpen: false) == 16)
         #expect(PipelineDockPlacement.trailingMargin(queueOpen: true) == CupertinoQueueInspector.width + 16)
+        // Toasts follow the expanded/compact sidebar width.
+        #expect(PipelineDockPlacement.toastLeading(sidebarCompact: false) == CU.Shell.contentLeading + CU.Shell.inset)
+        #expect(PipelineDockPlacement.toastLeading(sidebarCompact: true) == CU.Shell.contentLeading - CU.Shell.sidebarReduction(compact: true) + CU.Shell.inset)
+        #expect(PipelineDockPlacement.toastLeading(sidebarCompact: true) < PipelineDockPlacement.toastLeading(sidebarCompact: false))
     }
 
     /// The shell leaves the shared bottom inset on the page scroll view, and more of it while the dock shows, so the last

@@ -32,12 +32,12 @@ struct CupertinoAlbumSpread: View {
 
     /// Liner notes first, then the album's facts and the links at the bottom.
     @ViewBuilder private func notes(_ c: AlbumSpreadContent) -> some View {
-        notesColumn(c).frame(maxWidth: column, alignment: .leading).frame(maxWidth: .infinity)
+        notesColumn(c).frame(maxWidth: column, alignment: .leading)
     }
 
     @ViewBuilder private func notesColumn(_ c: AlbumSpreadContent) -> some View {
         if let notes = c.notes {
-            // The same reading width as the artist's biography, with album notes kept justified and centred on the page.
+            // The same reading width as the artist's biography, aligned to the leading edge like the other tabs.
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(BioParagraphs.split(notes).enumerated()), id: \.offset) { _, p in JustifiedText(text: p, size: 14) }
                 if let src = c.notesSource, !src.isEmpty {
