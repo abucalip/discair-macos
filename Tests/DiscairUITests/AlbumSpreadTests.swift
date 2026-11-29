@@ -25,6 +25,10 @@ struct AlbumSpreadTests {
         NavidromeCredit(role: role, subRole: sub, name: name, songID: song)
     }
 
+    @Test func notesTabIsTitledDetails() {
+        #expect(AlbumTab.notes.rawValue == "Details")
+    }
+
     @Test func creditsGroupByRoleWithoutRepeatsAndCommonRolesFirst() {
         let g = AlbumSpread.credits([credit("performer", "B", sub: "bass"), credit("composer", "A"), credit("composer", "a", song: "s2"),
                                      credit("composer", "C", song: "s2"), credit("mixer", "M"), credit("zither", "Z")])

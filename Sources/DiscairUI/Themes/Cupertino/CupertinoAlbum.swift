@@ -102,7 +102,7 @@ struct CupertinoAlbumBanner: View {
 enum AlbumTabGap { static let value: CGFloat = 28 }
 
 enum AlbumTab: String, CaseIterable, Identifiable {
-    case tracks = "Tracks", notes = "Liner Notes", booklet = "Booklet", credits = "Credits", reviews = "Reviews"
+    case tracks = "Tracks", notes = "Details", booklet = "Booklet", credits = "Credits", reviews = "Reviews"
     var id: String { rawValue }
 }
 

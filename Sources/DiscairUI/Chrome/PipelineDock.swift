@@ -21,7 +21,7 @@ struct PipelineDockView: View {
         }
         .frame(width: Self.width, alignment: .leading)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        .padding(.leading, 246)
+        .padding(.leading, PipelineDockPlacement.toastLeading(sidebarCompact: state.sidebarCompact))
         .padding(.bottom, CupertinoPlayerBar.height + PipelineDockPlacement.barGap)
         .animation(RenderMode.offscreenScreenshot ? nil : .easeOut(duration: 1.2), value: toasts.map(\.id))
         .allowsHitTesting(!toasts.isEmpty)
@@ -146,6 +146,11 @@ enum PipelineDockPlacement {
     /// Inside the main column: the queue's width plus the same margin when the queue is open.
     static func trailingMargin(queueOpen: Bool) -> CGFloat {
         queueOpen ? CupertinoQueueInspector.width + margin : margin
+    }
+
+    /// Leading inset for completion toasts so they stay clear of the sidebar in both expanded and compact states.
+    static func toastLeading(sidebarCompact: Bool) -> CGFloat {
+        CU.Shell.contentLeading - CU.Shell.sidebarReduction(compact: sidebarCompact) + CU.Shell.inset
     }
 }
 
