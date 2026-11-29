@@ -43,11 +43,16 @@ struct JustifiedText: NSViewRepresentable {
         let f = NSTextField(wrappingLabelWithString: "")
         f.isSelectable = true
         f.drawsBackground = false
+        f.clipsToBounds = true
         f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return f
     }
 
     func updateNSView(_ f: NSTextField, context: Context) {
+        apply(to: f)
+    }
+
+    func apply(to f: NSTextField) {
         let style = NSMutableParagraphStyle()
         style.alignment = alignment
         style.lineSpacing = 3
@@ -55,7 +60,11 @@ struct JustifiedText: NSViewRepresentable {
         f.attributedStringValue = NSAttributedString(string: text, attributes: [
             .font: NSFont.systemFont(ofSize: size), .paragraphStyle: style, .foregroundColor: NSColor(CU.text)])
         f.maximumNumberOfLines = lineLimit
-        f.lineBreakMode = lineLimit > 0 ? .byTruncatingTail : .byWordWrapping
+        f.usesSingleLineMode = false
+        f.lineBreakMode = .byWordWrapping
+        f.cell?.wraps = true
+        f.cell?.isScrollable = false
+        f.cell?.truncatesLastVisibleLine = lineLimit > 0
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView f: NSTextField, context: Context) -> CGSize? {
