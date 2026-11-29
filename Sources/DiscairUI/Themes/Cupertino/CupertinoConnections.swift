@@ -404,12 +404,18 @@ struct CupertinoConnections: View {
 
     private var idle: some View {
         let name = graph.centre?.name ?? graph.startName ?? "Connections"
-        let owned = state.library.artist(named: name)
+        let isPersonCentre = graph.centre.map { GraphSector.of(kind: $0.type) == .people } ?? true
+        let owned = isPersonCentre ? state.library.artist(named: name) : nil
         return VStack(alignment: .leading, spacing: CU.Space.s) {
             Text(name).cuRole(CU.Font.title2).foregroundStyle(CU.text).accessibilityAddTraits(.isHeader)
             if graph.nodes.isEmpty {
-                Text(owned.map { "In your library · \($0.albumCount) \($0.albumCount == 1 ? "album" : "albums")" } ?? "Not in your library")
-                    .cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
+                if isPersonCentre {
+                    Text(owned.map { "In your library · \($0.albumCount) \($0.albumCount == 1 ? "album" : "albums")" } ?? "Not in your library")
+                        .cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
+                } else {
+                    Text(graph.centre?.owned == true ? "In your library" : "Not in your library")
+                        .cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
+                }
             } else {
                 Text(graph.summaryLine).cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
             }
@@ -447,8 +453,10 @@ struct CupertinoConnections: View {
             }
         }
         HStack(spacing: CU.Space.s) {
-            if isPerson {
+            if GraphExplorerModel.canRecentre(on: n.entity.type) {
                 Button("Re-centre here") { Task { await graph.recentre(on: n, librarian: librarian) } }.buttonStyle(CapsuleButtonStyle(primary: true))
+            }
+            if isPerson {
                 Button("Open artist") { if let artist { state.open(artist: artist) } }.buttonStyle(CapsuleButtonStyle()).disabled(artist == nil)
             }
             if isAlbum, let album { Button("Open album") { state.open(album: album) }.buttonStyle(CapsuleButtonStyle()) }

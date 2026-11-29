@@ -527,9 +527,10 @@ public struct LibrarianClient: Sendable {
 
     /// One page of the bounded walk. `type` is the start entity's type (artist, person, group, ...).
     public func knowledgeConnections(mbid: String, type: String, depth: Int = 1, limit: Int = 50, creditsOnly: Bool = false,
-                                     cursor: String? = nil) async throws -> KnowledgeConnections {
+                                     collapseTracks: Bool = false, cursor: String? = nil) async throws -> KnowledgeConnections {
         var q = "mbid=\(Self.enc(mbid))&type=\(Self.enc(type))&depth=\(depth)&limit=\(limit)"
         if creditsOnly { q += "&credits_only=true" }
+        if collapseTracks { q += "&collapse_tracks=true" }
         if let cursor { q += "&cursor=\(Self.enc(cursor))" }
         let (data, http) = try await authedSend("GET", "api/knowledge/connections?\(q)", body: nil)
         return try decode(KnowledgeConnections.self, data, http)
