@@ -66,8 +66,7 @@ struct CupertinoHome: View {
         HomeRediscoverSection(state: state, stacked: stacked, selectedPromptID: $selectedPromptID)
         HomeUnvisitedArtistsSection(state: state, stacked: stacked)
         HomeBackCatalogSongsSection(state: state, stacked: stacked)
-        HomeCrateDiggerSection(state: state, selectedPromptID: selectedPromptID)
-        HomeFadedFavoritesSection(state: state)
+        HomeRediscoveryBentoRow(state: state, stacked: stacked, selectedPromptID: selectedPromptID)
         HomeSummaryLine(state: state, stacked: stacked)
         // Draws nothing until today's picture is found; kept from the earlier Home.
         if state.library.isLive { LinerNoteCard(albums: state.visible(state.library.missing)) }

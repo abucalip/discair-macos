@@ -497,6 +497,41 @@ private struct BackCatalogSongRow: View {
     }
 }
 
+/// Places "Crate digger" and "Heavy rotation, gone quiet" side by side when wide (`!stacked`)
+/// and stacked vertically when narrow (`stacked`), hiding cleanly when neither has items.
+struct HomeRediscoveryBentoRow: View {
+    let state: AppState
+    let stacked: Bool
+    let selectedPromptID: String
+
+    var body: some View {
+        let hasCrates = !state.homeRediscovery.crateDigger(for: selectedPromptID).isEmpty
+        let hasFaded = !state.homeRediscovery.fadedFavorites.isEmpty
+        if hasCrates && hasFaded {
+            if stacked {
+                VStack(alignment: .leading, spacing: CU.Space.l) {
+                    HomeCrateDiggerSection(state: state, selectedPromptID: selectedPromptID)
+                    HomeFadedFavoritesSection(state: state)
+                }
+            } else {
+                HStack(alignment: .top, spacing: CU.Space.l) {
+                    HomeCrateDiggerSection(state: state, selectedPromptID: selectedPromptID)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    HomeFadedFavoritesSection(state: state)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        } else if hasCrates {
+            HomeCrateDiggerSection(state: state, selectedPromptID: selectedPromptID)
+        } else if hasFaded {
+            HomeFadedFavoritesSection(state: state)
+        } else {
+            EmptyView()
+        }
+    }
+}
+
 /// Crate digger (Option B, Right Bento): 4 random album pulls from deeper in the library with 1-click Re-roll.
 /// Mockups: `docs/design/macos-home-rediscovery/mockups.html` (`renderOptionB()`).
 struct HomeCrateDiggerSection: View {
@@ -552,6 +587,7 @@ struct HomeCrateDiggerSection: View {
                 }
             }
             .padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .environment(\.cuInPanel, true)
             .accessibilityElement(children: .contain)
@@ -746,6 +782,7 @@ struct HomeFadedFavoritesSection: View {
                 }
             }
             .padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .environment(\.cuInPanel, true)
             .accessibilityElement(children: .contain)
