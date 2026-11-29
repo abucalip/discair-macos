@@ -189,7 +189,10 @@ public final class ArtworkStore {
 
     private func invalidateArtistImage(name: String) {
         let key = "artist|\(name.lowercased())"
+        let diskKey = "cover2|\(key)"
         cache.removeObject(forKey: key as NSString)
+        media?.remove(key: diskKey, ext: "img")
+        failed[key] = nil
         artistPhotoVersion += 1
     }
 
@@ -406,7 +409,7 @@ struct ArtistPhoto: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
-        .task(id: "\(name)|\(store?.generation ?? 0)") {
+        .task(id: "\(name)|\(store?.generation ?? 0)|\(store?.artistPhotoVersion ?? 0)") {
             image = nil
             guard let store else { return }
             image = await store.image(artistName: name, url: url)
