@@ -542,6 +542,14 @@ public final class GraphExplorerModel {
     }
     private var mbidForRetry: String?
 
+    /// Whether the explorer offers "Re-centre here" for a node of this entity kind.
+    public static func canRecentre(on kind: String) -> Bool {
+        switch GraphSector.of(kind: kind) {
+        case .people, .albums, .label: true
+        case .place, .crew, .other: false
+        }
+    }
+
     /// Makes a node the new centre. The old centre goes on the trail for Back.
     public func recentre(on node: GraphNode, librarian: LibrarianClient?) async {
         if let centre { trail.append(centre) }
@@ -572,7 +580,8 @@ public final class GraphExplorerModel {
         guard let librarian else { note = "The Librarian is not connected."; return }
         loading = true; defer { loading = false }
         do {
-            let page = try await librarian.knowledgeConnections(mbid: mbid, type: type, depth: depth, limit: 50, creditsOnly: creditsOnly, cursor: cursor)
+            let page = try await librarian.knowledgeConnections(mbid: mbid, type: type, depth: depth, limit: 50,
+                                                                creditsOnly: creditsOnly, collapseTracks: true, cursor: cursor)
             note = nil; canRequestUpdate = false; loadFailure = nil
             let fresh = page.hops.map { GraphNode(entity: $0.entity, depth: $0.depth, via: $0.viaMBID, credit: $0.credit, evidence: $0.evidence) }
             if replace { centre = page.start; rawNodes = fresh; selectedID = nil }
@@ -580,10 +589,12 @@ public final class GraphExplorerModel {
             nodes = GraphAlbums.collapse(rawNodes, centre: page.start.mbid)
             nextCursor = page.nextCursor; truncated = page.truncated
             coverage = page.sources["musicbrainz_dump"]?.coverage
-            if replace, fresh.isEmpty { note = coverage == "pending" ? "The MusicBrainz data for this artist is not on the server yet." : "No connections are stated for \(page.start.name)." }
+            let kindLabel = type == "artist" ? "artist" : GraphWording.kindWord(type).lowercased()
+            if replace, fresh.isEmpty { note = coverage == "pending" ? "The MusicBrainz data for this \(kindLabel) is not on the server yet." : "No connections are stated for \(page.start.name)." }
         } catch let e as DiscairError {
             if case .server(let status, _) = e, status == 404 {
-                note = "This artist is not in the knowledge store yet."
+                let kindLabel = type == "artist" ? "artist" : GraphWording.kindWord(type).lowercased()
+                note = "This \(kindLabel) is not in the knowledge store yet."
                 canRequestUpdate = trail.isEmpty && mbid == mbidForRetry
             }
             else { note = e.summary; loadFailure = LoadFailure(summary: e.summary, wasLoadMore: !replace) }

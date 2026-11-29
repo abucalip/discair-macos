@@ -234,6 +234,15 @@ private func circularDistance(_ a: Double, _ b: Double) -> Double {
         ])
         #expect(m.sectorCounts == [.people: 2, .albums: 1, .place: 1])
     }
+
+    @MainActor @Test func recentreIsOfferedForPeopleAlbumsAndLabelsOnly() {
+        for kind in ["artist", "person", "group", "release", "release_group", "label"] {
+            #expect(GraphExplorerModel.canRecentre(on: kind), "expected recentre for \(kind)")
+        }
+        for kind in ["area", "place", "work", "recording", "event", "instrument", "unknown"] {
+            #expect(!GraphExplorerModel.canRecentre(on: kind), "did not expect recentre for \(kind)")
+        }
+    }
 }
 
 @Suite("Graph wording") struct GraphWordingTests {
