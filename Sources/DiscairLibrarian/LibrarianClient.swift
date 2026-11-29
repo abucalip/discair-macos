@@ -412,6 +412,57 @@ public struct LibrarianClient: Sendable {
         return u
     }
 
+    public struct ArtistPhotoOption: Decodable, Sendable, Equatable, Identifiable {
+        public let source: String
+        public let artworkUrl: String
+        public let matchedArtist: String?
+        public var id: String { artworkUrl }
+        enum CodingKeys: String, CodingKey {
+            case source
+            case artworkUrl = "artwork_url"
+            case matchedArtist = "matched_artist"
+        }
+    }
+
+    public struct ArtistPhotoChoice: Decodable, Sendable, Equatable {
+        public let artworkUrl: String
+        public let source: String
+        enum CodingKeys: String, CodingKey {
+            case artworkUrl = "artwork_url"
+            case source
+        }
+    }
+
+    public struct ArtistPhotoOptions: Decodable, Sendable, Equatable {
+        public let artist: String
+        public let chosen: ArtistPhotoChoice?
+        public let options: [ArtistPhotoOption]
+    }
+
+    /// All available artist photo options (`GET /api/artist-image/options`).
+    public func artistImageOptions(name: String) async throws -> ArtistPhotoOptions {
+        let (data, http) = try await authedSend("GET", "api/artist-image/options?name=" + Self.enc(String(name.prefix(180))), body: nil)
+        return try decode(ArtistPhotoOptions.self, data, http)
+    }
+
+    /// Stores the owner's chosen artist photo (`PUT /api/artist-image/choice`).
+    public func setArtistImageChoice(name: String, artworkURL: String, source: String) async throws {
+        struct Body: Encodable {
+            let name: String
+            let artwork_url: String
+            let source: String
+        }
+        let body = try JSONEncoder().encode(Body(name: String(name.prefix(180)), artwork_url: artworkURL, source: source))
+        let (data, http) = try await authedSend("PUT", "api/artist-image/choice", body: body)
+        if let failure = failurePublic(http, data) { throw failure }
+    }
+
+    /// Clears the owner's chosen artist photo (`DELETE /api/artist-image/choice`).
+    public func clearArtistImageChoice(name: String) async throws {
+        let (data, http) = try await authedSend("DELETE", "api/artist-image/choice?name=" + Self.enc(String(name.prefix(180))), body: nil)
+        if let failure = failurePublic(http, data) { throw failure }
+    }
+
     /// The server's page key for a name: lower case, letters and digits, a leading "the" dropped ("The Beatles" is "beatles").
     static func key(_ name: String) -> String {
         var s = name.folding(options: .diacriticInsensitive, locale: nil).lowercased()

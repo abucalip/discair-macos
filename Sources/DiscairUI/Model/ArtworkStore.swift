@@ -157,6 +157,42 @@ public final class ArtworkStore {
         return image
     }
 
+    /// Bumped when the owner changes an artist photo so views reload the image.
+    public private(set) var artistPhotoVersion: Int = 0
+
+    public func artistImageOptions(name: String) async -> LibrarianClient.ArtistPhotoOptions? {
+        guard let librarian else { return nil }
+        return try? await librarian.artistImageOptions(name: name)
+    }
+
+    public func setArtistImageChoice(name: String, artworkURL: String, source: String) async -> Bool {
+        guard let librarian else { return false }
+        do {
+            try await librarian.setArtistImageChoice(name: name, artworkURL: artworkURL, source: source)
+            invalidateArtistImage(name: name)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    public func clearArtistImageChoice(name: String) async -> Bool {
+        guard let librarian else { return false }
+        do {
+            try await librarian.clearArtistImageChoice(name: name)
+            invalidateArtistImage(name: name)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func invalidateArtistImage(name: String) {
+        let key = "artist|\(name.lowercased())"
+        cache.removeObject(forKey: key as NSString)
+        artistPhotoVersion += 1
+    }
+
     // MARK: Album images (artwork index)
 
     /// An album's images by MusicBrainz release group. Asks again while the server builds the index (`not_loaded`); a failure or
