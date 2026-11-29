@@ -36,7 +36,7 @@ final class RadioMixModel {
         downloads = [:]; keys = [:]
     }
 
-    func generate(_ request: RadioMixRequest, player: PlayerModel? = nil) async {
+    func generate(_ request: RadioMixRequest, player: PlayerModel? = nil, albums: [NavidromeAlbum] = []) async {
         guard let librarian, isPresented else { return }
         scope = UUID(); refreshID = UUID()
         let scope = scope
@@ -48,7 +48,7 @@ final class RadioMixModel {
             mix = result
             loading = false
             notice = Self.explanation(result)
-            if request.kind == .artist { player?.playInOrder(Self.playbackItems(result)) }
+            if request.kind == .artist { player?.playInOrder(Self.playbackItems(result, albums: albums)) }
         } catch {
             guard self.scope == scope, !Task.isCancelled else { return }
             loading = false
@@ -123,12 +123,25 @@ final class RadioMixModel {
         }
     }
 
-    static func playbackItems(_ mix: RadioMix) -> [QueueItem] {
+    static func playbackItems(_ mix: RadioMix, albums: [NavidromeAlbum] = []) -> [QueueItem] {
         guard mix.state == "ready", let count = mix.ownedCount, count > 0 else { return [] }
+        let albumsByKey: [String: NavidromeAlbum] = albums.isEmpty ? [:] : Dictionary(
+            albums.compactMap { album -> (String, NavidromeAlbum)? in
+                guard let artist = album.artist, !artist.isEmpty, !album.name.isEmpty else { return nil }
+                return (LibraryModel.key(artist, album.name), album)
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
         return mix.tracks.compactMap { track in
             guard track.matchState == "owned", let id = track.songID, isValidSongID(id) else { return nil }
-            return QueueItem(songID: id, title: track.displayTitle, artist: track.artist ?? "",
-                             album: track.album ?? "", duration: Double(max(0, track.durationMs ?? 0)) / 1000,
+            let artist = track.artist ?? ""
+            let album = track.album ?? ""
+            let matched = (!artist.isEmpty && !album.isEmpty) ? albumsByKey[LibraryModel.key(artist, album)] : nil
+            // Navidrome serves song cover art as `mf-<songID>`; use the matched library album cover when known.
+            let coverArt = (matched?.coverArt?.isEmpty == false ? matched?.coverArt : nil) ?? "mf-\(id)"
+            return QueueItem(songID: id, title: track.displayTitle, artist: artist,
+                             album: album, albumID: matched?.id, coverArt: coverArt,
+                             duration: Double(max(0, track.durationMs ?? 0)) / 1000,
                              mbid: track.recordingMBID)
         }
     }

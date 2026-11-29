@@ -47,7 +47,7 @@ enum HomeRediscovery {
 
     // MARK: Scaffold value types
 
-    struct PromptCard: Equatable, Identifiable {
+    struct PromptCard: Equatable, Identifiable, Sendable {
         let id: String
         let title: String
         let subtitle: String
@@ -56,7 +56,7 @@ enum HomeRediscovery {
         let albums: [NavidromeAlbum]
     }
 
-    struct UnvisitedArtist: Equatable, Identifiable {
+    struct UnvisitedArtist: Equatable, Identifiable, Sendable {
         let id: String
         let name: String
         let albumCount: Int
@@ -65,24 +65,116 @@ enum HomeRediscovery {
         let status: String
     }
 
-    struct BackCatalogSong: Equatable, Identifiable {
+    struct BackCatalogSong: Equatable, Identifiable, Sendable {
         let id: String
         let song: NavidromeSong
         let reason: String
     }
 
-    struct CrateDiggerAlbum: Equatable, Identifiable {
+    struct CrateDiggerAlbum: Equatable, Identifiable, Sendable {
         let id: String
         let album: NavidromeAlbum
         let metadata: String
     }
 
-    struct FadedFavoriteSpot: Equatable, Identifiable {
+    struct FadedFavoriteSpot: Equatable, Identifiable, Sendable {
         let id: String
         let album: NavidromeAlbum
         let quietAgo: String
         let spotlightSubtitle: String
         let subtitle: String
+    }
+
+    /// Precomputed state for all five Home rediscovery sections, built off the main thread so views only render.
+    struct Snapshot: Equatable, Sendable {
+        let promptCards: [PromptCard]
+        let shelfStatuses: [String: [String: String]]
+        let unvisitedArtists: [UnvisitedArtist]
+        let backCatalogSongs: [BackCatalogSong]
+        let crateDiggerByPromptID: [String: [CrateDiggerAlbum]]
+        let fadedFavorites: [FadedFavoriteSpot]
+
+        static let empty = Snapshot(
+            promptCards: [],
+            shelfStatuses: [:],
+            unvisitedArtists: [],
+            backCatalogSongs: [],
+            crateDiggerByPromptID: [:],
+            fadedFavorites: []
+        )
+
+        func shelfStatus(promptID: String, albumID: String) -> String {
+            shelfStatuses[promptID]?[albumID] ?? ""
+        }
+
+        func crateDigger(for promptID: String) -> [CrateDiggerAlbum] {
+            crateDiggerByPromptID[promptID] ?? crateDiggerByPromptID["months"] ?? []
+        }
+
+        func with(backCatalogSongs: [BackCatalogSong]) -> Snapshot {
+            Snapshot(
+                promptCards: promptCards,
+                shelfStatuses: shelfStatuses,
+                unvisitedArtists: unvisitedArtists,
+                backCatalogSongs: backCatalogSongs,
+                crateDiggerByPromptID: crateDiggerByPromptID,
+                fadedFavorites: fadedFavorites
+            )
+        }
+
+        func with(crateDiggerByPromptID: [String: [CrateDiggerAlbum]]) -> Snapshot {
+            Snapshot(
+                promptCards: promptCards,
+                shelfStatuses: shelfStatuses,
+                unvisitedArtists: unvisitedArtists,
+                backCatalogSongs: backCatalogSongs,
+                crateDiggerByPromptID: crateDiggerByPromptID,
+                fadedFavorites: fadedFavorites
+            )
+        }
+    }
+
+    struct SnapshotInputs: Sendable {
+        let albums: [NavidromeAlbum]
+        let dashboard: HomeDashboard
+        let songs: [NavidromeSong]
+        let randomSongs: [NavidromeSong]
+        let serverFadedFavorites: [FadedFavoriteItem]
+        let luckyDipSeed: Int
+        let songSeed: Int
+        let crateSeed: Int
+        let now: Date
+        let calendar: Calendar
+
+        init(
+            albums: [NavidromeAlbum],
+            dashboard: HomeDashboard,
+            songs: [NavidromeSong] = [],
+            randomSongs: [NavidromeSong] = [],
+            serverFadedFavorites: [FadedFavoriteItem] = [],
+            luckyDipSeed: Int = 0,
+            songSeed: Int = 0,
+            crateSeed: Int = 0,
+            now: Date = Date(),
+            calendar: Calendar = .current
+        ) {
+            self.albums = albums
+            self.dashboard = dashboard
+            self.songs = songs
+            self.randomSongs = randomSongs
+            self.serverFadedFavorites = serverFadedFavorites
+            self.luckyDipSeed = luckyDipSeed
+            self.songSeed = songSeed
+            self.crateSeed = crateSeed
+            self.now = now
+            self.calendar = calendar
+        }
+    }
+
+    private struct ParsedAlbum {
+        let album: NavidromeAlbum
+        let created: Date?
+        let played: Date?
     }
 
     // MARK: Date-window helpers
@@ -191,39 +283,62 @@ enum HomeRediscovery {
         now: Date,
         calendar: Calendar = .current
     ) -> [PromptCard] {
-        let monthsMatches = albums
-            .filter { isAddedOneToThreeMonthsAgo(created: parseDate($0.created), now: now, calendar: calendar) }
+        let parsed = parseAlbums(albums)
+        let sortedByID = parsed.sorted { $0.album.id < $1.album.id }
+        return buildPromptCards(
+            parsed: parsed,
+            sortedByID: sortedByID,
+            excludingNewOnShelf: excludingNewOnShelf,
+            luckyDipSeed: luckyDipSeed,
+            now: now,
+            calendar: calendar
+        ).cards
+    }
+
+    private static func parseAlbums(_ albums: [NavidromeAlbum]) -> [ParsedAlbum] {
+        albums.map { ParsedAlbum(album: $0, created: parseDate($0.created), played: parseDate($0.played)) }
+    }
+
+    private static func buildPromptCards(
+        parsed: [ParsedAlbum],
+        sortedByID: [ParsedAlbum],
+        excludingNewOnShelf: Set<String>,
+        luckyDipSeed: Int,
+        now: Date,
+        calendar: Calendar
+    ) -> (cards: [PromptCard], fadedMatches: [ParsedAlbum]) {
+        let monthsMatches = parsed
+            .filter { isAddedOneToThreeMonthsAgo(created: $0.created, now: now, calendar: calendar) }
             .sorted { a, b in
-                let pa = a.playCount ?? 0, pb = b.playCount ?? 0
+                let pa = a.album.playCount ?? 0, pb = b.album.playCount ?? 0
                 if pa != pb { return pa < pb }
-                let da = parseDate(a.played) ?? .distantPast
-                let db = parseDate(b.played) ?? .distantPast
+                let da = a.played ?? .distantPast
+                let db = b.played ?? .distantPast
                 if da != db { return da < db }
-                return a.id < b.id
+                return a.album.id < b.album.id
             }
-        let monthsShelf = Array(monthsMatches.prefix(shelfLimit))
+        let monthsShelf = monthsMatches.prefix(shelfLimit).map(\.album)
 
-        let fadedMatches = sortedFadedFavoriteAlbums(albums, now: now, calendar: calendar)
-        let fadedShelf = Array(fadedMatches.prefix(shelfLimit))
+        let fadedMatches = sortedFadedParsed(parsed, now: now, calendar: calendar)
+        let fadedShelf = fadedMatches.prefix(shelfLimit).map(\.album)
 
-        let dustyMatches = albums
-            .filter { isSixMonthsQuiet(created: parseDate($0.created), played: parseDate($0.played), playCount: $0.playCount, now: now, calendar: calendar) }
+        let dustyMatches = parsed
+            .filter { isSixMonthsQuiet(created: $0.created, played: $0.played, playCount: $0.album.playCount, now: now, calendar: calendar) }
             .sorted { a, b in
-                let da = parseDate(a.played) ?? parseDate(a.created) ?? .distantPast
-                let db = parseDate(b.played) ?? parseDate(b.created) ?? .distantPast
+                let da = a.played ?? a.created ?? .distantPast
+                let db = b.played ?? b.created ?? .distantPast
                 if da != db { return da < db }
-                return a.id < b.id
+                return a.album.id < b.album.id
             }
-        let dustyShelf = Array(dustyMatches.prefix(shelfLimit))
+        let dustyShelf = dustyMatches.prefix(shelfLimit).map(\.album)
 
         var rng = generator(seed: luckyDipSeed)
-        let randomPool = albums
-            .filter { !excludingNewOnShelf.contains($0.id) }
-            .sorted { $0.id < $1.id }
+        let randomPool = sortedByID
+            .filter { !excludingNewOnShelf.contains($0.album.id) }
             .shuffled(using: &rng)
-        let randomShelf = Array(randomPool.prefix(shelfLimit))
+        let randomShelf = randomPool.prefix(shelfLimit).map(\.album)
 
-        return [
+        let cards = [
             PromptCard(
                 id: "months",
                 title: "1–3 months ago",
@@ -257,6 +372,7 @@ enum HomeRediscovery {
                 albums: randomShelf
             ),
         ]
+        return (cards, fadedMatches)
     }
 
     // MARK: Slice 3 — Artists you haven't visited
@@ -269,14 +385,25 @@ enum HomeRediscovery {
         now: Date,
         calendar: Calendar = .current
     ) -> [UnvisitedArtist] {
+        unvisitedArtists(parsed: parseAlbums(albums), limit: limit, now: now, calendar: calendar)
+    }
+
+    private static func unvisitedArtists(
+        parsed: [ParsedAlbum],
+        limit: Int = shelfLimit,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> [UnvisitedArtist] {
         struct Group {
             let id: String
             var name: String
-            var albums: [NavidromeAlbum]
+            var albums: [ParsedAlbum]
         }
 
         var groups: [String: Group] = [:]
-        for album in albums {
+        groups.reserveCapacity(parsed.count / 2)
+        for entry in parsed {
+            let album = entry.album
             let trimmedID = album.artistId?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let trimmedName = album.artist?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             guard !trimmedID.isEmpty || !trimmedName.isEmpty else { continue }
@@ -287,10 +414,10 @@ enum HomeRediscovery {
                 if existing.name == "Unknown Artist", !trimmedName.isEmpty {
                     existing.name = trimmedName
                 }
-                existing.albums.append(album)
+                existing.albums.append(entry)
                 groups[key] = existing
             } else {
-                groups[key] = Group(id: key, name: displayName, albums: [album])
+                groups[key] = Group(id: key, name: displayName, albums: [entry])
             }
         }
 
@@ -300,30 +427,30 @@ enum HomeRediscovery {
         }
 
         let candidates: [Candidate] = groups.values.compactMap { group in
-            let sortedAlbums = group.albums.sorted { a, b in
-                let aHasCover = !(a.coverArt ?? "").isEmpty
-                let bHasCover = !(b.coverArt ?? "").isEmpty
+            let sortedEntries = group.albums.sorted { a, b in
+                let aHasCover = !(a.album.coverArt ?? "").isEmpty
+                let bHasCover = !(b.album.coverArt ?? "").isEmpty
                 if aHasCover != bHasCover { return aHasCover }
-                let pa = a.playCount ?? 0, pb = b.playCount ?? 0
+                let pa = a.album.playCount ?? 0, pb = b.album.playCount ?? 0
                 if pa != pb { return pa > pb }
-                let ya = a.year ?? 0, yb = b.year ?? 0
+                let ya = a.album.year ?? 0, yb = b.album.year ?? 0
                 if ya != yb { return ya > yb }
-                return a.id < b.id
+                return a.album.id < b.album.id
             }
-            guard let representative = sortedAlbums.first else { return nil }
+            guard let representative = sortedEntries.first?.album else { return nil }
 
-            let mostRecentPlayed = sortedAlbums
-                .compactMap { parseDate($0.played) }
+            let mostRecentPlayed = sortedEntries
+                .compactMap(\.played)
                 .filter { daysElapsed(since: $0, relativeTo: now, calendar: calendar) != nil }
                 .max()
 
-            let mostRecentCreated = sortedAlbums
-                .compactMap { parseDate($0.created) }
+            let mostRecentCreated = sortedEntries
+                .compactMap(\.created)
                 .filter { daysElapsed(since: $0, relativeTo: now, calendar: calendar) != nil }
                 .max()
 
-            let totalPlays = sortedAlbums.reduce(0) { $0 + ($1.playCount ?? 0) }
-            let countText = countLabel(sortedAlbums.count, singular: "album", plural: "albums")
+            let totalPlays = sortedEntries.reduce(0) { $0 + ($1.album.playCount ?? 0) }
+            let countText = countLabel(sortedEntries.count, singular: "album", plural: "albums")
 
             let quietDays: Int
             let status: String
@@ -346,9 +473,9 @@ enum HomeRediscovery {
             let artist = UnvisitedArtist(
                 id: group.id,
                 name: group.name,
-                albumCount: sortedAlbums.count,
+                albumCount: sortedEntries.count,
                 representativeAlbum: representative,
-                albums: sortedAlbums,
+                albums: sortedEntries.map(\.album),
                 status: status
             )
             return Candidate(artist: artist, quietDays: quietDays)
@@ -484,10 +611,29 @@ enum HomeRediscovery {
         calendar: Calendar = .current
     ) -> [CrateDiggerAlbum] {
         guard limit > 0 else { return [] }
+        let sortedByID = albums.sorted { $0.id < $1.id }
+        return crateDiggerFromSorted(
+            sortedByID: sortedByID,
+            excluding: excluding,
+            seed: seed,
+            limit: limit,
+            now: now,
+            calendar: calendar
+        )
+    }
+
+    private static func crateDiggerFromSorted(
+        sortedByID: [NavidromeAlbum],
+        excluding: Set<String>,
+        seed: Int,
+        limit: Int,
+        now: Date,
+        calendar: Calendar
+    ) -> [CrateDiggerAlbum] {
+        guard limit > 0 else { return [] }
         var rng = generator(seed: seed)
-        let pool = albums
+        let pool = sortedByID
             .filter { !excluding.contains($0.id) }
-            .sorted { $0.id < $1.id }
             .shuffled(using: &rng)
         return pool.prefix(limit).map { album in
             CrateDiggerAlbum(
@@ -496,6 +642,34 @@ enum HomeRediscovery {
                 metadata: crateMetadata(for: album, now: now, calendar: calendar)
             )
         }
+    }
+
+    /// Precomputes crate-digger pulls for each prompt card so switching cards or re-rolling never blocks the main thread.
+    static func crateDiggerByPromptID(
+        albums: [NavidromeAlbum],
+        promptCards: [PromptCard],
+        excludingNewOnShelf: Set<String>,
+        seed: Int,
+        limit: Int = crateDiggerLimit,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> [String: [CrateDiggerAlbum]] {
+        guard !albums.isEmpty, !promptCards.isEmpty, limit > 0 else { return [:] }
+        let sortedByID = albums.sorted { $0.id < $1.id }
+        var out: [String: [CrateDiggerAlbum]] = [:]
+        out.reserveCapacity(promptCards.count)
+        for card in promptCards {
+            let activeShelfIDs = Set(card.albums.map(\.id))
+            out[card.id] = crateDiggerFromSorted(
+                sortedByID: sortedByID,
+                excluding: excludingNewOnShelf.union(activeShelfIDs),
+                seed: seed,
+                limit: limit,
+                now: now,
+                calendar: calendar
+            )
+        }
+        return out
     }
 
     // MARK: Slice 6 — Heavy rotation, gone quiet
@@ -507,15 +681,23 @@ enum HomeRediscovery {
         now: Date,
         calendar: Calendar = .current
     ) -> [NavidromeAlbum] {
-        albums
-            .filter { isFadedFavorite(playCount: $0.playCount, played: parseDate($0.played), now: now, calendar: calendar) }
+        sortedFadedParsed(parseAlbums(albums), now: now, calendar: calendar).map(\.album)
+    }
+
+    private static func sortedFadedParsed(
+        _ parsed: [ParsedAlbum],
+        now: Date,
+        calendar: Calendar
+    ) -> [ParsedAlbum] {
+        parsed
+            .filter { isFadedFavorite(playCount: $0.album.playCount, played: $0.played, now: now, calendar: calendar) }
             .sorted { a, b in
-                let pa = a.playCount ?? 0, pb = b.playCount ?? 0
+                let pa = a.album.playCount ?? 0, pb = b.album.playCount ?? 0
                 if pa != pb { return pa > pb }
-                let da = parseDate(a.played) ?? .distantPast
-                let db = parseDate(b.played) ?? .distantPast
+                let da = a.played ?? .distantPast
+                let db = b.played ?? .distantPast
                 if da != db { return da < db }
-                return a.id < b.id
+                return a.album.id < b.album.id
             }
     }
 
@@ -531,8 +713,27 @@ enum HomeRediscovery {
         calendar: Calendar = .current
     ) -> [FadedFavoriteSpot] {
         guard limit > 0 else { return [] }
+        let albumsByID = serverItems.isEmpty ? [:] : Dictionary(albums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return fadedFavorites(
+            albumsByID: albumsByID,
+            precomputedFaded: sortedFadedParsed(parseAlbums(albums), now: now, calendar: calendar),
+            serverItems: serverItems,
+            limit: limit,
+            now: now,
+            calendar: calendar
+        )
+    }
+
+    private static func fadedFavorites(
+        albumsByID: [String: NavidromeAlbum],
+        precomputedFaded: [ParsedAlbum],
+        serverItems: [FadedFavoriteItem],
+        limit: Int,
+        now: Date,
+        calendar: Calendar
+    ) -> [FadedFavoriteSpot] {
+        guard limit > 0 else { return [] }
         if !serverItems.isEmpty {
-            let albumsByID = Dictionary(albums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let matched = serverItems.compactMap { item -> FadedFavoriteSpot? in
                 guard let album = albumsByID[item.albumID] else { return nil }
                 return serverFadedSpot(item: item, album: album)
@@ -541,14 +742,15 @@ enum HomeRediscovery {
                 return Array(matched.prefix(limit))
             }
         }
-        return sortedFadedFavoriteAlbums(albums, now: now, calendar: calendar)
+        return precomputedFaded
             .prefix(limit)
-            .map { album in
+            .map { entry in
+                let album = entry.album
                 let artist = album.artist?.trimmingCharacters(in: .whitespacesAndNewlines)
                 let artistName = (artist?.isEmpty == false) ? artist! : "Unknown Artist"
                 let plays = album.playCount ?? 0
                 let playPart = countLabel(plays, singular: "play", plural: "plays")
-                let days = daysElapsed(since: parseDate(album.played), relativeTo: now, calendar: calendar)
+                let days = daysElapsed(since: entry.played, relativeTo: now, calendar: calendar)
                 let quietAgo = days.map { $0 == 0 ? "today" : "\(shortAge(days: $0)) ago" } ?? ""
                 let quietShort = days.map { "quiet \(shortAge(days: $0))" }
 
@@ -600,6 +802,114 @@ enum HomeRediscovery {
             quietAgo: quietAgo,
             spotlightSubtitle: spotlightParts.joined(separator: " · "),
             subtitle: "\(artistName) · \(playPart) · \(quietShort)"
+        )
+    }
+
+    // MARK: Precomputed Home snapshot
+
+    /// Album IDs currently shown in "New on the shelf", excluded from Lucky Dip and Crate Digger.
+    static func newOnShelfAlbumIDs(dashboard: HomeDashboard, albumsByID: [String: NavidromeAlbum]) -> Set<String> {
+        let arrivals = dashboard.notice == .librarianUnreachable ? [] : dashboard.arrivals
+        var dates: [String: Date] = [:]
+        for case let .arrived(id, _, _) in arrivals {
+            if let created = albumsByID[id]?.created, let date = HomeScreen.parseDate(created) { dates[id] = date }
+        }
+        let tiles = HomeScreen.shelfTiles(
+            arrivals: arrivals,
+            recentlyAdded: dashboard.recentlyAdded.compactMap { albumsByID[$0] },
+            arrivedDates: dates
+        )
+        var ids = Set<String>()
+        for tile in tiles {
+            switch tile {
+            case let .arrived(albumID, _, _, _), let .added(albumID, _, _, _):
+                ids.insert(albumID)
+            case .job, .radio:
+                break
+            }
+        }
+        return ids
+    }
+
+    /// Computes all five Home rediscovery modules in one pass with dates parsed once per album.
+    /// Designed to run off the main thread so SwiftUI views only render precomputed values.
+    static func buildSnapshot(_ input: SnapshotInputs) -> Snapshot {
+        let songs = backCatalogSongs(
+            songs: input.songs,
+            randomSongs: input.randomSongs,
+            seed: input.songSeed,
+            now: input.now,
+            calendar: input.calendar
+        )
+        guard !input.albums.isEmpty else {
+            return Snapshot(
+                promptCards: [],
+                shelfStatuses: [:],
+                unvisitedArtists: [],
+                backCatalogSongs: songs,
+                crateDiggerByPromptID: [:],
+                fadedFavorites: []
+            )
+        }
+
+        let albumsByID = Dictionary(input.albums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let newOnShelfIDs = newOnShelfAlbumIDs(dashboard: input.dashboard, albumsByID: albumsByID)
+        let parsed = parseAlbums(input.albums)
+        let sortedByID = parsed.sorted { $0.album.id < $1.album.id }
+
+        let (cards, fadedMatches) = buildPromptCards(
+            parsed: parsed,
+            sortedByID: sortedByID,
+            excludingNewOnShelf: newOnShelfIDs,
+            luckyDipSeed: input.luckyDipSeed,
+            now: input.now,
+            calendar: input.calendar
+        )
+
+        var shelfStatuses: [String: [String: String]] = [:]
+        shelfStatuses.reserveCapacity(cards.count)
+        for card in cards {
+            var map: [String: String] = [:]
+            map.reserveCapacity(card.albums.count)
+            for album in card.albums {
+                map[album.id] = shelfAlbumStatus(album, promptID: card.id, now: input.now, calendar: input.calendar)
+            }
+            shelfStatuses[card.id] = map
+        }
+
+        let artists = unvisitedArtists(parsed: parsed, now: input.now, calendar: input.calendar)
+
+        let sortedAlbumsByID = sortedByID.map(\.album)
+        var crateByPrompt: [String: [CrateDiggerAlbum]] = [:]
+        crateByPrompt.reserveCapacity(cards.count)
+        for card in cards {
+            let activeShelfIDs = Set(card.albums.map(\.id))
+            crateByPrompt[card.id] = crateDiggerFromSorted(
+                sortedByID: sortedAlbumsByID,
+                excluding: newOnShelfIDs.union(activeShelfIDs),
+                seed: input.crateSeed,
+                limit: crateDiggerLimit,
+                now: input.now,
+                calendar: input.calendar
+            )
+        }
+
+        let faded = fadedFavorites(
+            albumsByID: albumsByID,
+            precomputedFaded: fadedMatches,
+            serverItems: input.serverFadedFavorites,
+            limit: fadedFavoritesLimit,
+            now: input.now,
+            calendar: input.calendar
+        )
+
+        return Snapshot(
+            promptCards: cards,
+            shelfStatuses: shelfStatuses,
+            unvisitedArtists: artists,
+            backCatalogSongs: songs,
+            crateDiggerByPromptID: crateByPrompt,
+            fadedFavorites: faded
         )
     }
 }

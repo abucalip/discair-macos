@@ -68,7 +68,7 @@ struct CupertinoRadioMix: View {
             }
             if let notice = model.notice { Text(notice).foregroundStyle(CU.textSecondary) }
             if let mix = model.mix {
-                let songs = RadioMixModel.playbackItems(mix)
+                let songs = RadioMixModel.playbackItems(mix, albums: state.library.allNavidromeAlbums)
                 HStack {
                     Text(mix.ownedCount.map { "\($0) of \(mix.totalCount ?? mix.tracks.count) owned" } ?? "Ownership unavailable")
                         .foregroundStyle(CU.textSecondary)
@@ -94,7 +94,7 @@ struct CupertinoRadioMix: View {
         .task {
             if let request = model.request {
                 familiarity = request.familiarity; mode = request.mode
-                await model.generate(request, player: state.player)
+                await model.generate(request, player: state.player, albums: state.library.allNavidromeAlbums)
                 await model.refresh()
             }
         }
@@ -120,7 +120,8 @@ struct CupertinoRadioMix: View {
                 guard let request = model.request else { return }
                 Task {
                     await model.generate(.init(kind: request.kind, artistMBID: request.artistMBID,
-                                               tag: request.tag, familiarity: familiarity, mode: mode), player: state.player)
+                                               tag: request.tag, familiarity: familiarity, mode: mode),
+                                         player: state.player, albums: state.library.allNavidromeAlbums)
                     await model.refresh()
                 }
             }

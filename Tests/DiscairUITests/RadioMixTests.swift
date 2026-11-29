@@ -324,4 +324,42 @@ private actor MixTransport: HTTPTransport {
         #expect(recorded.contains(where: { $0.hasPrefix("GET /api/artist-radio?") }))
         #expect(recorded.contains(where: { $0.hasPrefix("GET /api/discovery/lb-radio?") }))
     }
+
+    @Test func playbackItemsPopulateArtworkAndMatchedAlbumID() throws {
+        let mix = RadioMix(
+            state: "ready",
+            kind: "artist",
+            totalCount: 3,
+            ownedCount: 3,
+            tracks: [
+                PlaylistInboxTrack(position: 0, title: "Song A", artist: "Talk Talk", album: "Spirit of Eden",
+                                   durationMs: 240_000, matchState: "owned", songID: "song-a"),
+                PlaylistInboxTrack(position: 1, title: "Song B", artist: "Portishead", album: "Dummy",
+                                   durationMs: 210_000, matchState: "owned", songID: "song-b"),
+                PlaylistInboxTrack(position: 2, title: "Song C", artist: "Unmatched", album: "Other",
+                                   durationMs: 180_000, matchState: "owned", songID: "song-c"),
+            ]
+        )
+        let albums = try JSONDecoder().decode([NavidromeAlbum].self, from: Data(#"""
+        [
+          {"id":"alb-1","name":"Spirit of Eden","artist":"Talk Talk","artistId":"ar-1","coverArt":"al-alb-1_hash","songCount":6,"duration":2400,"year":1988},
+          {"id":"alb-2","name":"Dummy","artist":"Portishead","artistId":"ar-2","songCount":11,"duration":2900,"year":1994}
+        ]
+        """#.utf8))
+
+        let items = RadioMixModel.playbackItems(mix, albums: albums)
+        #expect(items.count == 3)
+        // Matched album with coverArt: uses albumID + album coverArt.
+        #expect(items[0].albumID == "alb-1")
+        #expect(items[0].coverArt == "al-alb-1_hash")
+        // Matched album without coverArt: keeps albumID and falls back to song `mf-<songID>`.
+        #expect(items[1].albumID == "alb-2")
+        #expect(items[1].coverArt == "mf-song-b")
+        // Unmatched track (or empty album list): still gets `mf-<songID>` so Navidrome serves cover art.
+        #expect(items[2].albumID == nil)
+        #expect(items[2].coverArt == "mf-song-c")
+
+        let withoutLibrary = RadioMixModel.playbackItems(mix)
+        #expect(withoutLibrary.map(\.coverArt) == ["mf-song-a", "mf-song-b", "mf-song-c"])
+    }
 }

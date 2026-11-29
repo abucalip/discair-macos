@@ -507,4 +507,126 @@ import Testing
         #expect(fallback.map(\.id) == ["alb-1", "alb-2"])
         #expect(fallback[0].spotlightSubtitle == "Radiohead · 2007 · 40 plays · quiet 4 wk")
     }
+
+    // MARK: Fast ISO-8601 parsing & precomputed Snapshot
+
+    @Test func parseDateMatchesISO8601DateFormatterAcrossVariants() {
+        let plain = ISO8601DateFormatter()
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+
+        let samples = [
+            "2026-11-28T12:00:00Z",
+            "2026-11-28T12:00:00.125Z",
+            "2024-02-29T23:59:59.999999Z",
+            "2026-06-15T08:30:45+02:00",
+            "2026-06-15T08:30:45-05:30",
+            "1970-01-01T00:00:00Z",
+        ]
+        for raw in samples {
+            let expected = fractional.date(from: raw) ?? plain.date(from: raw)
+            let actual = HomeScreen.parseDate(raw)
+            #expect(expected != nil)
+            #expect(actual != nil)
+            if let expected, let actual {
+                #expect(abs(actual.timeIntervalSince(expected)) < 0.001, "mismatch for \(raw)")
+            }
+        }
+        #expect(HomeScreen.parseDate(nil) == nil)
+        #expect(HomeScreen.parseDate("") == nil)
+        #expect(HomeScreen.parseDate("2025-13-45T00:00:00Z") == nil)
+        #expect(HomeScreen.parseDate("not-a-date") == nil)
+    }
+
+    @Test func buildSnapshotMatchesIndividualHelpersAndPrecomputesAllPrompts() {
+        let albums: [NavidromeAlbum] = (0..<24).map { i in
+            Self.album(
+                id: String(format: "alb-%02d", i),
+                artist: "Artist \(i % 6)",
+                artistId: "ar-\(i % 6)",
+                year: 1990 + i,
+                genre: "Ambient",
+                createdDaysAgo: 40 + i * 10,
+                playedDaysAgo: i % 3 == 0 ? nil : 25 + i * 8,
+                playCount: i % 3 == 0 ? 0 : (i % 7) + 3
+            )
+        }
+        let dashboard = HomeDashboard.build(.init(albums: albums, now: Self.now, calendar: Self.utc))
+        let songs = [
+            Self.song(id: "s-1", createdDaysAgo: 50, playedDaysAgo: 30, playCount: 5),
+            Self.song(id: "s-2", createdDaysAgo: 60, playedDaysAgo: nil, playCount: 0),
+        ]
+
+        let snap = HomeRediscovery.buildSnapshot(
+            HomeRediscovery.SnapshotInputs(
+                albums: albums,
+                dashboard: dashboard,
+                songs: songs,
+                songSeed: 3,
+                crateSeed: 7,
+                now: Self.now,
+                calendar: Self.utc
+            )
+        )
+
+        let byID = Dictionary(albums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let excluded = HomeRediscovery.newOnShelfAlbumIDs(dashboard: dashboard, albumsByID: byID)
+        let expectedCards = HomeRediscovery.promptCards(
+            albums: albums,
+            excludingNewOnShelf: excluded,
+            now: Self.now,
+            calendar: Self.utc
+        )
+        #expect(snap.promptCards == expectedCards)
+        #expect(snap.unvisitedArtists == HomeRediscovery.unvisitedArtists(albums: albums, now: Self.now, calendar: Self.utc))
+        #expect(snap.backCatalogSongs == HomeRediscovery.backCatalogSongs(songs: songs, seed: 3, now: Self.now, calendar: Self.utc))
+        #expect(snap.fadedFavorites == HomeRediscovery.fadedFavorites(albums: albums, now: Self.now, calendar: Self.utc))
+
+        for card in expectedCards {
+            let expectedCrates = HomeRediscovery.crateDiggerAlbums(
+                albums: albums,
+                excluding: excluded.union(card.albums.map(\.id)),
+                seed: 7,
+                now: Self.now,
+                calendar: Self.utc
+            )
+            #expect(snap.crateDigger(for: card.id) == expectedCrates)
+            for album in card.albums {
+                #expect(snap.shelfStatus(promptID: card.id, albumID: album.id) == HomeRediscovery.shelfAlbumStatus(album, promptID: card.id, now: Self.now, calendar: Self.utc))
+            }
+        }
+    }
+
+    @Test func buildSnapshotHandlesLargeLibraryQuickly() {
+        let albums: [NavidromeAlbum] = (0..<5000).map { i in
+            Self.album(
+                id: String(format: "bulk-%04d", i),
+                artist: "Artist \(i % 400)",
+                artistId: "ar-\(i % 400)",
+                year: 1970 + (i % 55),
+                genre: "Electronic",
+                createdDaysAgo: 15 + (i % 600),
+                playedDaysAgo: i % 4 == 0 ? nil : 10 + (i % 400),
+                playCount: i % 4 == 0 ? 0 : (i % 15)
+            )
+        }
+        let dashboard = HomeDashboard.build(.init(albums: albums, now: Self.now, calendar: Self.utc))
+        let clock = ContinuousClock()
+        var snap = HomeRediscovery.Snapshot.empty
+        let elapsed = clock.measure {
+            snap = HomeRediscovery.buildSnapshot(
+                HomeRediscovery.SnapshotInputs(
+                    albums: albums,
+                    dashboard: dashboard,
+                    now: Self.now,
+                    calendar: Self.utc
+                )
+            )
+        }
+        #expect(snap.promptCards.count == 4)
+        #expect(!snap.unvisitedArtists.isEmpty)
+        #expect(!snap.fadedFavorites.isEmpty)
+        #expect(!snap.crateDigger(for: "months").isEmpty)
+        #expect(elapsed < .seconds(2), "5,000-album snapshot took \(elapsed)")
+    }
 }

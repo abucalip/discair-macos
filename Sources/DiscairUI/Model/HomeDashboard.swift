@@ -334,11 +334,7 @@ public struct HomeDashboard: Equatable, Sendable {
 
     /// ISO 8601 with or without fractional seconds, as Navidrome writes them.
     private struct DateParser {
-        private let plain = ISO8601DateFormatter()
-        private let fractional: ISO8601DateFormatter = {
-            let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
-        }()
-        func date(_ s: String) -> Date? { fractional.date(from: s) ?? plain.date(from: s) }
+        func date(_ s: String) -> Date? { HomeScreen.parseDate(s) }
     }
 
     private static func longestUnplayed(albums: [NavidromeAlbum], created: [Date?], played: [Date?], hasPlays: (Int) -> Bool) -> [String] {

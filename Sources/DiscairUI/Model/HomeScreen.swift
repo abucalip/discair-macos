@@ -335,10 +335,98 @@ enum HomeScreen {
     }
 
     /// Navidrome writes ISO 8601, with or without fractional seconds.
+    /// Uses a zero-allocation ASCII fast path for standard RFC 3339 timestamps and falls back to `ISO8601DateFormatter`.
     static func parseDate(_ s: String?) -> Date? {
         guard let s else { return nil }
+        if let fast = parseISO8601Fast(s) { return fast }
         let fractional = ISO8601DateFormatter(); fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return fractional.date(from: s) ?? ISO8601DateFormatter().date(from: s)
+    }
+
+    private static func parseISO8601Fast(_ s: String) -> Date? {
+        let utf8 = s.utf8
+        guard utf8.count >= 20 else { return nil }
+        let bytes = Array(utf8)
+        guard bytes[4] == 0x2D, bytes[7] == 0x2D,              // '-'
+              bytes[10] == 0x54 || bytes[10] == 0x74,          // 'T' or 't'
+              bytes[13] == 0x3A, bytes[16] == 0x3A             // ':'
+        else { return nil }
+
+        func digit(_ b: UInt8) -> Int? {
+            b >= 0x30 && b <= 0x39 ? Int(b - 0x30) : nil
+        }
+        func two(_ i: Int) -> Int? {
+            guard let a = digit(bytes[i]), let b = digit(bytes[i + 1]) else { return nil }
+            return a * 10 + b
+        }
+
+        guard let y0 = digit(bytes[0]), let y1 = digit(bytes[1]), let y2 = digit(bytes[2]), let y3 = digit(bytes[3]),
+              let month = two(5), let day = two(8),
+              let hour = two(11), let minute = two(14), let second = two(17)
+        else { return nil }
+
+        let year = y0 * 1000 + y1 * 100 + y2 * 10 + y3
+        guard (1...12).contains(month), (0...23).contains(hour), (0...59).contains(minute), (0...59).contains(second) else {
+            return nil
+        }
+        let isLeap = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
+        let maxDay: Int
+        switch month {
+        case 2: maxDay = isLeap ? 29 : 28
+        case 4, 6, 9, 11: maxDay = 30
+        default: maxDay = 31
+        }
+        guard (1...maxDay).contains(day) else { return nil }
+
+        var idx = 19
+        var nanos = 0
+        if idx < bytes.count, bytes[idx] == 0x2E || bytes[idx] == 0x2C { // '.' or ','
+            idx += 1
+            var fracDigits = 0
+            var scale = 100_000_000
+            while idx < bytes.count, let d = digit(bytes[idx]) {
+                if scale > 0 {
+                    nanos += d * scale
+                    scale /= 10
+                }
+                fracDigits += 1
+                idx += 1
+            }
+            guard fracDigits > 0 else { return nil }
+        }
+
+        guard idx < bytes.count else { return nil }
+        let tzOffsetSeconds: Int
+        let tzByte = bytes[idx]
+        if tzByte == 0x5A || tzByte == 0x7A { // 'Z' or 'z'
+            guard idx + 1 == bytes.count else { return nil }
+            tzOffsetSeconds = 0
+        } else if tzByte == 0x2B || tzByte == 0x2D { // '+' or '-'
+            let sign = tzByte == 0x2B ? 1 : -1
+            let remaining = bytes.count - (idx + 1)
+            if remaining == 5, bytes[idx + 3] == 0x3A, let tzH = two(idx + 1), let tzM = two(idx + 4),
+               tzH <= 23, tzM <= 59 {
+                tzOffsetSeconds = sign * (tzH * 3600 + tzM * 60)
+            } else if remaining == 4, let tzH = two(idx + 1), let tzM = two(idx + 3),
+                      tzH <= 23, tzM <= 59 {
+                tzOffsetSeconds = sign * (tzH * 3600 + tzM * 60)
+            } else {
+                return nil
+            }
+        } else {
+            return nil
+        }
+
+        // Civil date to days since 1970-01-01 (Howard Hinnant's algorithm).
+        let y = year - (month <= 2 ? 1 : 0)
+        let era = (y >= 0 ? y : y - 399) / 400
+        let yoe = y - era * 400
+        let doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        let daysSinceEpoch = era * 146_097 + doe - 719_468
+
+        let wholeSeconds = daysSinceEpoch * 86_400 + hour * 3600 + minute * 60 + second - tzOffsetSeconds
+        return Date(timeIntervalSince1970: Double(wholeSeconds) + Double(nanos) / 1_000_000_000.0)
     }
 
     // MARK: New on the shelf and Waiting longest (plan 3.2, 3.3)
