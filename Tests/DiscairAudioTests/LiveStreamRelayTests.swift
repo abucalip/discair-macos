@@ -107,6 +107,66 @@ struct LiveStreamRelayTests {
         let http = try #require(resp as? HTTPURLResponse)
         #expect(http.statusCode == 404)
     }
+
+    @Test func acceptsShoutcastICY200Response() async throws {
+        let chunk = Data(repeating: 0xEF, count: 2048)
+        let upstream = try await MockUpstreamServer.start(
+            statusLine: "ICY 200 OK",
+            contentType: "audio/mpeg",
+            chunks: [chunk]
+        )
+        defer { upstream.stop() }
+
+        let relay = LiveStreamRelay()
+        defer { relay.stop() }
+
+        let result = try await relay.start(url: upstream.url)
+        guard case .relayed(let localURL) = result else {
+            Issue.record("Expected .relayed result, got \(result)")
+            return
+        }
+
+        let (data, resp) = try await URLSession.shared.data(from: localURL)
+        let http = try #require(resp as? HTTPURLResponse)
+        #expect(http.statusCode == 200)
+        #expect(http.value(forHTTPHeaderField: "Content-Type") == "audio/mpeg")
+        #expect(data == chunk)
+    }
+
+    @Test func followsHTTPRedirectToTargetStream() async throws {
+        let chunk = Data(repeating: 0x42, count: 2048)
+        let target = try await MockUpstreamServer.start(
+            statusLine: "HTTP/1.0 200 OK",
+            contentType: "audio/aac",
+            chunks: [chunk]
+        )
+        defer { target.stop() }
+
+        let redirector = try await MockUpstreamServer.start(
+            statusLine: "HTTP/1.1 302 Found",
+            contentType: "text/plain",
+            extraHeaders: ["Location": target.url.absoluteString],
+            chunks: []
+        )
+        defer { redirector.stop() }
+
+        let relay = LiveStreamRelay()
+        defer { relay.stop() }
+
+        let result = try await relay.start(url: redirector.url)
+        guard case .relayed(let localURL) = result else {
+            Issue.record("Expected .relayed result, got \(result)")
+            return
+        }
+
+        let (data, resp) = try await URLSession.shared.data(from: localURL)
+        let http = try #require(resp as? HTTPURLResponse)
+        #expect(http.statusCode == 200)
+        #expect(http.value(forHTTPHeaderField: "Content-Type") == "audio/aac")
+        #expect(data == chunk)
+        #expect(redirector.connectionCount == 1)
+        #expect(target.connectionCount == 1)
+    }
 }
 
 private final class MockUpstreamServer: @unchecked Sendable {
@@ -133,7 +193,12 @@ private final class MockUpstreamServer: @unchecked Sendable {
         lock.withLock { _port = port }
     }
 
-    static func start(statusLine: String, contentType: String, chunks: [Data]) async throws -> MockUpstreamServer {
+    static func start(
+        statusLine: String,
+        contentType: String,
+        extraHeaders: [String: String] = [:],
+        chunks: [Data]
+    ) async throws -> MockUpstreamServer {
         let params = NWParameters.tcp
         params.allowLocalEndpointReuse = true
         let listener = try NWListener(using: params)
@@ -148,7 +213,12 @@ private final class MockUpstreamServer: @unchecked Sendable {
             server.lock.withLock { server._connectionCount += 1 }
             connection.start(queue: server.queue)
             connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { _, _, _, _ in
-                var payload = Data("\(statusLine)\r\nContent-Type: \(contentType)\r\nConnection: close\r\n\r\n".utf8)
+                var header = "\(statusLine)\r\nContent-Type: \(contentType)\r\n"
+                for (k, v) in extraHeaders {
+                    header += "\(k): \(v)\r\n"
+                }
+                header += "Connection: close\r\n\r\n"
+                var payload = Data(header.utf8)
                 for chunk in chunks {
                     payload.append(chunk)
                 }
