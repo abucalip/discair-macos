@@ -23,12 +23,21 @@ struct ArtistBio: View {
                     Button(expanded ? "Show less" : "Read more") { expanded.toggle() }
                         .buttonStyle(.plain).font(.system(size: 12, weight: .semibold)).foregroundStyle(CU.accent)
                 }
-                if let s = state.related.bioSource, !s.isEmpty { Text(s).font(.system(size: 11)).foregroundStyle(CU.textSecondary) }
+                if let s = state.related.bioSource, !s.isEmpty {
+                    Text(Self.formattedSource(s)).font(.system(size: 11)).foregroundStyle(CU.textSecondary)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 44).padding(.bottom, 10)
         .accessibilityElement(children: .contain)
+    }
+
+    static func formattedSource(_ raw: String) -> String {
+        switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "apple_music": "Apple Music"
+        default: raw
+        }
     }
 }
 

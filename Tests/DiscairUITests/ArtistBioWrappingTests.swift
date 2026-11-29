@@ -51,4 +51,10 @@ struct ArtistBioWrappingTests {
         let expandedHeight = field.cell?.cellSize(forBounds: bounds).height ?? 0
         #expect(expandedHeight > collapsedHeight)
     }
+
+    @Test func bioSourceFormatsAppleMusicTag() {
+        #expect(ArtistBio.formattedSource("apple_music") == "Apple Music")
+        #expect(ArtistBio.formattedSource("APPLE_MUSIC") == "Apple Music")
+        #expect(ArtistBio.formattedSource("navidrome") == "navidrome")
+    }
 }
