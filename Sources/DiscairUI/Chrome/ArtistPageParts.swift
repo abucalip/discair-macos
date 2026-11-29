@@ -23,12 +23,21 @@ struct ArtistBio: View {
                     Button(expanded ? "Show less" : "Read more") { expanded.toggle() }
                         .buttonStyle(.plain).font(.system(size: 12, weight: .semibold)).foregroundStyle(CU.accent)
                 }
-                if let s = state.related.bioSource, !s.isEmpty { Text(s).font(.system(size: 11)).foregroundStyle(CU.textSecondary) }
+                if let s = state.related.bioSource, !s.isEmpty {
+                    Text(Self.formattedSource(s)).font(.system(size: 11)).foregroundStyle(CU.textSecondary)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 44).padding(.bottom, 10)
         .accessibilityElement(children: .contain)
+    }
+
+    static func formattedSource(_ raw: String) -> String {
+        switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "apple_music": "Apple Music"
+        default: raw
+        }
     }
 }
 
@@ -43,11 +52,16 @@ struct JustifiedText: NSViewRepresentable {
         let f = NSTextField(wrappingLabelWithString: "")
         f.isSelectable = true
         f.drawsBackground = false
+        f.clipsToBounds = true
         f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return f
     }
 
     func updateNSView(_ f: NSTextField, context: Context) {
+        apply(to: f)
+    }
+
+    func apply(to f: NSTextField) {
         let style = NSMutableParagraphStyle()
         style.alignment = alignment
         style.lineSpacing = 3
@@ -55,7 +69,11 @@ struct JustifiedText: NSViewRepresentable {
         f.attributedStringValue = NSAttributedString(string: text, attributes: [
             .font: NSFont.systemFont(ofSize: size), .paragraphStyle: style, .foregroundColor: NSColor(CU.text)])
         f.maximumNumberOfLines = lineLimit
-        f.lineBreakMode = lineLimit > 0 ? .byTruncatingTail : .byWordWrapping
+        f.usesSingleLineMode = false
+        f.lineBreakMode = .byWordWrapping
+        f.cell?.wraps = true
+        f.cell?.isScrollable = false
+        f.cell?.truncatesLastVisibleLine = lineLimit > 0
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView f: NSTextField, context: Context) -> CGSize? {
