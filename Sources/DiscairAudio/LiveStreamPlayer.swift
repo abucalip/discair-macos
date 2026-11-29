@@ -26,15 +26,18 @@ public final class LiveStreamPlayer: NSObject, LiveOutput {
     public var volume: Float = 1 { didSet { player?.volume = volume } }
 
     private var player: AVPlayer?
+    private var relay: LiveStreamRelay?
     private var observers: [NSKeyValueObservation] = []
     private var endObserver: (any NSObjectProtocol)?
     private var resolveTask: Task<Void, Never>?
     private let resolver: M3UResolver
+    private let makeRelay: () -> LiveStreamRelay
     private var state: LiveState = .connecting
     private var generation = 0
 
-    public init(resolver: M3UResolver = M3UResolver()) {
+    public init(resolver: M3UResolver = M3UResolver(), makeRelay: @escaping () -> LiveStreamRelay = { LiveStreamRelay() }) {
         self.resolver = resolver
+        self.makeRelay = makeRelay
         super.init()
     }
 
@@ -44,15 +47,35 @@ public final class LiveStreamPlayer: NSObject, LiveOutput {
         let myGeneration = generation
         set(.connecting)
 
-        if M3UPlaylist.isM3UURL(url) {
+        if M3UPlaylist.isM3UURL(url) || LiveStreamRelay.shouldRelay(url) {
             resolveTask = Task { @MainActor [weak self] in
                 guard let self else { return }
                 do {
-                    let resolved = try await self.resolver.resolve(url)
+                    let target = M3UPlaylist.isM3UURL(url) ? try await self.resolver.resolve(url) : url
                     guard !Task.isCancelled, self.generation == myGeneration else { return }
-                    self.playResolved(resolved, generation: myGeneration)
+                    if LiveStreamRelay.shouldRelay(target) {
+                        let relay = self.makeRelay()
+                        self.relay = relay
+                        let result = try await relay.start(url: target)
+                        guard !Task.isCancelled, self.generation == myGeneration else {
+                            relay.stop()
+                            return
+                        }
+                        switch result {
+                        case .relayed(let localURL):
+                            self.playResolved(localURL, generation: myGeneration)
+                        case .directHLS(let finalURL):
+                            relay.stop()
+                            self.relay = nil
+                            self.playResolved(finalURL, generation: myGeneration)
+                        }
+                    } else {
+                        self.playResolved(target, generation: myGeneration)
+                    }
                 } catch {
                     guard !Task.isCancelled, self.generation == myGeneration else { return }
+                    self.relay?.stop()
+                    self.relay = nil
                     self.set(.failed)
                 }
             }
@@ -106,6 +129,8 @@ public final class LiveStreamPlayer: NSObject, LiveOutput {
         generation += 1
         resolveTask?.cancel()
         resolveTask = nil
+        relay?.stop()
+        relay = nil
         observers.removeAll()
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = nil
