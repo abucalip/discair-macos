@@ -291,7 +291,7 @@ struct CupertinoArtist: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func albumTile(_ a: AlbumItem) -> some View {
+    func albumTile(_ a: AlbumItem) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Button { state.open(album: a) } label: {
                 VStack(alignment: .leading, spacing: 0) {
@@ -300,6 +300,7 @@ struct CupertinoArtist: View {
                         .overlay { if !a.owned { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(CU.textTertiary, style: StrokeStyle(lineWidth: 2, dash: [5, 4])).padding(-4) } }
                         .shadow(color: CU.shadowInk.opacity(a.owned ? 0.2 : 0), radius: 7, y: 4)
                         .padding(.bottom, 8)
+                        .allowsHitTesting(false)
                     Text(a.title).fontWeight(.semibold).lineLimit(1)
                     Text(a.line([a.yearText, a.owned ? "" : "Missing"])).foregroundStyle(CU.textSecondary)
                 }
@@ -309,8 +310,11 @@ struct CupertinoArtist: View {
             .buttonStyle(.plain).accessibilityLabel(a.owned ? "Open \(a.title)" : "\(a.title), missing")
             if !a.owned {
                 Button(state.acquisition.buttonLabel(for: a)) { state.actions.get(album: a) }
-                    .buttonStyle(CapsuleButtonStyle(small: true)).padding(.top, 8).disabled(!state.acquisition.canGet(a))
-                    .help(state.acquisition.detail(for: a))
+                .buttonStyle(CapsuleButtonStyle(small: true))
+                .contentShape(Capsule())
+                .padding(.top, 8)
+                .disabled(!state.acquisition.canGet(a))
+                .help(state.acquisition.detail(for: a))
             }
         }
         .font(CU.Font.body.weighted(.regular)).frame(maxWidth: .infinity, alignment: .leading)
