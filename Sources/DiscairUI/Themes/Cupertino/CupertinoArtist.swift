@@ -136,6 +136,7 @@ struct CupertinoArtistBanner: View {
             .frame(height: CupertinoArtistLayout.height(progress: p)).clipped()
             .frame(maxWidth: .infinity, alignment: .top)
             .heroBottomFade(progress: p)
+            .allowsHitTesting(false)
             .frame(height: CupertinoArtistLayout.height(progress: p), alignment: .top)
 
             if p > 0.5 {
@@ -297,10 +298,17 @@ struct CupertinoArtist: View {
                 VStack(alignment: .leading, spacing: 0) {
                     CoverView(album: a).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .opacity(a.owned ? 1 : 0.35)
-                        .overlay { if !a.owned { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(CU.textTertiary, style: StrokeStyle(lineWidth: 2, dash: [5, 4])).padding(-4) } }
+                        .overlay {
+                            if !a.owned {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(CU.textTertiary, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                                    .padding(-4)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         .shadow(color: CU.shadowInk.opacity(a.owned ? 0.2 : 0), radius: 7, y: 4)
                         .padding(.bottom, 8)
-                        .allowsHitTesting(false)
+                        .contentShape(Rectangle())
                     Text(a.title).fontWeight(.semibold).lineLimit(1)
                     Text(a.line([a.yearText, a.owned ? "" : "Missing"])).foregroundStyle(CU.textSecondary)
                 }

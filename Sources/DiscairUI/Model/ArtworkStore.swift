@@ -376,7 +376,7 @@ struct ArtworkImage: View {
         // A real (clear) view carries the task: a bare `Group` that is empty until the image arrives never starts it when
         // the view stands alone, which left the blurred backdrops without their artwork.
         Color.clear
-            .overlay { if let image { Image(nsImage: image).resizable().scaledToFill() } }
+            .overlay { if let image { Image(nsImage: image).resizable().scaledToFill().allowsHitTesting(false) } }
             .clipped()
             .task(id: "\(album.coverArt ?? "")@\(px)|\(album.owned ? "" : album.artist + "|" + album.title)|\(store?.generation ?? 0)|\(pick ?? 0)") {
             image = nil
