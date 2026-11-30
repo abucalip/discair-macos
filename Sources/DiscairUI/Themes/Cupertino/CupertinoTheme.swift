@@ -246,7 +246,9 @@ struct CupertinoWindow: View {
                     .background(CU.content)
                     // One bottom inset for every page's scroll views (D3.2), widened while the Pipeline card shows (D3.1).
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        Color.clear.frame(height: max(CU.Shell.contentBottomInset, pipelineDockClearance))
+                        if state.screen != .artist {
+                            Color.clear.frame(height: max(CU.Shell.contentBottomInset, pipelineDockClearance))
+                        }
                     }
 
                 if state.screen == .artist { CupertinoArtistBanner(state: state, offset: heroOffset) }
