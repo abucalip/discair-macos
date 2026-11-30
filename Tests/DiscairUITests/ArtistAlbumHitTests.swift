@@ -16,6 +16,29 @@ struct ArtistAlbumHitTests {
         func resume() {}
     }
 
+    @Test func albumAbovePlayerRemainsClickableWithPipelineClearance() async throws {
+        let state = AppState(screen: .artist, actions: Actions(), output: FakeOutput())
+        let view = CupertinoWindow(state: state)
+            .environment(\.pipelineDockClearance, 200)
+            .frame(width: 1368, height: 902)
+        let host = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(150))
+        // Lower part of the first fixture album, above the player and inside the 200-point clearance.
+        let point = CGPoint(x: 340, y: 160)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        #expect(state.screen == .album)
+    }
+
     @Test(arguments: [false, true])
     func heroDoesNotBlockAlbumOrGet(owned: Bool) async throws {
         let actions = Actions()
