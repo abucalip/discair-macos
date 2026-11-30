@@ -486,14 +486,40 @@ public struct LibrarianClient: Sendable {
         return parts.joined(separator: "&")
     }
 
+    public struct ArtworkLookup: Equatable, Sendable {
+        public let url: URL?
+        public let retryable: Bool
+        public init(url: URL?, retryable: Bool = false) {
+            self.url = url
+            self.retryable = retryable
+        }
+    }
+
+    /// A cover for an album the library does not hold (`GET /api/artwork`), found by the server from public sources.
+    /// Carries `retryable` when a provider failed transiently so callers can retry instead of caching a miss.
+    public func artworkLookup(artist: String, album: String, rgid: String? = nil) async throws -> ArtworkLookup {
+        struct Lookup: Decodable {
+            let artworkUrl: String?
+            let retryable: Bool?
+            enum CodingKeys: String, CodingKey {
+                case artworkUrl = "artwork_url"
+                case retryable
+            }
+        }
+        var q = Self.query(artist, album)
+        if let rgid = rgid?.trimmingCharacters(in: .whitespacesAndNewlines), !rgid.isEmpty {
+            q += "&rgid=\(Self.enc(rgid))"
+        }
+        let (data, http) = try await authedSend("GET", "api/artwork?" + q, body: nil)
+        let decoded = try decode(Lookup.self, data, http)
+        let url = decoded.artworkUrl.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
+        return ArtworkLookup(url: url, retryable: decoded.retryable ?? false)
+    }
+
     /// A cover for an album the library does not hold (`GET /api/artwork`), found by the server from public sources.
     /// Nil when the server has none. Only https addresses are returned.
-    public func artworkURL(artist: String, album: String) async throws -> URL? {
-        struct Lookup: Decodable { let artworkUrl: String?; enum CodingKeys: String, CodingKey { case artworkUrl = "artwork_url" } }
-        let (data, http) = try await authedSend("GET", "api/artwork?" + Self.query(artist, album), body: nil)
-        let found = try decode(Lookup.self, data, http).artworkUrl
-        guard let found, let url = URL(string: found), url.scheme == "https" else { return nil }
-        return url
+    public func artworkURL(artist: String, album: String, rgid: String? = nil) async throws -> URL? {
+        try await artworkLookup(artist: artist, album: album, rgid: rgid).url
     }
 
     // MARK: Knowledge pages (read-only; the id is always a MusicBrainz id)

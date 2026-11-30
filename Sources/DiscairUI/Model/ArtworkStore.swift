@@ -115,24 +115,68 @@ public final class ArtworkStore {
         } catch { return nil }
     }
 
-    /// The cover of an album that is not in the library, looked up by artist and title.
-    public func image(artist: String, album: String, px: Int) async -> NSImage? {
-        let key = "lookup|\(artist.lowercased())|\(album.lowercased())"
+    /// The cover of an album that is not in the library, looked up by artist, title, and optional release-group MBID.
+    public func image(artist: String, album: String, px: Int, rgid: String? = nil) async -> NSImage? {
+        let cleanRGID = rgid?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        let key = cleanRGID.isEmpty
+            ? "lookup|\(artist.lowercased())|\(album.lowercased())"
+            : "lookup|\(artist.lowercased())|\(album.lowercased())|\(cleanRGID)"
         if let hit = cache.object(forKey: key as NSString) { return hit }
         let diskKey = "cover2|\(key)"
         if let data = media?.data(for: diskKey, ext: "img"), let image = NSImage(data: data) {
             cache.setObject(image, forKey: key as NSString); return image
         }
         guard !isBlocked(key), let librarian else { return nil }
-        guard let url = try? await librarian.artworkURL(artist: artist, album: album) else { block(key); return nil }
-        var request = URLRequest(url: url)
-        request.setValue("image/*", forHTTPHeaderField: "Accept")
-        guard let (data, http) = try? await transport.send(request), http.statusCode == 200, let image = NSImage(data: data) else {
-            block(key); return nil
+        let lookup: LibrarianClient.ArtworkLookup
+        var resolved: LibrarianClient.ArtworkLookup?
+        let retryDelaysNs: [UInt64] = [1_500_000_000, 3_000_000_000]
+        for attempt in 0...retryDelaysNs.count {
+            guard !Task.isCancelled else { return nil }
+            guard let reply = try? await librarian.artworkLookup(artist: artist, album: album, rgid: cleanRGID.isEmpty ? nil : cleanRGID) else {
+                return nil
+            }
+            resolved = reply
+            if reply.url != nil || !reply.retryable || attempt == retryDelaysNs.count { break }
+            try? await Task.sleep(nanoseconds: retryDelaysNs[attempt])
+        }
+        guard let found = resolved else { return nil }
+        lookup = found
+        guard let url = lookup.url else {
+            if !lookup.retryable { block(key) }
+            return nil
+        }
+        guard let (data, image) = await fetchRemoteImage(url) else {
+            return nil
         }
         cache.setObject(image, forKey: key as NSString)
         media?.store(data: data, key: diskKey, ext: "img")
         return image
+    }
+
+    private func fetchRemoteImage(_ initialURL: URL) async -> (Data, NSImage)? {
+        var current = initialURL
+        for _ in 0..<3 {
+            var request = URLRequest(url: current)
+            request.setValue("image/*", forHTTPHeaderField: "Accept")
+            guard let (data, http) = try? await transport.send(request) else { return nil }
+            if http.statusCode == 200, let image = NSImage(data: data) { return (data, image) }
+            if [302, 303, 307, 308].contains(http.statusCode),
+               let loc = http.value(forHTTPHeaderField: "Location"),
+               let next = URL(string: loc, relativeTo: current)?.absoluteURL,
+               next.scheme == "https",
+               Self.isAllowedArchiveRedirectHost(next.host) {
+                current = next
+                continue
+            }
+            return nil
+        }
+        return nil
+    }
+
+    private static func isAllowedArchiveRedirectHost(_ host: String?) -> Bool {
+        guard let h = host?.lowercased(), !h.isEmpty else { return false }
+        return h == "coverartarchive.org" || h.hasSuffix(".coverartarchive.org")
+            || h == "archive.org" || h.hasSuffix(".archive.org")
     }
 
     /// An artist photo, from the address the server gave or else looked up by name.
@@ -378,7 +422,7 @@ struct ArtworkImage: View {
         Color.clear
             .overlay { if let image { Image(nsImage: image).resizable().scaledToFill().allowsHitTesting(false) } }
             .clipped()
-            .task(id: "\(album.coverArt ?? "")@\(px)|\(album.owned ? "" : album.artist + "|" + album.title)|\(store?.generation ?? 0)|\(pick ?? 0)") {
+            .task(id: "\(album.coverArt ?? "")@\(px)|\(album.owned ? "" : album.artist + "|" + album.title + "|" + (album.releaseGroupMBID ?? ""))|\(store?.generation ?? 0)|\(pick ?? 0)") {
             image = nil
             guard let store else { return }
             if album.owned {
@@ -387,7 +431,7 @@ struct ArtworkImage: View {
             } else if let id = album.coverArt {
                 image = await store.image(coverArt: id, px: px)
             } else if album.id >= 0 {
-                image = await store.image(artist: album.artist, album: album.title, px: px)
+                image = await store.image(artist: album.artist, album: album.title, px: px, rgid: album.releaseGroupMBID)
             }
         }
     }
