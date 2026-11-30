@@ -36,10 +36,20 @@ struct ArtistAlbumHitTests {
         let artwork = ArtworkStore(media: cache)
         let loadedCover = await artwork.image(coverArt: coverID, px: 300)
         try #require(loadedCover != nil)
-        let tile = CupertinoArtist(state: state).albumTile(album)
-            .frame(width: 140)
-            .environment(\.artwork, artwork)
-        let host = NSHostingView(rootView: tile)
+        let artist = CupertinoArtist(state: state)
+        let tile = artist.albumTile(album).frame(width: 140)
+        let tileHeight = NSHostingView(rootView: tile).fittingSize.height
+        var neighbor = try #require(Fixtures.albums.first { !$0.owned && $0.id != album.id })
+        neighbor.coverArt = coverID
+        let grid = ScrollView {
+            LazyVGrid(columns: [GridItem(.fixed(140))], spacing: 16) {
+                artist.albumTile(neighbor)
+                artist.albumTile(album)
+            }
+        }
+        .frame(width: 140, height: 2 * tileHeight + 16)
+        .environment(\.artwork, artwork)
+        let host = NSHostingView(rootView: grid)
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host
@@ -60,7 +70,7 @@ struct ArtistAlbumHitTests {
         }
 
         for distanceFromTop: CGFloat in [35, 105] {
-            try click(x: 70, y: host.bounds.height - distanceFromTop)
+            try click(x: 70, y: tileHeight - distanceFromTop)
             #expect(state.screen == .album)
             #expect(state.selectedAlbum.id == album.id)
             state.screen = .artist
