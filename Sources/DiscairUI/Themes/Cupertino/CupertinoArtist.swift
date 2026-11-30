@@ -218,6 +218,8 @@ struct CupertinoArtistBanner: View {
             .opacity(p > 0.5 ? 0 : 1 - p * 2).allowsHitTesting(p <= 0.5)
         }
         .frame(height: CupertinoArtistLayout.height(progress: p), alignment: .top).clipped()
+        // Clipping only limits drawing; the hero must not receive presses in the albums below it.
+        .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
         .task(id: "\(state.related.ownedGroups.map(\.rgid))|\(artwork?.generation ?? 0)") {
             collage.minimum = 1

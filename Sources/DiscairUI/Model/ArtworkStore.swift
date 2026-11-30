@@ -409,6 +409,7 @@ struct ArtistPhoto: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+        .allowsHitTesting(false)
         .task(id: "\(name)|\(store?.generation ?? 0)|\(store?.artistPhotoVersion ?? 0)") {
             image = nil
             guard let store else { return }

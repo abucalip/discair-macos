@@ -16,10 +16,11 @@ struct ArtistAlbumHitTests {
         func resume() {}
     }
 
-    @Test func missingCoverAndGetHaveIndependentClickTargets() async throws {
+    @Test(arguments: [false, true])
+    func heroDoesNotBlockAlbumOrGet(owned: Bool) async throws {
         let actions = Actions()
         let state = AppState(screen: .artist, actions: actions, output: FakeOutput())
-        var album = try #require(Fixtures.albums.first { !$0.owned })
+        var album = try #require(Fixtures.albums.first { $0.owned == owned })
         let coverID = "tall-cover"
         album.coverArt = coverID
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -27,13 +28,18 @@ struct ArtistAlbumHitTests {
         let cache = MediaCache(root: directory)
         cache.isEnabled = true
         cache.setScope("artist-album-hit-test")
-        let image = NSImage(size: CGSize(width: 16, height: 64), flipped: false) { bounds in
+        // A tall photo fills the portrait circle but its unclipped hit area reaches into the album rows.
+        let image = NSImage(size: CGSize(width: 8, height: 64), flipped: false) { bounds in
             NSColor.systemBlue.setFill()
             NSBezierPath(rect: bounds).fill()
             return true
         }
         cache.store(data: try #require(image.tiffRepresentation), key: "cover2|\(coverID)@300", ext: "img")
+        cache.store(data: try #require(image.tiffRepresentation),
+                    key: "cover2|artist|\(state.selectedArtist.name.lowercased())", ext: "img")
         let artwork = ArtworkStore(media: cache)
+        let photo = await artwork.image(artistName: state.selectedArtist.name, url: nil)
+        try #require(photo != nil)
         let loadedCover = await artwork.image(coverArt: coverID, px: 300)
         try #require(loadedCover != nil)
         let artist = CupertinoArtist(state: state)
@@ -41,13 +47,18 @@ struct ArtistAlbumHitTests {
         let tileHeight = NSHostingView(rootView: tile).fittingSize.height
         var neighbor = try #require(Fixtures.albums.first { !$0.owned && $0.id != album.id })
         neighbor.coverArt = coverID
+        // Include the overlaid hero used by the real page; isolated tiles cannot catch this regression.
         let grid = ScrollView {
             LazyVGrid(columns: [GridItem(.fixed(140))], spacing: 16) {
                 artist.albumTile(neighbor)
                 artist.albumTile(album)
             }
         }
-        .frame(width: 140, height: 2 * tileHeight + 16)
+        .frame(width: 140)
+        .padding(.leading, 280)
+        .padding(.top, CupertinoArtistLayout.bannerHeight)
+        .frame(width: 1000, height: 2 * tileHeight + 16 + CupertinoArtistLayout.bannerHeight, alignment: .leading)
+        .overlay(alignment: .topLeading) { CupertinoArtistBanner(state: state) }
         .environment(\.artwork, artwork)
         let host = NSHostingView(rootView: grid)
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
@@ -69,16 +80,18 @@ struct ArtistAlbumHitTests {
             }
         }
 
-        for distanceFromTop: CGFloat in [35, 105] {
-            try click(x: 70, y: tileHeight - distanceFromTop)
+        for distanceFromTop: CGFloat in [35, 105, tileHeight - (owned ? 20 : 60)] {
+            try click(x: 350, y: tileHeight - distanceFromTop)
             #expect(state.screen == .album)
             #expect(state.selectedAlbum.id == album.id)
             state.screen = .artist
         }
         #expect(actions.requested.isEmpty)
 
-        try click(x: 8, y: 12)
-        #expect(actions.requested == [album.id])
-        #expect(state.screen == .artist)
+        if !owned {
+            try click(x: 288, y: 12)
+            #expect(actions.requested == [album.id])
+            #expect(state.screen == .artist)
+        }
     }
 }
