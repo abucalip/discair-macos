@@ -169,4 +169,49 @@ struct NonOwnedAlbumPageTests {
         #expect(state.selectedAlbum.artist == "Artist B")
         #expect(state.library.tracks.isEmpty)
     }
+
+    @MainActor
+    @Test func relatedModelPreservesReleaseGroupMBIDForSimilarAndMissingAlbums() async throws {
+        let albumSSE = """
+        event: section
+        data: {"section":"similar_albums","items":[{"name":"Remembers The High Numbers","artist":"The Who","year":1965,"owned":false,"release_group_mbid":"4355aef1-e11e-499b-b2c4-2fef9dc77130"}]}
+
+        event: done
+        data: {"partial":false}
+
+        """
+        let artistJSON = """
+        {"sections":{"albums":{"items":[
+          {"name":"Owned Album","year":2000,"owned":true,"id":"al-1","release_group_mbid":"11111111-1111-1111-1111-111111111111"},
+          {"name":"Song to Fly","year":1998,"owned":false,"release_group_mbid":"ea2fb1e5-5e75-3caf-aafe-dba866a5b625"}
+        ]}},"done":{"partial":false}}
+        """
+        let transport = AlbumStreamTransport { req, _ in
+            if req.url?.path.contains("/api/artists/") == true {
+                return (Data(artistJSON.utf8), 200, ["Content-Type": "application/json"])
+            }
+            return (Data(albumSSE.utf8), 200, ["Content-Type": "text/event-stream"])
+        }
+        let client = try LibrarianClient(
+            baseURL: URL(string: "https://lib.example.ts.net")!,
+            credential: Credential(username: "owner", password: "pw"),
+            transport: transport
+        )
+
+        let model = RelatedModel()
+        model.retryPause = .milliseconds(1)
+        let seed = AlbumItem(id: 1, title: "1", artist: "The Beatles", year: 2000, genre: "", format: "", owned: true, hue: 1)
+        await model.loadAlbum(seed, librarian: client)
+        #expect(model.albums.count == 1)
+        #expect(model.albums[0].releaseGroupMBID == "4355aef1-e11e-499b-b2c4-2fef9dc77130")
+
+        await model.loadArtist(name: "Yoko Kanno", remoteID: nil, librarian: client)
+        #expect(model.artistAlbums.count == 1)
+        #expect(model.artistAlbums[0].title == "Song to Fly")
+        #expect(model.artistAlbums[0].releaseGroupMBID == "ea2fb1e5-5e75-3caf-aafe-dba866a5b625")
+
+        let pickJSON = #"{"artist":"Rush","album":"2112","release_group_mbid":"9243ac59-9390-37e1-abee-fcf31fb8035f"}"#
+        let pick = try JSONDecoder().decode(DashboardPick.self, from: Data(pickJSON.utf8))
+        #expect(LibraryModel.item(pick, index: 5000).releaseGroupMBID == "9243ac59-9390-37e1-abee-fcf31fb8035f")
+    }
 }

@@ -12,6 +12,12 @@ struct CupertinoAlbumBanner: View {
 
     var body: some View {
         let a = state.selectedAlbum
+        let coverAlbum: AlbumItem = {
+            guard a.releaseGroupMBID == nil, let rg = state.related.releaseGroupMBID else { return a }
+            var copy = a
+            copy.releaseGroupMBID = rg
+            return copy
+        }()
         let tracks = state.library.tracks
         let owned = tracks.filter(\.owned).count
         let h = a.hue / 360
@@ -35,14 +41,14 @@ struct CupertinoAlbumBanner: View {
                 CupertinoCompactHero(backTitle: AppState.title(of: state.albumBack), title: a.title,
                                      back: { state.screen = state.albumBack },
                                      play: { state.actions.play(album: a) },
-                                     picture: { CoverView(album: a).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous)) },
+                                     picture: { CoverView(album: coverAlbum).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous)) },
                                      trailingInset: state.queueOpen ? CupertinoQueueInspector.width + CU.Space.xl : CU.Space.xl,
                                      leadingInset: CupertinoArtistLayout.heroLeadingInset - CU.Shell.sidebarReduction(compact: state.sidebarCompact))
             }
             VStack(alignment: .leading, spacing: 0) {
                 BackButton(title: AppState.title(of: state.albumBack), onDark: true) { state.screen = state.albumBack }.padding(.bottom, 8)
                 HStack(alignment: .top, spacing: 24) {
-                    FlipCover(rgid: state.related.releaseGroupMBID, cornerRadius: 12, spineStrip: true, albumID: a.owned ? a.remoteID : nil) { CoverView(album: a).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
+                    FlipCover(rgid: state.related.releaseGroupMBID, cornerRadius: 12, spineStrip: true, albumID: a.owned ? a.remoteID : nil) { CoverView(album: coverAlbum).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
                         .frame(width: 170, height: 170)
                         .shadow(color: CU.shadowInk.opacity(0.35), radius: 10, y: 5)
                     VStack(alignment: .leading, spacing: 0) {

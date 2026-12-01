@@ -276,6 +276,7 @@ struct GraphNodeFace: View {
         if let known = Self.ownedAlbum(entity.name, library: library) { return known }
         // Not matched in the library: the Librarian looks the cover up by artist and title.
         return AlbumItem(id: abs(entity.mbid.hashValue % 900_000), title: entity.name, artist: hintArtist, year: 0, genre: "", format: "",
-                         owned: false, hue: LibraryModel.hue(for: entity.name))
+                         owned: false, hue: LibraryModel.hue(for: entity.name),
+                         releaseGroupMBID: entity.type == "release_group" ? artworkGroupID(entity.mbid) : nil)
     }
 }
