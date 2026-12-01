@@ -114,7 +114,18 @@ public final class AcquisitionModel {
     public func state(for a: AlbumItem, song: String? = nil) -> GetState {
         let k = song.map { Self.key(artist: a.artist, title: "\($0)|\(a.title)") } ?? Self.key(a)
         if let s = getStates[k] { return s }
-        if song == nil, let job = jobs.first(where: { $0.id == Self.key(a) }) { return Self.describe(job) }
+        if let song {
+            if let job = jobs.first(where: {
+                $0.isSong
+                    && $0.artist.caseInsensitiveCompare(a.artist) == .orderedSame
+                    && ($0.details?.albumName ?? "").caseInsensitiveCompare(a.title) == .orderedSame
+                    && ($0.details?.trackTitle ?? "").caseInsensitiveCompare(song) == .orderedSame
+            }) {
+                return Self.describe(job)
+            }
+            return .idle
+        }
+        if let job = jobs.first(where: { $0.id == Self.key(a) }) { return Self.describe(job) }
         return .idle
     }
 
@@ -178,6 +189,35 @@ public final class AcquisitionModel {
         case .pending: "Asking the Librarian"
         case .requested(let m), .failed(let m): m
         }
+    }
+
+    /// Label, enabled state, and tooltip for the album banner button on a partly owned album.
+    public func missingSongsButton(for a: AlbumItem, missingTracks: [TrackItem]) -> (label: String, enabled: Bool, detail: String)? {
+        guard !missingTracks.isEmpty else { return nil }
+        if missingTracks.count == 1, let only = missingTracks.first {
+            let base = buttonLabel(for: a, song: only.title)
+            return (base == "Get" ? "Get missing song" : base, canGet(a, song: only.title), detail(for: a, song: only.title))
+        }
+        let states = missingTracks.map { state(for: a, song: $0.title) }
+        let gettableCount = states.filter { if case .idle = $0 { return true }; if case .failed = $0 { return true }; return false }.count
+        if gettableCount > 0 {
+            let allFailed = states.allSatisfy { if case .failed = $0 { return true }; return false }
+            let label: String
+            if allFailed {
+                label = gettableCount == 1 ? "Retry missing song" : "Retry \(gettableCount) missing songs"
+            } else {
+                label = gettableCount == 1 ? "Get missing song" : "Get \(gettableCount) missing songs"
+            }
+            let detail = allFailed
+                ? (states.compactMap { if case .failed(let m) = $0 { return m }; return nil }.first ?? "Retry the remaining songs")
+                : "Download the remaining \(gettableCount) \(gettableCount == 1 ? "song" : "songs") into this album"
+            return (label, true, detail)
+        }
+        let anyPending = states.contains { if case .pending = $0 { return true }; return false }
+        let detail = states.compactMap {
+            switch $0 { case .pending: return "Asking the Librarian"; case .requested(let m): return m; default: return nil }
+        }.first ?? "Requested"
+        return (anyPending ? "Getting…" : "Requested", false, detail)
     }
 
     public var activeCount: Int { jobs.filter { $0.phase == .working || $0.phase == .queued }.count }

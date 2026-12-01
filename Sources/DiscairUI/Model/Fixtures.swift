@@ -61,6 +61,8 @@ public struct TrackItem: Identifiable, Equatable, Sendable {
     public let playing: Bool
     /// Live tracks: the Navidrome song id, so two versions of one title on an album are told apart.
     public var songID: String? = nil
+    /// Track number reported by Navidrome or the Librarian, used when requesting a missing song.
+    public var trackNumber: Int? = nil
 }
 
 public struct SongRow: Identifiable, Equatable, Sendable {
