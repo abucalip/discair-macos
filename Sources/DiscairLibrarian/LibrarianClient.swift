@@ -336,9 +336,9 @@ public struct LibrarianClient: Sendable {
     // MARK: Related artists and albums (the web album and artist pages)
 
     /// The related parts of an album page (`GET /api/albums/{artist_key}/{album_key}`, JSON form): similar artists, similar
-    /// albums the library lacks, and the track list for an album the library does not hold.
-    public func albumPage(artist: String, album: String, year: Int? = nil, mbid: String? = nil) async throws -> AlbumPageRelated {
-        let path = Self.albumPagePath(artist: artist, album: album, year: year, mbid: mbid)
+    /// albums the library lacks, and the track list for the album (owned and missing tracks together).
+    public func albumPage(artist: String, album: String, id: String? = nil, year: Int? = nil, mbid: String? = nil) async throws -> AlbumPageRelated {
+        let path = Self.albumPagePath(artist: artist, album: album, id: id, year: year, mbid: mbid)
         let (data, http) = try await authedSend("GET", path, body: nil)
         return try decode(AlbumPageEnvelope.self, data, http).related
     }
@@ -346,8 +346,8 @@ public struct LibrarianClient: Sendable {
     /// Streams the album page over SSE (`Accept: text/event-stream`), yielding the accumulated `AlbumPageRelated` as each
     /// section (`album`, `tracks`, `similar_artists`, `similar_albums`) and `done` arrive. Falls back to JSON if the
     /// server or transport returns a single JSON body.
-    public func albumPageStream(artist: String, album: String, year: Int? = nil, mbid: String? = nil) -> AsyncThrowingStream<AlbumPageRelated, Error> {
-        let path = Self.albumPagePath(artist: artist, album: album, year: year, mbid: mbid)
+    public func albumPageStream(artist: String, album: String, id: String? = nil, year: Int? = nil, mbid: String? = nil) -> AsyncThrowingStream<AlbumPageRelated, Error> {
+        let path = Self.albumPagePath(artist: artist, album: album, id: id, year: year, mbid: mbid)
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -385,12 +385,13 @@ public struct LibrarianClient: Sendable {
         }
     }
 
-    static func albumPagePath(artist: String, album: String, year: Int? = nil, mbid: String? = nil) -> String {
+    static func albumPagePath(artist: String, album: String, id: String? = nil, year: Int? = nil, mbid: String? = nil) -> String {
         let artistKey = key(artist)
         let albumKey = key(album)
         let safeArtist = artistKey.isEmpty ? "_" : artistKey
         let safeAlbum = albumKey.isEmpty ? "_" : albumKey
         var q = nameQuery(artist: artist, name: album)
+        if let id, !id.isEmpty { q += "&id=\(enc(id))" }
         if let year, year > 0 { q += "&year=\(year)" }
         if let mbid, !mbid.isEmpty { q += "&mbid=\(enc(mbid))" }
         return "api/albums/\(safeArtist)/\(safeAlbum)?\(q)"

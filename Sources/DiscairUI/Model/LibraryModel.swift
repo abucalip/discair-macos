@@ -26,6 +26,8 @@ public final class LibraryModel {
     /// Songs of the album last opened.
     public private(set) var tracks: [TrackItem] = Fixtures.tracks
     public private(set) var tracksLoading = false
+    /// Navidrome songs of the currently open owned album, kept so the Librarian's full tracklist can merge missing tracks beside them.
+    @ObservationIgnored private var ownedAlbumSongs: [NavidromeSong] = []
     /// Albums of the artist last opened: owned ones from Navidrome, then picks by that artist.
     public private(set) var artistAlbums: [AlbumItem] = Fixtures.albums([12, 13, 11, 1, 0])
     public private(set) var artistOwnedCount = 3
@@ -106,7 +108,7 @@ public final class LibraryModel {
     }
 
     /// Test hook: shows these songs on the album page without a server.
-    func showTracks(_ songs: [TrackItem]) { tracks = songs }
+    func showTracks(_ songs: [TrackItem]) { ownedAlbumSongs = []; tracks = songs }
 
     private static let sampleArtistIndex: [(String, Int)] = [
         ("Talk Talk", 3), ("Tangerine Dream", 2), ("Television", 1), ("Tindersticks", 4), ("Tony Allen", 3), ("Tortoise", 5),
@@ -229,20 +231,29 @@ public final class LibraryModel {
         phase = .loaded
     }
 
-    /// Songs for an album. A live album reads Navidrome; a pick shows the Librarian's suggested tracks as not owned.
+    /// Songs for an album. A live album reads Navidrome (and merges any full tracklist the Librarian already streamed
+    /// so missing songs of a partly owned album still appear); a pick shows the Librarian's suggested tracks as not owned.
     public func loadTracks(for album: AlbumItem, navidrome: NavidromeClient?, librarian: LibrarianClient? = nil, related: RelatedModel? = nil) async {
         guard isLive else { tracks = Fixtures.tracks; return }
         if let id = album.remoteID, let navidrome {
             tracksLoading = true
             defer { tracksLoading = false }
             if let detail = try? await navidrome.album(id: id) {
-                tracks = Self.tracks(detail.songs); cache?.put("album-\(id)", detail.songs); return
+                ownedAlbumSongs = detail.songs
+                cache?.put("album-\(id)", detail.songs)
+                tracks = (related?.tracks.isEmpty == false) ? Self.mergeTracks(owned: detail.songs, listed: related!.tracks) : Self.tracks(detail.songs)
+                return
             }
             if let hit = cache?.get("album-\(id)", as: [NavidromeSong].self) {
-                tracks = Self.tracks(hit.value); markSaved(hit.savedAt, reason: "The server did not answer."); return
+                ownedAlbumSongs = hit.value
+                tracks = (related?.tracks.isEmpty == false) ? Self.mergeTracks(owned: hit.value, listed: related!.tracks) : Self.tracks(hit.value)
+                markSaved(hit.savedAt, reason: "The server did not answer.")
+                return
             }
+            ownedAlbumSongs = []
             tracks = []
         } else {
+            ownedAlbumSongs = []
             tracks = album.suggestedTracks.enumerated().map {
                 TrackItem(id: $0.offset, title: $0.element, duration: "", format: "", owned: false, playing: false)
             }
@@ -260,8 +271,64 @@ public final class LibraryModel {
     public func showRelatedTracks(_ listed: [RelatedTrack]) {
         guard !listed.isEmpty else { return }
         tracks = listed.enumerated().map {
-            TrackItem(id: $0.offset, title: $0.element.title, duration: Self.clock($0.element.durationSeconds), format: "", owned: false, playing: false)
+            TrackItem(id: $0.offset, title: $0.element.title, duration: Self.clock($0.element.durationSeconds), format: "", owned: false, playing: false, trackNumber: $0.element.number)
         }
+    }
+
+    /// Merges the Librarian's full tracklist with the owned Navidrome songs currently loaded for an album.
+    /// Preserves each owned song's Navidrome ID and quality while exposing missing songs as not owned.
+    public func mergeRelatedTracks(_ listed: [RelatedTrack]) {
+        guard !listed.isEmpty else { return }
+        guard !ownedAlbumSongs.isEmpty else {
+            if tracks.isEmpty { showRelatedTracks(listed) }
+            return
+        }
+        tracks = Self.mergeTracks(owned: ownedAlbumSongs, listed: listed)
+    }
+
+    /// Pure merge of Navidrome owned songs with the Librarian's album tracklist (tested).
+    static func mergeTracks(owned songs: [NavidromeSong], listed: [RelatedTrack]) -> [TrackItem] {
+        guard !listed.isEmpty else { return tracks(songs) }
+        guard !songs.isEmpty else {
+            return listed.enumerated().map {
+                TrackItem(id: $0.offset, title: $0.element.title, duration: clock($0.element.durationSeconds), format: "", owned: false, playing: false, trackNumber: $0.element.number)
+            }
+        }
+        var unmatched = songs
+        var matched: [Int: NavidromeSong] = [:]
+        // Pass 1: exact normalized title match.
+        for (i, t) in listed.enumerated() {
+            let key = LibrarySearch.fold(t.title)
+            if !key.isEmpty, let idx = unmatched.firstIndex(where: { LibrarySearch.fold($0.title) == key }) {
+                matched[i] = unmatched.remove(at: idx)
+            }
+        }
+        // Pass 2: same track number and duration within 3 seconds (remasters/renamed tracks).
+        for (i, t) in listed.enumerated() where matched[i] == nil {
+            guard let num = t.number, let dur = t.durationSeconds, dur > 0 else { continue }
+            if let idx = unmatched.firstIndex(where: { s in
+                s.track == num && (s.duration ?? 0) > 0 && abs((s.duration ?? 0) - dur) <= 3
+            }) {
+                matched[i] = unmatched.remove(at: idx)
+            }
+        }
+        // Pass 3: server marked track owned with matching track number.
+        for (i, t) in listed.enumerated() where matched[i] == nil && t.owned == true {
+            guard let num = t.number else { continue }
+            if let idx = unmatched.firstIndex(where: { $0.track == num }) {
+                matched[i] = unmatched.remove(at: idx)
+            }
+        }
+        var out: [TrackItem] = listed.enumerated().map { i, t in
+            if let s = matched[i] {
+                return TrackItem(id: i, title: s.title, duration: clock(s.duration), format: quality(s), owned: true, playing: false, songID: s.id, trackNumber: s.track ?? t.number)
+            }
+            return TrackItem(id: i, title: t.title, duration: clock(t.durationSeconds), format: "", owned: false, playing: false, songID: nil, trackNumber: t.number)
+        }
+        for s in unmatched {
+            out.append(TrackItem(id: out.count, title: s.title, duration: clock(s.duration), format: quality(s), owned: true, playing: false, songID: s.id, trackNumber: s.track))
+        }
+        return out
     }
 
     /// Albums for an artist: the ones in the library, then picks by the same artist (dashed, with Get).
@@ -457,7 +524,7 @@ public final class LibraryModel {
 
     static func tracks(_ songs: [NavidromeSong]) -> [TrackItem] {
         songs.enumerated().map { i, s in
-            TrackItem(id: i, title: s.title, duration: clock(s.duration), format: quality(s), owned: true, playing: false, songID: s.id)
+            TrackItem(id: i, title: s.title, duration: clock(s.duration), format: quality(s), owned: true, playing: false, songID: s.id, trackNumber: s.track)
         }
     }
 

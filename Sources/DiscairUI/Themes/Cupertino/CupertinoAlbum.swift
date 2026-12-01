@@ -83,11 +83,11 @@ struct CupertinoAlbumBanner: View {
                                 Button { state.actions.get(album: a) } label: { Label(state.acquisition.buttonLabel(for: a) == "Get" ? "Get album" : state.acquisition.buttonLabel(for: a), systemImage: "plus") }
                                     .buttonStyle(CapsuleButtonStyle(translucent: true)).disabled(!state.acquisition.canGet(a))
                                     .help(state.acquisition.detail(for: a))
-                            } else if let t = tracks.first(where: { !$0.owned }) {
-                                Button { state.actions.getSong(album: a, title: t.title, trackNumber: t.id + 1) } label: {
-                                    Label(state.acquisition.buttonLabel(for: a, song: t.title) == "Get" ? "Get missing song" : state.acquisition.buttonLabel(for: a, song: t.title), systemImage: "plus") }
-                                    .buttonStyle(CapsuleButtonStyle(translucent: true)).disabled(!state.acquisition.canGet(a, song: t.title))
-                                    .help(state.acquisition.detail(for: a, song: t.title))
+                            } else if let action = state.acquisition.missingSongsButton(for: a, missingTracks: tracks.filter { !$0.owned }) {
+                                Button { state.getMissingSongs(of: a, tracks: tracks) } label: {
+                                    Label(action.label, systemImage: "plus") }
+                                    .buttonStyle(CapsuleButtonStyle(translucent: true)).disabled(!action.enabled)
+                                    .help(action.detail)
                             }
                         }
                     }
@@ -207,7 +207,7 @@ struct CupertinoAlbum: View {
                     .background { if isHighlighted(t) { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(CU.accent.opacity(0.14)) } }
                     .id(t.id)
                     .contentShape(Rectangle())
-                    .onTapGesture(count: 2) { if t.owned { state.playAlbum(state.selectedAlbum, startAt: i) } }
+                    .onTapGesture(count: 2) { if t.owned { state.playAlbum(state.selectedAlbum, startAt: i, songID: t.songID) } }
                     .help(t.owned ? "Double-click to play" : "")
             }
         }
@@ -239,7 +239,7 @@ struct CupertinoAlbum: View {
                     if track!.owned { Text("···") }
                     else {
                         Button(state.acquisition.buttonLabel(for: state.selectedAlbum, song: track!.title) == "Get" ? "Get song" : state.acquisition.buttonLabel(for: state.selectedAlbum, song: track!.title)) {
-                            state.actions.getSong(album: state.selectedAlbum, title: track!.title, trackNumber: index + 1)
+                            state.actions.getSong(album: state.selectedAlbum, title: track!.title, trackNumber: track!.trackNumber ?? (index + 1))
                         }
                         .buttonStyle(CapsuleButtonStyle(small: true))
                         .disabled(!state.acquisition.canGet(state.selectedAlbum, song: track!.title))

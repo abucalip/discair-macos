@@ -54,12 +54,17 @@ public struct SimilarAlbumEntry: Decodable, Equatable, Sendable, Identifiable {
     }
 }
 
-/// A track the server lists for an album the library does not hold.
+/// A track the server lists for an album page (owned and missing tracks together).
 public struct RelatedTrack: Decodable, Equatable, Sendable {
     public let title: String
     public let number: Int?
     public let durationSeconds: Int?
-    enum CodingKeys: String, CodingKey { case title, number = "track_number", durationSeconds = "duration_seconds" }
+    public let owned: Bool?
+    enum CodingKeys: String, CodingKey { case title, number = "track_number", durationSeconds = "duration_seconds", owned }
+
+    public init(title: String, number: Int? = nil, durationSeconds: Int? = nil, owned: Bool? = nil) {
+        self.title = title; self.number = number; self.durationSeconds = durationSeconds; self.owned = owned
+    }
 }
 
 /// One album on an artist page (`albums`: owned and not owned together, most listened first).

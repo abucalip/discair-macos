@@ -620,12 +620,13 @@ public final class AppState {
 
     // MARK: Playback
 
-    /// Plays an owned album from its first song. A recommendation the library does not hold cannot be played.
-    public func playAlbum(_ album: AlbumItem, startAt: Int = 0) {
+    /// Plays an owned album from its first song (or a specific owned song when `songID` is given). A recommendation the library does not hold cannot be played.
+    public func playAlbum(_ album: AlbumItem, startAt: Int = 0, songID: String? = nil) {
         guard let id = album.remoteID, album.owned, let navidrome = session?.navidrome else { return }
         Task {
             guard let detail = try? await navidrome.album(id: id), !detail.songs.isEmpty else { return }
-            player.play(detail.songs.map(PlayerModel.item), startAt: min(max(startAt, 0), detail.songs.count - 1))
+            let resolvedStart = songID.flatMap { sid in detail.songs.firstIndex { $0.id == sid } } ?? startAt
+            player.play(detail.songs.map(PlayerModel.item), startAt: min(max(resolvedStart, 0), detail.songs.count - 1))
         }
     }
 
@@ -778,10 +779,15 @@ public final class AppState {
     public func loadSelectedAlbum() async {
         let album = selectedAlbum
         async let relatedLoad: Void = related.loadAlbum(album, librarian: session?.librarian) { [weak self] listed in
-            guard let self, self.selectedAlbum.remoteID == nil,
+            guard let self,
+                  self.selectedAlbum.remoteID == album.remoteID,
                   self.selectedAlbum.artist == album.artist,
                   self.selectedAlbum.title == album.title else { return }
-            self.library.showRelatedTracks(listed)
+            if self.selectedAlbum.remoteID == nil {
+                self.library.showRelatedTracks(listed)
+            } else {
+                self.library.mergeRelatedTracks(listed)
+            }
         }
         await library.loadTracks(for: album, navidrome: session?.navidrome, librarian: nil, related: related)
         await relatedLoad
@@ -892,6 +898,13 @@ public final class AppState {
     /// Gets every missing album of one Gap radar artist that can be fetched now.
     public func getAllMissing(_ artist: GapArtist) {
         for a in artist.missing where acquisition.canGet(a) { actions.get(album: a) }
+    }
+
+    /// Gets every missing song of a partly owned album that can be fetched now.
+    public func getMissingSongs(of album: AlbumItem, tracks: [TrackItem]) {
+        for (i, t) in tracks.enumerated() where !t.owned && acquisition.canGet(album, song: t.title) {
+            actions.getSong(album: album, title: t.title, trackNumber: t.trackNumber ?? (i + 1))
+        }
     }
 
     /// Library lists without the albums the owner dismissed.
