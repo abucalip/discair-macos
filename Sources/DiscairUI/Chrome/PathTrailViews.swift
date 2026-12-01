@@ -382,7 +382,7 @@ struct PathDetailBar: View {
         guard let r = step.reasons.first else { return AttributedString() }
         var head = AttributedString(r.eyebrow)
         head.inlinePresentationIntent = .stronglyEmphasized
-        return head + AttributedString(" · " + r.text)
+        return head + AttributedString(" · " + r.displayText)
     }
 
     private var storyPlain: String { String(story.characters) }

@@ -14,10 +14,11 @@ struct ArtistPhotoPickerSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Choose an artist photo").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            Text("The photo you pick is used on every screen.").font(.callout).foregroundStyle(.secondary)
+            Text("Choose an artist photo").font(.title2.weight(.semibold)).foregroundStyle(CU.text).accessibilityAddTraits(.isHeader)
+            Text("The photo you pick is used on every screen.").font(.callout).foregroundStyle(CU.textSecondary)
             if loading {
                 ProgressView("Loading photos…")
+                    .foregroundStyle(CU.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: 160)
             } else if let options = payload?.options, !options.isEmpty {
                 ScrollView {
@@ -31,13 +32,13 @@ struct ArtistPhotoPickerSheet: View {
                                         case .success(let image):
                                             image.resizable().scaledToFill()
                                         default:
-                                            Color.black.opacity(0.08)
+                                            CU.bgFill
                                         }
                                     }
                                     .frame(width: 120, height: 120)
                                     .clipShape(RoundedRectangle(cornerRadius: 6))
-                                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: selected ? 3 : 0))
-                                    Text(option.source).font(.caption).lineLimit(1)
+                                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(CU.accent, lineWidth: selected ? 3 : 0))
+                                    Text(option.source).font(.caption).foregroundStyle(CU.text).lineLimit(1)
                                 }
                             }
                             .buttonStyle(.plain)
@@ -49,18 +50,25 @@ struct ArtistPhotoPickerSheet: View {
             } else {
                 Text("No artist photos found from Deezer, Apple Music, or Wikipedia.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(CU.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: 120, alignment: .leading)
             }
-            if failed { Text("Could not save the choice. Try again.").font(.callout).foregroundStyle(.red) }
+            if failed { Text("Could not save the choice. Try again.").font(.callout).foregroundStyle(CU.danger) }
             HStack {
-                Button("Use automatic photo") { Task { await automatic() } }.disabled(chosenURL == nil)
+                Button("Use automatic photo") { Task { await automatic() } }
+                    .buttonStyle(CapsuleButtonStyle())
+                    .disabled(chosenURL == nil)
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Done") { dismiss() }
+                    .buttonStyle(CapsuleButtonStyle(primary: true))
+                    .keyboardShortcut(.cancelAction)
             }
         }
         .padding(20)
         .frame(width: 520, height: 420)
+        .foregroundStyle(CU.text)
+        .background(CU.content)
+        .tint(CU.accent)
         .task {
             payload = await store?.artistImageOptions(name: artistName)
             loading = false

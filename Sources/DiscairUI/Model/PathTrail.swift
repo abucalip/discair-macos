@@ -98,15 +98,21 @@ public enum PathTrail {
         return joined.isEmpty ? nil : joined
     }
 
-    /// The label for a guest/sideman/musician credit: prefers the instrument played, then any other specific
-    /// credit relation (vocals, engineer, producer, etc.), and falls back to `fallback` only when none is present.
-    static func guestKind(_ credits: [KnowledgeCredit], fallback: String = "guest credit") -> String {
+    /// The first cleaned instrument name in `credits`, or nil when no instrument credit is present.
+    static func instrumentRole(_ credits: [KnowledgeCredit]) -> String? {
         for c in credits {
             if c.relation.caseInsensitiveCompare("instrument") == .orderedSame,
                let role = cleanRole(c.role)?.lowercased() {
                 return role
             }
         }
+        return nil
+    }
+
+    /// The label for a guest/sideman/musician credit: prefers the instrument played, then any other specific
+    /// credit relation (vocals, engineer, producer, etc.), and falls back to `fallback` only when none is present.
+    static func guestKind(_ credits: [KnowledgeCredit], fallback: String = "guest credit") -> String {
+        if let instrument = instrumentRole(credits) { return instrument }
         for c in credits {
             let rel = c.relation.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             let role = cleanRole(c.role)?.lowercased()

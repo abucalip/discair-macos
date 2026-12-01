@@ -101,12 +101,29 @@ public struct PathStepReason: Equatable, Sendable {
         case "guest_on":
             let kind = PathTrail.guestKind(evidence)
             return kind.prefix(1).uppercased() + kind.dropFirst()
+        case "shared_musician":
+            let kind = PathTrail.guestKind(evidence, fallback: "musician")
+            return kind.prefix(1).uppercased() + kind.dropFirst()
         case "sideman_on":
             let kind = PathTrail.guestKind(evidence, fallback: "sideman")
             return kind.prefix(1).uppercased() + kind.dropFirst()
         default:
             return Self.eyebrow(for: code)
         }
+    }
+    /// Reason text informed by the instrument played when evidence names one.
+    public var displayText: String {
+        guard let instrument = PathTrail.instrumentRole(evidence) else { return text }
+        if text.contains(" is credited as a guest on ") {
+            return text.replacingOccurrences(of: " is credited as a guest on ", with: " played \(instrument) on ")
+        }
+        if text.contains(" is credited on ") {
+            return text.replacingOccurrences(of: " is credited on ", with: " played \(instrument) on ")
+        }
+        if text.contains(" played on") {
+            return text.replacingOccurrences(of: " played on", with: " played \(instrument) on")
+        }
+        return text
     }
     static func eyebrow(for code: String) -> String {
         switch code {

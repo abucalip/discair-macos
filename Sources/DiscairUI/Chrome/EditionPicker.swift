@@ -41,8 +41,8 @@ struct EditionPickerSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Choose a cover").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            Text("The cover you pick is used on every screen.").font(.callout).foregroundStyle(.secondary)
+            Text("Choose a cover").font(.title2.weight(.semibold)).foregroundStyle(CU.text).accessibilityAddTraits(.isHeader)
+            Text("The cover you pick is used on every screen.").font(.callout).foregroundStyle(CU.textSecondary)
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 12)], spacing: 12) {
                     ForEach(editions) { picture in
@@ -51,9 +51,10 @@ struct EditionPickerSheet: View {
                             VStack(spacing: 4) {
                                 AlbumPictureView(picture: picture, size: .thumb)
                                     .frame(width: 120, height: 120)
-                                    .background(Color.black.opacity(0.08))
-                                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: selected ? 3 : 0))
-                                Text(picture.edition.isEmpty ? "Front" : picture.edition).font(.caption).lineLimit(1)
+                                    .background(CU.bgFill)
+                                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(CU.accent, lineWidth: selected ? 3 : 0))
+                                Text(picture.edition.isEmpty ? "Front" : picture.edition).font(.caption).foregroundStyle(CU.text).lineLimit(1)
                             }
                         }
                         .buttonStyle(.plain)
@@ -62,15 +63,22 @@ struct EditionPickerSheet: View {
                     }
                 }
             }
-            if failed { Text("Could not save the choice. Try again.").font(.callout).foregroundStyle(.red) }
+            if failed { Text("Could not save the choice. Try again.").font(.callout).foregroundStyle(CU.danger) }
             HStack {
-                Button("Use the automatic cover") { Task { await automatic() } }.disabled(chosen == nil)
+                Button("Use the automatic cover") { Task { await automatic() } }
+                    .buttonStyle(CapsuleButtonStyle())
+                    .disabled(chosen == nil)
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Done") { dismiss() }
+                    .buttonStyle(CapsuleButtonStyle(primary: true))
+                    .keyboardShortcut(.cancelAction)
             }
         }
         .padding(20)
         .frame(width: 520, height: 460)
+        .foregroundStyle(CU.text)
+        .background(CU.content)
+        .tint(CU.accent)
     }
 
     private func pick(_ picture: ArtworkPicture) async {

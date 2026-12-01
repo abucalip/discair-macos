@@ -394,4 +394,39 @@ import DiscairLibrarian
         #expect(a.steps.map(\.name) == ["So What", "Blue in Green"])
         #expect(a.steps.map(\.id) == [0, 1])
     }
+
+    @Test func descriptionsUseInstrumentPlayedAcrossArtistAndAlbumPaths() throws {
+        let drumCredit = try JSONDecoder().decode(KnowledgeCredit.self, from: Data(#"{"relation":"instrument","role":"drums (drum set)","source":"musicbrainz_dump","evidence_class":"source_explicit","match_quality":"exact_mbid"}"#.utf8))
+        let trumpetCredit = try JSONDecoder().decode(KnowledgeCredit.self, from: Data(#"{"relation":"instrument","role":"trumpet","source":"musicbrainz_dump","evidence_class":"source_explicit","match_quality":"exact_mbid"}"#.utf8))
+
+        let follow = PathStepReason(
+            code: "shared_musician",
+            text: "Temare Haregu is credited on Dèwèl from your library and on this recording",
+            via: "Temare Haregu",
+            evidence: [drumCredit]
+        )
+        #expect(follow.eyebrow == "Drums")
+        #expect(follow.displayText == "Temare Haregu played drums on Dèwèl from your library and on this recording")
+
+        let sideman = PathStepReason(
+            code: "sideman_on",
+            text: "led Somethin' Else, a release that carries Autumn Leaves, a recording the artist you started from played on",
+            via: "Somethin' Else",
+            evidence: [trumpetCredit]
+        )
+        #expect(sideman.eyebrow == "Trumpet")
+        #expect(sideman.displayText == "led Somethin' Else, a release that carries Autumn Leaves, a recording the artist you started from played trumpet on")
+
+        let guestAlbum = try album([
+            stop("Ethiopiques 4", reasons: [reason("guest_on", via: ("John Coltrane", "artist"), anchor: ("Dèwèl", "recording"), relation: "instrument", role: "saxophone")])
+        ])
+        let guestStory = guestAlbum.steps[0].story.first?.map(\.text).joined() ?? ""
+        #expect(guestStory == "John Coltrane played saxophone on Dèwèl from Round About Midnight and also appears on Ethiopiques 4.")
+
+        let genericGuest = try album([
+            stop("Ethiopiques 4", reasons: [reason("guest_on", via: ("John Coltrane", "artist"), anchor: ("Dèwèl", "recording"))])
+        ])
+        let genericStory = genericGuest.steps[0].story.first?.map(\.text).joined() ?? ""
+        #expect(genericStory == "John Coltrane is credited as a guest on Dèwèl from Round About Midnight and also appears on Ethiopiques 4.")
+    }
 }

@@ -37,7 +37,8 @@ public enum PathStory {
         case "crew_on":
             return [.init(via, .name), .init(" has a production credit on ")] + mine.spans + [.init(" and on ")] + theirs + [.init(".")]
         case "guest_on":
-            return [.init(via, .name), .init(" is credited as a guest on ")] + mine.spans + [.init(" and also appears on ")] + theirs + [.init(".")]
+            let verb = PathTrail.instrumentRole(rs.flatMap(\.evidence)).map { " played \($0) on " } ?? " is credited as a guest on "
+            return [.init(via, .name), .init(verb)] + mine.spans + [.init(" and also appears on ")] + theirs + [.init(".")]
         case "recorded_at":
             return [.init(via, .name), .init(" is where ")] + mine.spans
                 + [.init(single ? " was made (recorded, mixed or engineered) and where " : " were made (recorded, mixed or engineered) and where ")]
@@ -47,7 +48,8 @@ public enum PathStory {
         case "derived_work":
             return theirs + [.init(" is a recording of "), .init(via, .title), .init(", a work related to the work behind ")] + mine.spans + [.init(".")]
         default:
-            return [StorySpan(first.text.endingInPeriod)]
+            let text = PathStepReason(code: first.code, text: first.text, via: first.via?.name, evidence: rs.flatMap(\.evidence)).displayText
+            return [StorySpan(text.endingInPeriod)]
         }
     }
 
