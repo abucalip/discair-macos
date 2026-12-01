@@ -664,6 +664,12 @@ public final class AppState {
         }
     }
 
+    /// Resolves an owned album track on the current album screen to a playable `QueueItem`.
+    public func queueItem(for track: TrackItem) -> QueueItem? {
+        guard let song = library.ownedSong(for: track) else { return nil }
+        return PlayerModel.item(song)
+    }
+
     /// True when this track of the album on screen is the song loaded in the player.
     public func isCurrent(_ track: TrackItem) -> Bool {
         guard let c = player.current else { return false }

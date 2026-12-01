@@ -275,6 +275,14 @@ public final class LibraryModel {
         }
     }
 
+    /// Resolves an owned album track to its loaded Navidrome song (nil for missing or sample tracks).
+    public func ownedSong(for track: TrackItem) -> NavidromeSong? {
+        guard track.owned, let id = track.songID else { return nil }
+        return ownedAlbumSongs.first { $0.id == id }
+    }
+
+    func setOwnedAlbumSongsForTesting(_ songs: [NavidromeSong]) { ownedAlbumSongs = songs }
+
     /// Merges the Librarian's full tracklist with the owned Navidrome songs currently loaded for an album.
     /// Preserves each owned song's Navidrome ID and quality while exposing missing songs as not owned.
     public func mergeRelatedTracks(_ listed: [RelatedTrack]) {

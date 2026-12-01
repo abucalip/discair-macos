@@ -203,11 +203,12 @@ struct CupertinoAlbum: View {
             row(["#", "Track", "Duration", "Quality", ""], header: true, shaded: false, playing: false, missing: false)
             ForEach(Array(state.library.tracks.enumerated()), id: \.element.id) { i, t in
                 row(nil, track: t, index: i, shaded: i % 2 == 0)
-                    .overlay { if isHighlighted(t) { RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(CU.accent, lineWidth: 2) } }
+                    .overlay { if isHighlighted(t) { RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(CU.accent, lineWidth: 2).allowsHitTesting(false) } }
                     .background { if isHighlighted(t) { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(CU.accent.opacity(0.14)) } }
                     .id(t.id)
                     .contentShape(Rectangle())
                     .onTapGesture(count: 2) { if t.owned { state.playAlbum(state.selectedAlbum, startAt: i, songID: t.songID) } }
+                    .contextMenu { if t.owned { trackMenuItems(for: t, index: i) } }
                     .help(t.owned ? "Double-click to play" : "")
             }
         }
@@ -235,15 +236,28 @@ struct CupertinoAlbum: View {
                 } else { Text("Not owned") }
             }
             cell(width: cols[4]) {
-                if !isHeader {
-                    if track!.owned { Text("···") }
-                    else {
-                        Button(state.acquisition.buttonLabel(for: state.selectedAlbum, song: track!.title) == "Get" ? "Get song" : state.acquisition.buttonLabel(for: state.selectedAlbum, song: track!.title)) {
-                            state.actions.getSong(album: state.selectedAlbum, title: track!.title, trackNumber: track!.trackNumber ?? (index + 1))
+                if !isHeader, let track {
+                    if track.owned {
+                        Menu {
+                            trackMenuItems(for: track, index: index)
+                        } label: {
+                            Text("···")
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .contentShape(Rectangle())
+                        }
+                        .menuStyle(.button)
+                        .buttonStyle(.plain)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .accessibilityLabel("Actions for \(track.title)")
+                    } else {
+                        Button(state.acquisition.buttonLabel(for: state.selectedAlbum, song: track.title) == "Get" ? "Get song" : state.acquisition.buttonLabel(for: state.selectedAlbum, song: track.title)) {
+                            state.actions.getSong(album: state.selectedAlbum, title: track.title, trackNumber: track.trackNumber ?? (index + 1))
                         }
                         .buttonStyle(CapsuleButtonStyle(small: true))
-                        .disabled(!state.acquisition.canGet(state.selectedAlbum, song: track!.title))
-                        .help(state.acquisition.detail(for: state.selectedAlbum, song: track!.title))
+                        .disabled(!state.acquisition.canGet(state.selectedAlbum, song: track.title))
+                        .help(state.acquisition.detail(for: state.selectedAlbum, song: track.title))
                     }
                 }
             }
@@ -260,7 +274,20 @@ struct CupertinoAlbum: View {
             if isHeader { Rectangle().fill(CU.shadowInk.opacity(0.08)).frame(height: 1) }
             else if ms { Rectangle().stroke(CU.textTertiary, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])).frame(height: 1.5) }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private func trackMenuItems(for track: TrackItem, index: Int) -> some View {
+        Button("Play") { state.playAlbum(state.selectedAlbum, startAt: index, songID: track.songID) }
+        if let item = state.queueItem(for: track) {
+            Button("Play Next") { state.player.playNext(item) }
+            Button("Add to Queue") { state.player.addToQueue(item) }
+            if state.radio.sonicAvailable {
+                Button("Songs That Sound Like This") { state.startSonicRadio(seed: item) }
+                Button("Sonic Path from Playing Song") { state.showSonicPath(to: item) }
+            }
+        }
     }
 
     /// A ZStack keeps the cell's width even when its content is empty (modifiers on an EmptyView vanish).
