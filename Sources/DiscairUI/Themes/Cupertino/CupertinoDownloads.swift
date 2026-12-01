@@ -146,6 +146,7 @@ struct CupertinoDownloads: View {
     /// The row's cover: the release's artwork is looked up by the same title and artist the library uses.
     private func placeholderAlbum(_ j: Acquisition) -> AlbumItem {
         state.library.albums.first { $0.title == j.title && $0.artist == j.artist }
-            ?? AlbumItem(id: -1, title: j.title, artist: j.artist, year: 0, genre: "", format: "", owned: false, hue: LibraryModel.hue(for: j.title))
+            ?? AlbumItem(id: 0, title: j.album, artist: j.artist, year: 0, genre: "", format: "", owned: false, hue: LibraryModel.hue(for: j.title),
+                         releaseGroupMBID: j.details?.releaseGroupMBID)
     }
 }

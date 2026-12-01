@@ -34,11 +34,13 @@ public struct SimilarAlbumEntry: Decodable, Equatable, Sendable, Identifiable {
     public let key: String
     public let year: Int?
     public let owned: Bool
+    public let releaseGroupMBID: String?
 
-    enum CodingKeys: String, CodingKey { case name, artist, key, year, owned }
+    enum CodingKeys: String, CodingKey { case name, artist, key, year, owned, releaseGroupMBID = "release_group_mbid" }
 
-    public init(name: String, artist: String, key: String = "", year: Int? = nil, owned: Bool = false) {
+    public init(name: String, artist: String, key: String = "", year: Int? = nil, owned: Bool = false, releaseGroupMBID: String? = nil) {
         self.name = name; self.artist = artist; self.key = key; self.year = year; self.owned = owned
+        self.releaseGroupMBID = releaseGroupMBID.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     public init(from decoder: Decoder) throws {
@@ -48,6 +50,7 @@ public struct SimilarAlbumEntry: Decodable, Equatable, Sendable, Identifiable {
         key = (try? c.decode(String.self, forKey: .key)) ?? ""
         year = try? c.decode(Int.self, forKey: .year)
         owned = (try? c.decode(Bool.self, forKey: .owned)) ?? false
+        releaseGroupMBID = (try? c.decodeIfPresent(String.self, forKey: .releaseGroupMBID)).flatMap { $0.isEmpty ? nil : $0 }
     }
 }
 

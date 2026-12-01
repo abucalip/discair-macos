@@ -76,7 +76,7 @@ public final class RelatedModel {
         if !page.similarArtists.isEmpty { artists = Self.cleaned(page.similarArtists) }
         if !page.similarAlbums.isEmpty {
             albums = page.similarAlbums.enumerated().map { i, a in
-                AlbumItem(id: 7000 + i, title: a.name, artist: a.artist, year: a.year ?? 0, genre: "", format: "", owned: false, hue: LibraryModel.hue(for: a.name))
+                AlbumItem(id: 7000 + i, title: a.name, artist: a.artist, year: a.year ?? 0, genre: "", format: "", owned: false, hue: LibraryModel.hue(for: a.name), releaseGroupMBID: a.releaseGroupMBID)
             }
         }
         if !page.tracks.isEmpty {
@@ -114,7 +114,7 @@ public final class RelatedModel {
             let notHeld = page.albums.filter { !$0.owned }
             if !page.albums.isEmpty {
                 artistAlbums = notHeld.enumerated().map { i, a in
-                    AlbumItem(id: 7500 + i, title: a.name, artist: name, year: a.year ?? 0, genre: "", format: "", owned: false, hue: LibraryModel.hue(for: a.name))
+                    AlbumItem(id: 7500 + i, title: a.name, artist: name, year: a.year ?? 0, genre: "", format: "", owned: false, hue: LibraryModel.hue(for: a.name), releaseGroupMBID: a.releaseGroupMBID)
                 }
             }
             if !page.partial { incomplete = false; return }

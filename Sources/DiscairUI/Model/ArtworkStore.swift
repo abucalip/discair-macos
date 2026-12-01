@@ -155,12 +155,12 @@ public final class ArtworkStore {
 
     private func fetchRemoteImage(_ initialURL: URL) async -> (Data, NSImage)? {
         var current = initialURL
-        for _ in 0..<3 {
+        for _ in 0..<5 {
             var request = URLRequest(url: current)
             request.setValue("image/*", forHTTPHeaderField: "Accept")
             guard let (data, http) = try? await transport.send(request) else { return nil }
             if http.statusCode == 200, let image = NSImage(data: data) { return (data, image) }
-            if [302, 303, 307, 308].contains(http.statusCode),
+            if [301, 302, 303, 307, 308].contains(http.statusCode),
                let loc = http.value(forHTTPHeaderField: "Location"),
                let next = URL(string: loc, relativeTo: current)?.absoluteURL,
                next.scheme == "https",
