@@ -19,6 +19,80 @@ private final class RouteTransport: HTTPTransport, @unchecked Sendable {
     }
 }
 
+@MainActor
+struct FreshReleasesTests {
+    private func release(owned: Bool?, upcoming: Bool, available: Bool) throws -> FreshRelease {
+        let json = """
+        {
+            "release_group_mbid": "00000000-0000-4000-8000-000000000003",
+            "artist": "Fixture Artist", "album": "Fixture Release", "release_date": "2027", "primary_type": "Single",
+            "upcoming": \(upcoming), "owned": \(owned.map { String($0) } ?? "null"),
+            "album_id": \(owned == true ? #""nav-album""# : "null"),
+            "label": "\(owned == true ? "Owned" : upcoming ? "Upcoming" : "Out now")",
+            "acquisition_available": \(available)
+        }
+        """
+        return try JSONDecoder().decode(FreshRelease.self, from: Data(json.utf8))
+    }
+
+    @Test func ownedReleaseOpensTheExactLibraryAlbum() throws {
+        let release = try release(owned: true, upcoming: false, available: false)
+        let state = AppState(screen: .discover, output: FakeOutput())
+        state.open(album: DiscoveryModel.album(for: release))
+        #expect(state.screen == .album && state.albumBack == .discover)
+        #expect(state.selectedAlbum.owned)
+        #expect(state.selectedAlbum.remoteID == "nav-album")
+    }
+
+    @Test func upcomingReleaseOpensByReleaseGroupAndCannotRequestDownloads() async throws {
+        let release = try release(owned: false, upcoming: true, available: false)
+        let state = AppState(screen: .discover, output: FakeOutput())
+        state.open(album: DiscoveryModel.album(for: release))
+        let album = state.selectedAlbum
+        #expect(state.screen == .album && state.albumBack == .discover)
+        #expect(album.remoteID == nil && !album.owned)
+        #expect(album.releaseGroupMBID == release.releaseGroupMBID)
+        let (acquisition, transport) = try make([:])
+        #expect(!acquisition.canGet(album))
+        #expect(!acquisition.canGet(album, song: "Track"))
+        await acquisition.get(album)
+        await acquisition.getSong(album, title: "Track", trackNumber: 1)
+        #expect(transport.sent.isEmpty)
+    }
+
+    @Test func onlyConfirmedAvailableUnownedReleasesExposeGet() throws {
+        let available = try release(owned: false, upcoming: false, available: true)
+        let partialDate = try release(owned: false, upcoming: false, available: false)
+        let unknown = try release(owned: nil, upcoming: false, available: false)
+        let acquisition = AcquisitionModel()
+        #expect(acquisition.canGet(DiscoveryModel.album(for: available)))
+        #expect(!acquisition.canGet(DiscoveryModel.album(for: partialDate)))
+        #expect(!acquisition.canGet(DiscoveryModel.album(for: unknown)))
+    }
+
+    @Test func unavailableFreshReleasesLeaveMusicBrainzAvailable() async throws {
+        let transport = RouteTransport([
+            "/api/discovery/fresh-releases": (200, #"{"state":"unavailable","items":[],"total_count":0}"#),
+            "/api/discovery/new_releases": (200, #"{"items":[{"artist":"Artist","album":"MusicBrainz release"}]}"#),
+        ])
+        let client = try LibrarianClient(baseURL: URL(string: "https://lib.example.ts.net")!,
+                                         credential: Credential(username: "owner", password: "pw"), transport: transport)
+        let model = DiscoveryModel()
+        model.configure(librarian: client)
+        model.freshView = .upcoming
+        let request = try #require(model.freshRequest)
+        await model.loadFreshReleases(request)
+        guard case .loaded(let releases) = model.freshPage else {
+            Issue.record("Expected the server's unavailable state")
+            return
+        }
+        #expect(releases.state == .unavailable)
+        model.freshView = nil
+        await model.load(.newReleases)
+        #expect(model.page(.newReleases).albums.map(\.title) == ["MusicBrainz release"])
+    }
+}
+
 private let ok = (200, #"{"ok":true,"status":"queued","message":"Queued for download."}"#)
 private let refused = (200, #"{"ok":false,"status":"settings_required","message":"Add the slskd API key in Discovery Settings first."}"#)
 private let fb = (200, #"{"ok":true}"#)

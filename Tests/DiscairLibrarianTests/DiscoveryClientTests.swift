@@ -28,6 +28,26 @@ import DiscairCore
         #expect(list.items.map(\.album) == ["Contract Fixture Album"])
     }
 
+    @Test func freshReleasesReadTheServerProjectionInOrder() async throws {
+        let t = MockTransport { _, _ in (200, try fixtureBody("discovery_fresh_releases")) }
+        let releases = try await client(t).freshReleases(view: .personal)
+        #expect(releases.state == .ready && releases.totalCount == 4)
+        #expect(releases.items.map(\.releaseDate) == ["2026-11-20", "2026-11", "2027", "2026-12-05"])
+        #expect(releases.items.map(\.label) == ["Owned", "Out now", "Upcoming", "Upcoming"])
+        #expect(releases.items.first?.albumID == "local-album-1")
+        #expect(t.sent.first?.httpMethod == "GET")
+        #expect(t.sent.first?.url?.path == "/api/discovery/fresh-releases")
+        #expect(t.sent.first?.url?.query == "view=personal&count=150")
+    }
+
+    @Test(arguments: FreshReleaseType.allCases)
+    func upcomingReleasesSendTheSelectedFilter(_ type: FreshReleaseType) async throws {
+        let t = MockTransport { _, _ in (200, Data(#"{"state":"empty","items":[],"total_count":0}"#.utf8)) }
+        let releases = try await client(t).freshReleases(view: .upcoming, releaseType: type)
+        #expect(releases.state == .empty)
+        #expect(t.sent.first?.url?.query == "view=upcoming&count=150&release_type=\(type.rawValue)")
+    }
+
     @Test func buildPostsTheCountClampedToTwenty() async throws {
         let t = MockTransport { _, _ in (200, Data(#"{"ok":true}"#.utf8)) }
         try await client(t).refreshDiscoveryList("classics", count: 99)

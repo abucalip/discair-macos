@@ -229,7 +229,10 @@ public final class AppState {
             guard let librarian = await MainActor.run(body: { session?.librarian }) else { return .unavailable }
             return (try? await librarian.songPeaks(id: songID)) ?? .unavailable
         }
-        session?.onConnectionReset = { [weak self] in self?.radioMix.configure(librarian: nil) }
+        session?.onConnectionReset = { [weak self] in
+            self?.radioMix.configure(librarian: nil)
+            self?.discovery.configure(librarian: nil)
+        }
         session?.onConnected = { [weak self] in
             self?.share.startIfNeeded()
             // The refresh can take about a minute on a long history, so it never holds up the library load.

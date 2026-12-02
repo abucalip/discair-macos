@@ -40,7 +40,7 @@ struct CupertinoAlbumBanner: View {
             if p > 0.5 {
                 CupertinoCompactHero(backTitle: AppState.title(of: state.albumBack), title: a.title,
                                      back: { state.screen = state.albumBack },
-                                     play: { state.actions.play(album: a) },
+                                     play: a.owned || !a.acquisitionRestricted ? { state.actions.play(album: a) } : nil,
                                      picture: { CoverView(album: coverAlbum).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous)) },
                                      trailingInset: state.queueOpen ? CupertinoQueueInspector.width + CU.Space.xl : CU.Space.xl,
                                      leadingInset: CupertinoArtistLayout.heroLeadingInset - CU.Shell.sidebarReduction(compact: state.sidebarCompact))
@@ -65,10 +65,12 @@ struct CupertinoAlbumBanner: View {
                         }
                         .padding(.top, 8).padding(.bottom, 16)
                         HStack(spacing: 8) {
-                            Button { state.actions.play(album: a) } label: { Label("Play", systemImage: "play.fill") }
-                                .buttonStyle(CapsuleButtonStyle(primary: true))
-                            Button { } label: { Label("Shuffle", systemImage: "shuffle") }
-                                .buttonStyle(CapsuleButtonStyle(translucent: true))
+                            if a.owned || !a.acquisitionRestricted {
+                                Button { state.actions.play(album: a) } label: { Label("Play", systemImage: "play.fill") }
+                                    .buttonStyle(CapsuleButtonStyle(primary: true))
+                                Button { } label: { Label("Shuffle", systemImage: "shuffle") }
+                                    .buttonStyle(CapsuleButtonStyle(translucent: true))
+                            }
                             BookletOpener(title: a.title, rgid: state.related.releaseGroupMBID) { open in
                                 Button(action: open) { Label("Booklet", systemImage: "book") }
                                     .buttonStyle(CapsuleButtonStyle(translucent: true))
@@ -79,7 +81,7 @@ struct CupertinoAlbumBanner: View {
                                     .buttonStyle(CapsuleButtonStyle(translucent: true))
                                     .help("Albums in your library linked to this one by credits, works, years and sound")
                             }
-                            if !a.owned {
+                            if !a.owned && !a.acquisitionRestricted {
                                 Button { state.actions.get(album: a) } label: { Label(state.acquisition.buttonLabel(for: a) == "Get" ? "Get album" : state.acquisition.buttonLabel(for: a), systemImage: "plus") }
                                     .buttonStyle(CapsuleButtonStyle(translucent: true)).disabled(!state.acquisition.canGet(a))
                                     .help(state.acquisition.detail(for: a))
@@ -251,7 +253,7 @@ struct CupertinoAlbum: View {
                         .menuIndicator(.hidden)
                         .fixedSize()
                         .accessibilityLabel("Actions for \(track.title)")
-                    } else {
+                    } else if !state.selectedAlbum.acquisitionRestricted {
                         Button(state.acquisition.buttonLabel(for: state.selectedAlbum, song: track.title) == "Get" ? "Get song" : state.acquisition.buttonLabel(for: state.selectedAlbum, song: track.title)) {
                             state.actions.getSong(album: state.selectedAlbum, title: track.title, trackNumber: track.trackNumber ?? (index + 1))
                         }
