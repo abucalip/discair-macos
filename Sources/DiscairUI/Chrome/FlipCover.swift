@@ -65,6 +65,8 @@ struct FlipCover<Front: View>: View {
     /// Hover instead of click: the card shows its first back face while the pointer is over it and turns back when it leaves. The click
     /// is left to whoever wraps the card (the player bar's cover opens the booklet), so there is no tap gesture and no button trait.
     var hover = false
+    /// Optional hook for tests to observe when the edition picker is opened.
+    var onOpenEditionPicker: (() -> Void)? = nil
     let front: () -> Front
 
     @Environment(\.artwork) private var store
@@ -86,6 +88,9 @@ struct FlipCover<Front: View>: View {
                 card
             }
         }
+        .overlay(alignment: .leading) {
+            if spineStrip, let spine { SpineStrip(picture: spine) }
+        }
         .overlay(alignment: .bottomLeading) {
             if let albumID, !albumID.isEmpty, !hover { EditionPickerButton(albumID: albumID, rgid: groupID, editions: editions, showing: $picking) }
         }
@@ -96,8 +101,8 @@ struct FlipCover<Front: View>: View {
         .sheet(isPresented: $picking) {
             if let albumID, let groupID { EditionPickerSheet(albumID: albumID, rgid: groupID, editions: editions) }
         }
-        .overlay(alignment: .leading) {
-            if spineStrip, let spine { SpineStrip(picture: spine) }
+        .onChange(of: picking) { _, isPicking in
+            if isPicking { onOpenEditionPicker?() }
         }
         .overlay(alignment: .bottom) {
             if caption, face != 0, backs.indices.contains(face - 1) {
@@ -218,6 +223,7 @@ struct SpineStrip: View {
             }
         }
         .frame(width: Self.width)
+        .allowsHitTesting(false)
         .accessibilityLabel(picture.label)
         .task(id: "\(picture.imageID)|\(store?.generation ?? 0)") {
             guard let store else { return }
