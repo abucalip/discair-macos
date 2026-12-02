@@ -218,8 +218,8 @@ extension Text {
 
 struct CupertinoWindow: View {
     let state: AppState
-    /// How far the Album or Artist page has scrolled; the hero above it shrinks with it (D1.4).
-    @State private var heroOffset: CGFloat = 0
+    /// How far the Album or Artist page has scrolled; isolated in an observable holder so scrolling only updates the banner (D1.4).
+    @State private var heroScroll = HeroScrollState()
     /// Room the Pipeline card needs above the player bar (D3.1); 0 when the card is hidden.
     @Environment(\.pipelineDockClearance) private var pipelineDockClearance
 
@@ -251,8 +251,8 @@ struct CupertinoWindow: View {
                         }
                     }
 
-                if state.screen == .artist { CupertinoArtistBanner(state: state, offset: heroOffset) }
-                if state.screen == .album { CupertinoAlbumBanner(state: state, offset: heroOffset) }   // under the sidebar and toolbar
+                if state.screen == .artist { CupertinoArtistBanner(state: state, heroScroll: heroScroll) }
+                if state.screen == .album { CupertinoAlbumBanner(state: state, heroScroll: heroScroll) }   // under the sidebar and toolbar
 
                 CupertinoSidebar(state: state)
                     .padding(.bottom, artwork.sidebarClearance)
@@ -268,7 +268,7 @@ struct CupertinoWindow: View {
         .overlay(alignment: .bottomLeading) { artwork }
         .background(CU.backdrop)
         .foregroundStyle(CU.text)
-        .onChange(of: state.screen) { _, _ in heroOffset = 0 }
+        .onChange(of: state.screen) { _, _ in heroScroll.offset = 0 }
         .background(WindowConfigurator(canDragAt: { [state] p, size in
             let w = Self.trailingPanelWidth(for: state)
             return !(w > 0 && p.x > size.width - w && p.y < size.height - CupertinoPlayerBar.height)
@@ -298,9 +298,9 @@ struct CupertinoWindow: View {
     @ViewBuilder private var content: some View {
         switch state.screen {
         case .home: CupertinoHome(state: state)
-        case .album: CupertinoAlbum(state: state, heroOffset: $heroOffset)
+        case .album: CupertinoAlbum(state: state, heroScroll: heroScroll)
         case .queue, .albums, .library, .artists, .recent: CupertinoLibraryHub(state: state)
-        case .artist: CupertinoArtist(state: state, heroOffset: $heroOffset)
+        case .artist: CupertinoArtist(state: state, heroScroll: heroScroll)
         case .settings: CupertinoSettings(state: state)
         case .downloads: CupertinoDownloads(state: state)
         case .mixes: CupertinoMixes(state: state)

@@ -144,37 +144,47 @@ struct CupertinoDiscover: View {
                     }
                 }.padding(.top, 8)
             }
-            ForEach(albums) { a in row(a, kind: k) }
+            LazyVStack(alignment: .leading, spacing: 16) {
+                ForEach(albums) { a in DiscoverAlbumRow(state: state, album: a, kind: k) }
+            }
         }
     }
+}
 
-    private func row(_ a: AlbumItem, kind: DiscoveryModel.Kind) -> some View {
+/// Isolated row view so hover state only updates the hovered row while scrolling instead of re-evaluating the whole list.
+private struct DiscoverAlbumRow: View {
+    let state: AppState
+    let album: AlbumItem
+    let kind: DiscoveryModel.Kind
+    @State private var hovered = false
+
+    var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            Button { state.open(album: a) } label: {
-                CoverView(album: a).frame(width: 84).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            Button { state.open(album: album) } label: {
+                CoverView(album: album).frame(width: 84).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .shadow(color: CU.shadowInk.opacity(0.15), radius: 5, y: 3)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).accessibilityLabel("Open \(a.title)")
+            .buttonStyle(.plain).accessibilityLabel("Open \(album.title)")
             VStack(alignment: .leading, spacing: 4) {
-                Button { state.open(album: a) } label: { Text(a.title).font(CU.Font.title3.weighted(.semibold)).lineLimit(1).contentShape(Rectangle()) }
-                    .buttonStyle(.plain).accessibilityLabel("Open \(a.title)")
-                Button(a.artist) { state.openArtist(named: a.artist) }.buttonStyle(.plain).foregroundStyle(CU.textSecondary)
-                if let line = a.reasonLine { Text(line).font(CU.Font.callout.weighted(.semibold)).lineLimit(2) }
-                if let r = a.reason { Text(r).font(CU.Font.callout.weighted(.regular)).foregroundStyle(CU.textSecondary).lineLimit(2) }
-                if !a.suggestedTracks.isEmpty {
-                    Text("Try: " + a.suggestedTracks.prefix(3).joined(separator: ", ")).font(CU.Font.callout.weighted(.regular)).foregroundStyle(CU.textSecondary).lineLimit(1)
+                Button { state.open(album: album) } label: { Text(album.title).font(CU.Font.title3.weighted(.semibold)).lineLimit(1).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).accessibilityLabel("Open \(album.title)")
+                Button(album.artist) { state.openArtist(named: album.artist) }.buttonStyle(.plain).foregroundStyle(CU.textSecondary)
+                if let line = album.reasonLine { Text(line).font(CU.Font.callout.weighted(.semibold)).lineLimit(2) }
+                if let r = album.reason { Text(r).font(CU.Font.callout.weighted(.regular)).foregroundStyle(CU.textSecondary).lineLimit(2) }
+                if !album.suggestedTracks.isEmpty {
+                    Text("Try: " + album.suggestedTracks.prefix(3).joined(separator: ", ")).font(CU.Font.callout.weighted(.regular)).foregroundStyle(CU.textSecondary).lineLimit(1)
                 }
-                DiscoverPeek(album: a, hovered: state.discovery.hoveredAlbum == a.id)
+                DiscoverPeek(album: album, hovered: hovered)
                 HStack(spacing: 8) {
-                    Button(state.acquisition.buttonLabel(for: a)) { state.actions.get(album: a) }
-                        .buttonStyle(CapsuleButtonStyle(small: true)).disabled(!state.acquisition.canGet(a))
-                        .help(state.acquisition.detail(for: a)).accessibilityHint(state.acquisition.detail(for: a))
-                    Button(state.acquisition.isSaved(a) ? "Saved" : "Save") { state.actions.save(album: a) }
-                        .buttonStyle(CapsuleButtonStyle(small: true)).disabled(state.acquisition.isSaved(a))
-                    Button("Not for me") { state.actions.notForMe(album: a) }.buttonStyle(CapsuleButtonStyle(small: true, outlined: true))
+                    Button(state.acquisition.buttonLabel(for: album)) { state.actions.get(album: album) }
+                        .buttonStyle(CapsuleButtonStyle(small: true)).disabled(!state.acquisition.canGet(album))
+                        .help(state.acquisition.detail(for: album)).accessibilityHint(state.acquisition.detail(for: album))
+                    Button(state.acquisition.isSaved(album) ? "Saved" : "Save") { state.actions.save(album: album) }
+                        .buttonStyle(CapsuleButtonStyle(small: true)).disabled(state.acquisition.isSaved(album))
+                    Button("Not for me") { state.actions.notForMe(album: album) }.buttonStyle(CapsuleButtonStyle(small: true, outlined: true))
                     // Saved rows are bookmarks: no Not for me on the web's Saved page, so no artist or genre feedback here either.
-                    if kind != .saved { CupertinoPickFeedbackMenu(state: state, album: a) }
+                    if kind != .saved { CupertinoPickFeedbackMenu(state: state, album: album) }
                 }
                 .padding(.top, 4)
             }
@@ -182,10 +192,7 @@ struct CupertinoDiscover: View {
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
         .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .onHover { on in
-            let model = state.discovery
-            if on { model.hoveredAlbum = a.id } else if model.hoveredAlbum == a.id { model.hoveredAlbum = nil }
-        }
+        .onHover { hovered = $0 }
         .accessibilityElement(children: .contain)
     }
 }

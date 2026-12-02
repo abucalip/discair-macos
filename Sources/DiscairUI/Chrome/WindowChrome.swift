@@ -12,18 +12,29 @@ struct WindowConfigurator: NSViewRepresentable {
     final class Coordinator {
         var canDragAt: (CGPoint, CGSize) -> Bool = { _, _ in true }
         var monitor: Any?
+        var configuredWindowID: ObjectIdentifier?
         deinit { if let monitor { NSEvent.removeMonitor(monitor) } }
     }
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> NSView {
         let v = NSView()
         context.coordinator.canDragAt = canDragAt
-        DispatchQueue.main.async { Self.configure(v.window); install(on: v, context.coordinator) }
+        DispatchQueue.main.async { configureOnce(on: v, context.coordinator); install(on: v, context.coordinator) }
         return v
     }
     func updateNSView(_ nsView: NSView, context: Context) {
         context.coordinator.canDragAt = canDragAt
-        DispatchQueue.main.async { Self.configure(nsView.window); install(on: nsView, context.coordinator) }
+        if let window = nsView.window, context.coordinator.configuredWindowID == ObjectIdentifier(window), context.coordinator.monitor != nil {
+            return
+        }
+        DispatchQueue.main.async { configureOnce(on: nsView, context.coordinator); install(on: nsView, context.coordinator) }
+    }
+    @MainActor private func configureOnce(on view: NSView, _ c: Coordinator) {
+        guard let window = view.window else { return }
+        let id = ObjectIdentifier(window)
+        guard c.configuredWindowID != id else { return }
+        Self.configure(window)
+        c.configuredWindowID = id
     }
     /// Before each press is dispatched, the window is made draggable or not for that press.
     private func install(on view: NSView, _ c: Coordinator) {
