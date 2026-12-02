@@ -1,0 +1,100 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/discovery/fresh-releases?view=personal&count=150"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "state": "ready",
+      "view": "personal",
+      "release_type": null,
+      "as_of": "2026-11-29",
+      "index_state": "fresh",
+      "fallback": "/api/discovery/new_releases",
+      "total_count": 4,
+      "items": [
+        {
+          "release_group_mbid": "00000000-0000-4000-8000-000000000001",
+          "release_mbid": "00000000-0000-4000-8000-000000000101",
+          "artist": "Fixture Artist",
+          "artist_mbids": [
+            "00000000-0000-4000-8000-000000000099"
+          ],
+          "album": "Fixture Release 1",
+          "release_date": "2026-11-20",
+          "primary_type": "Album",
+          "secondary_types": [],
+          "caa_id": 123,
+          "caa_release_mbid": null,
+          "date_precision": "day",
+          "owned": true,
+          "album_id": "local-album-1",
+          "label": "Owned",
+          "upcoming": false,
+          "acquisition_available": false
+        },
+        {
+          "release_group_mbid": "00000000-0000-4000-8000-000000000002",
+          "release_mbid": "00000000-0000-4000-8000-000000000102",
+          "artist": "Fixture Artist",
+          "artist_mbids": [
+            "00000000-0000-4000-8000-000000000099"
+          ],
+          "album": "Fixture Release 2",
+          "release_date": "2026-11",
+          "primary_type": "EP",
+          "secondary_types": [],
+          "caa_id": null,
+          "caa_release_mbid": null,
+          "date_precision": "month",
+          "owned": false,
+          "album_id": null,
+          "label": "Out now",
+          "upcoming": false,
+          "acquisition_available": false
+        },
+        {
+          "release_group_mbid": "00000000-0000-4000-8000-000000000003",
+          "release_mbid": "00000000-0000-4000-8000-000000000103",
+          "artist": "Fixture Artist",
+          "artist_mbids": [
+            "00000000-0000-4000-8000-000000000099"
+          ],
+          "album": "Fixture Release 3",
+          "release_date": "2027",
+          "primary_type": "Single",
+          "secondary_types": [],
+          "caa_id": null,
+          "caa_release_mbid": null,
+          "date_precision": "year",
+          "owned": false,
+          "album_id": null,
+          "label": "Upcoming",
+          "upcoming": true,
+          "acquisition_available": false
+        },
+        {
+          "release_group_mbid": "00000000-0000-4000-8000-000000000004",
+          "release_mbid": "00000000-0000-4000-8000-000000000104",
+          "artist": "Fixture Artist",
+          "artist_mbids": [
+            "00000000-0000-4000-8000-000000000099"
+          ],
+          "album": "Fixture Release 4",
+          "release_date": "2026-12-05",
+          "primary_type": "Album",
+          "secondary_types": [],
+          "caa_id": null,
+          "caa_release_mbid": null,
+          "date_precision": "day",
+          "owned": false,
+          "album_id": null,
+          "label": "Upcoming",
+          "upcoming": true,
+          "acquisition_available": false
+        }
+      ]
+    }
+  }
+}

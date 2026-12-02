@@ -82,6 +82,8 @@ LB-21 uses the stored [radio mix API](https://github.com/abucalip/navi-librarian
 - Discover accepts a library artist or tag and Easy/Medium/Hard mode. All occurrences remain visible; only owned rows play and confirmed missing rows download/retry by preview ID and position.
 - Shared acquisition updates and Refresh status recheck ownership; import alone never enables playback. Closing, regenerating and connection changes discard outstanding responses.
 
+LB-26 adds Personal and Upcoming with Album, EP and Single filters to Discover → New releases. The [Fresh Releases API](https://github.com/abucalip/navi-librarian/blob/main/docs/contracts/FRESH_RELEASES_CONTRACT.md) supplies dates, status and album IDs. Owned releases open by Navidrome ID. Other releases open by MusicBrainz release-group ID and expose Get only when the server enables acquisition. The MusicBrainz feed stays available as a fallback.
+
 ## 6. Desktop features (approved by the owner)
 
 1. **Library table:** sortable columns (year, rating, bitrate, format, added, plays, last played, missing MBID).

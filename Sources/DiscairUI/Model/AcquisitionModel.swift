@@ -179,7 +179,8 @@ public final class AcquisitionModel {
     }
 
     public func canGet(_ a: AlbumItem, song: String? = nil) -> Bool {
-        switch state(for: a, song: song) { case .idle, .failed: true; case .pending, .requested: false }
+        guard !a.acquisitionRestricted else { return false }
+        return switch state(for: a, song: song) { case .idle, .failed: true; case .pending, .requested: false }
     }
 
     /// Words for VoiceOver and the tooltip: what happened, including the server's own message.
@@ -193,7 +194,7 @@ public final class AcquisitionModel {
 
     /// Label, enabled state, and tooltip for the album banner button on a partly owned album.
     public func missingSongsButton(for a: AlbumItem, missingTracks: [TrackItem]) -> (label: String, enabled: Bool, detail: String)? {
-        guard !missingTracks.isEmpty else { return nil }
+        guard !a.acquisitionRestricted, !missingTracks.isEmpty else { return nil }
         if missingTracks.count == 1, let only = missingTracks.first {
             let base = buttonLabel(for: a, song: only.title)
             return (base == "Get" ? "Get missing song" : base, canGet(a, song: only.title), detail(for: a, song: only.title))
@@ -237,12 +238,14 @@ public final class AcquisitionModel {
     // MARK: Get
 
     public func get(_ a: AlbumItem) async {
+        guard !a.acquisitionRestricted else { return }
         await request(key: Self.key(a)) { l in
             try await l.acquire(artist: a.artist, album: a.title, metadata: Self.getMetadata(a))
         }
     }
 
     public func getSong(_ a: AlbumItem, title: String, trackNumber: Int?) async {
+        guard !a.acquisitionRestricted else { return }
         await request(key: Self.key(artist: a.artist, title: "\(title)|\(a.title)")) { l in
             try await l.acquireTrack(artist: a.artist, album: a.title, title: title, trackNumber: trackNumber,
                                      year: a.year > 0 ? a.year : nil, metadata: Self.getMetadata(a))

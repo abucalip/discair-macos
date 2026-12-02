@@ -17,7 +17,9 @@ struct CupertinoDiscover: View {
     }
 
     private var browse: some View {
-        ScrollView {
+        let request = model.selected == .newReleases ? model.freshRequest : nil
+        let legacyKind = request == nil ? model.selected : nil
+        return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Discover").font(CU.title(34)).padding(.top, 4).accessibilityAddTraits(.isHeader)
                 CupertinoInboxShelf(state: state)
@@ -25,17 +27,115 @@ struct CupertinoDiscover: View {
                 HStack(spacing: 8) {
                     ForEach(DiscoveryModel.Kind.allCases) { k in
                         let on = model.selected == k
-                        Button(k.title) { model.selected = k; Task { await model.load(k) } }
+                        Button(k.title) { model.selected = k }
                             .buttonStyle(CapsuleButtonStyle(primary: on, small: true))
                             .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
-                content
+                if model.selected == .newReleases { releaseControls }
+                if let request {
+                    freshContent(request)
+                } else {
+                    content
+                }
             }
             .padding(.horizontal, CU.Space.xl)
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
-        .task { await model.load(model.selected) }
+        .task(id: request) {
+            if let request { await model.loadFreshReleases(request) }
+        }
+        .task(id: [legacyKind?.rawValue ?? "", model.connectionRevision.uuidString]) {
+            if let legacyKind { Task { await model.load(legacyKind) } }
+        }
+    }
+
+    private var releaseControls: some View {
+        @Bindable var model = model
+        return HStack(spacing: 12) {
+            Picker("Release feed", selection: $model.freshView) {
+                Text("MusicBrainz").tag(nil as FreshReleaseView?)
+                Text("Personal").tag(FreshReleaseView.personal)
+                Text("Upcoming").tag(FreshReleaseView.upcoming)
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            if model.freshView != nil {
+                Picker("Release type", selection: $model.freshType) {
+                    Text("All types").tag(nil as FreshReleaseType?)
+                    ForEach(FreshReleaseType.allCases, id: \.self) { type in
+                        Text(type.rawValue).tag(type)
+                    }
+                }
+                .fixedSize()
+                Button("Reload", systemImage: "arrow.clockwise") { model.reloadFreshReleases() }
+                    .labelStyle(.iconOnly)
+                    .help("Reload Fresh Releases")
+            }
+        }
+    }
+
+    @ViewBuilder private func freshContent(_ request: DiscoveryModel.FreshRequest) -> some View {
+        switch model.freshPage {
+        case .loading:
+            HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Loading releases…") }
+                .foregroundStyle(CU.textSecondary)
+        case .failed(let message):
+            freshUnavailable(message, retry: true)
+        case .loaded(let releases):
+            switch releases.state {
+            case .unconfigured:
+                freshUnavailable("Connect ListenBrainz in Settings to see these releases.", retry: false)
+            case .unavailable:
+                freshUnavailable("ListenBrainz releases are temporarily unavailable.", retry: true)
+            case .empty:
+                Text(request.view == .upcoming ? "No upcoming releases found." : "No personal releases found.")
+                    .foregroundStyle(CU.textSecondary)
+            case .ready:
+                if releases.totalCount > releases.items.count {
+                    Text("Showing \(releases.items.count) of \(releases.totalCount) releases").foregroundStyle(CU.textSecondary)
+                }
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(releases.items) { release in freshRow(release) }
+                }
+            }
+        }
+    }
+
+    private func freshUnavailable(_ message: String, retry: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(message).foregroundStyle(CU.textSecondary)
+            HStack(spacing: 8) {
+                Button("Show MusicBrainz") { model.freshView = nil }
+                    .buttonStyle(CapsuleButtonStyle(small: true))
+                if retry {
+                    Button("Try again") { model.reloadFreshReleases() }
+                        .buttonStyle(CapsuleButtonStyle(small: true))
+                }
+            }
+        }
+    }
+
+    private func freshRow(_ release: FreshRelease) -> some View {
+        let album = DiscoveryModel.album(for: release)
+        return Button { state.open(album: album) } label: {
+            HStack(spacing: 16) {
+                CoverView(album: album).frame(width: 64).clipShape(RoundedRectangle(cornerRadius: 8))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(release.album).font(CU.Font.title3.weighted(.semibold)).lineLimit(1)
+                    Text(release.artist).lineLimit(1).foregroundStyle(CU.textSecondary)
+                    let labels = release.upcoming && release.owned == true ? "\(release.label) · Upcoming" : release.label
+                    Text("\(release.primaryType.rawValue) · \(labels) · \(release.releaseDate)")
+                        .foregroundStyle(CU.textSecondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 16))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens album details")
     }
 
     @ViewBuilder private var content: some View {
