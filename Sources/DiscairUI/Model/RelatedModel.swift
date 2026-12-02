@@ -49,7 +49,7 @@ public final class RelatedModel {
             var latest: AlbumPageRelated?
             var failed = false
             do {
-                for try await page in librarian.albumPageStream(artist: album.artist, album: album.title, id: album.remoteID, year: year, mbid: album.releaseGroupMBID) {
+                for try await page in librarian.albumPageStream(artist: album.artist, album: album.title, id: album.remoteID, year: year, mbid: album.releaseGroupMBID, keys: album.albumPageKeys) {
                     guard !Task.isCancelled, loadedFor == key else { return }
                     lastError = nil
                     latest = page

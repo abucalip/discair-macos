@@ -1,0 +1,49 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/discovery/cover-color?color=3b82f6"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "state": "ready",
+      "color": "3b82f6",
+      "index_state": "fresh",
+      "total_count": 2,
+      "items": [
+        {
+          "release_mbid": "a1000000-0000-4000-8000-000000000001",
+          "artist": "The Artist",
+          "album": "Album",
+          "rgb": [
+            59,
+            130,
+            246
+          ],
+          "distance": 10.5,
+          "cover_url": "https://coverartarchive.org/release/a1000000-0000-4000-8000-000000000001/1234-250.jpg",
+          "owned": true,
+          "album_id": "nav-album",
+          "artist_key": "local artist",
+          "album_key": "local title"
+        },
+        {
+          "release_mbid": "a1000000-0000-4000-8000-000000000002",
+          "artist": "The Artist",
+          "album": "Album",
+          "rgb": [
+            59,
+            130,
+            246
+          ],
+          "distance": 20,
+          "cover_url": null,
+          "owned": false,
+          "album_id": null,
+          "artist_key": "artist",
+          "album_key": "album"
+        }
+      ]
+    }
+  }
+}

@@ -84,6 +84,8 @@ LB-21 uses the stored [radio mix API](https://github.com/abucalip/navi-librarian
 
 LB-26 adds Personal and Upcoming with Album, EP and Single filters to Discover → New releases. The [Fresh Releases API](https://github.com/abucalip/navi-librarian/blob/main/docs/contracts/FRESH_RELEASES_CONTRACT.md) supplies dates, status and album IDs. Owned releases open by Navidrome ID. Other releases open by MusicBrainz release-group ID and expose Get only when the server enables acquisition. The MusicBrainz feed stays available as a fallback.
 
+LB-35 adds named swatches to Discover → Cover Color. The [Cover Color API](https://github.com/abucalip/navi-librarian/blob/main/docs/contracts/SERVER_V2_CONTRACT.md#get-apidiscoverycover-color-lb-32) supplies ranked album covers and canonical album routes. Owned matches open by Navidrome ID. Other matches open using the supplied artist and album keys.
+
 ## 6. Desktop features (approved by the owner)
 
 1. **Library table:** sortable columns (year, rating, bitrate, format, added, plays, last played, missing MBID).

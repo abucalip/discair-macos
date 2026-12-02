@@ -48,6 +48,35 @@ import DiscairCore
         #expect(t.sent.first?.url?.query == "view=upcoming&count=150&release_type=\(type.rawValue)")
     }
 
+    @Test func coverColorReadsRankedResultsAndOptionalArtwork() async throws {
+        let t = MockTransport { _, _ in (200, try fixtureBody("discovery_cover_color")) }
+        let result = try await client(t).coverColor("3b82f6")
+        #expect(result.state == .ready)
+        #expect(result.items.map(\.releaseMBID) == [
+            "a1000000-0000-4000-8000-000000000001", "a1000000-0000-4000-8000-000000000002",
+        ])
+        #expect(result.items.map(\.owned) == [true, false])
+        #expect(result.items.map { $0.coverURL?.host } == ["coverartarchive.org", nil])
+        #expect(t.sent.first?.httpMethod == "GET")
+        #expect(t.sent.first?.url?.path == "/api/discovery/cover-color")
+        #expect(t.sent.first?.url?.query == "color=3b82f6")
+    }
+
+    @Test func coverColorAlbumPagesUseTheServerKeysWithTheAppropriateLookup() async throws {
+        let t = MockTransport { _, n in
+            (200, n == 1 ? try fixtureBody("discovery_cover_color") : Data("{}".utf8))
+        }
+        let librarian = try client(t)
+        let result = try await librarian.coverColor("3b82f6")
+        for album in result.items {
+            let keys = AlbumPageKeys(artist: album.artistKey, album: album.albumKey)
+            for try await _ in librarian.albumPageStream(artist: album.artist, album: album.album, id: album.albumID, keys: keys) {}
+        }
+        let requests = t.sent.dropFirst().compactMap(\.url)
+        #expect(requests.map { $0.path(percentEncoded: true) } == ["/api/albums/local%20artist/local%20title", "/api/albums/artist/album"])
+        #expect(requests.map(\.query) == ["artist=The%20Artist&name=Album&id=nav-album", "artist=The%20Artist&name=Album"])
+    }
+
     @Test func buildPostsTheCountClampedToTwenty() async throws {
         let t = MockTransport { _, _ in (200, Data(#"{"ok":true}"#.utf8)) }
         try await client(t).refreshDiscoveryList("classics", count: 99)
