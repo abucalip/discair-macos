@@ -29,6 +29,28 @@ private func client(_ body: Data, status: Int = 200) throws -> LibrarianClient {
         return m
     }
 
+    @Test func connectionsOpenArtistsOutsideTheLibrary() {
+        let state = AppState(themeID: .cupertino, screen: .connections)
+        state.openArtist(named: "Richard Williams")
+        #expect(state.screen == .artist)
+        #expect(state.selectedArtist.name == "Richard Williams")
+    }
+
+    @Test func albumCreditsKeepInstrumentsTracksAndAlbumsSeparate() {
+        let model = GraphExplorerModel()
+        let album = R.entity("album", "The Black Saint and The Sinner Lady", "release_group", owned: true)
+        let person = GraphNode(entity: R.entity("person", "Richard Williams", "artist", owned: false), depth: 1, via: "album", credit: true,
+            evidence: [R.credit("instrument", role: "trumpet", track: "A"), R.credit("instrument", role: "trumpet", track: "B"),
+                       R.credit("instrument", role: "trumpet", track: "A"), R.credit("instrument", role: "piano", track: "B")])
+        let other = GraphNode(entity: R.entity("other", "Other Album", "release", owned: false), depth: 2, via: "person", credit: true,
+            evidence: [R.credit("instrument", role: "flute")])
+        model.preview(centre: album, nodes: [person, other])
+        #expect(model.creditSentences(for: person) == [
+            "Richard Williams played trumpet on 2 credited tracks on The Black Saint and The Sinner Lady. Tracks: A; B.",
+            "Richard Williams played piano on 1 credited track on The Black Saint and The Sinner Lady. Tracks: B."])
+        #expect(model.creditSentences(for: other) == ["Richard Williams played flute on Other Album."])
+    }
+
     @Test func sourceLineIsWordsNotCodes() {
         #expect(GraphWording.sourceLine(source: "musicbrainz_dump", matchQuality: "exact_mbid") == "Source: MusicBrainz · exact match")
         #expect(GraphWording.sourceLine(source: "musicbrainz", matchQuality: "fuzzy_confirmed") == "Source: MusicBrainz · name match, confirmed")
