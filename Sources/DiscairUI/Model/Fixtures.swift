@@ -1,3 +1,4 @@
+import DiscairLibrarian
 import Foundation
 
 /// Presentation models and sample data for the UI layer (contract M4).
@@ -28,6 +29,7 @@ public struct AlbumItem: Identifiable, Equatable, Sendable {
     public var durationSeconds: Int? = nil
     /// The album's MusicBrainz release group, when a discovery row carries one: the Discover peek looks its covers up (idea 9).
     public var releaseGroupMBID: String? = nil
+    public var albumPageKeys: AlbumPageKeys? = nil
     /// Fresh Releases can open an album for browsing even when the server has not enabled acquisition.
     public var acquisitionRestricted = false
 

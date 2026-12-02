@@ -337,8 +337,8 @@ public struct LibrarianClient: Sendable {
 
     /// The related parts of an album page (`GET /api/albums/{artist_key}/{album_key}`, JSON form): similar artists, similar
     /// albums the library lacks, and the track list for the album (owned and missing tracks together).
-    public func albumPage(artist: String, album: String, id: String? = nil, year: Int? = nil, mbid: String? = nil) async throws -> AlbumPageRelated {
-        let path = Self.albumPagePath(artist: artist, album: album, id: id, year: year, mbid: mbid)
+    public func albumPage(artist: String, album: String, id: String? = nil, year: Int? = nil, mbid: String? = nil, keys: AlbumPageKeys? = nil) async throws -> AlbumPageRelated {
+        let path = Self.albumPagePath(artist: artist, album: album, id: id, year: year, mbid: mbid, keys: keys)
         let (data, http) = try await authedSend("GET", path, body: nil)
         return try decode(AlbumPageEnvelope.self, data, http).related
     }
@@ -346,8 +346,8 @@ public struct LibrarianClient: Sendable {
     /// Streams the album page over SSE (`Accept: text/event-stream`), yielding the accumulated `AlbumPageRelated` as each
     /// section (`album`, `tracks`, `similar_artists`, `similar_albums`) and `done` arrive. Falls back to JSON if the
     /// server or transport returns a single JSON body.
-    public func albumPageStream(artist: String, album: String, id: String? = nil, year: Int? = nil, mbid: String? = nil) -> AsyncThrowingStream<AlbumPageRelated, Error> {
-        let path = Self.albumPagePath(artist: artist, album: album, id: id, year: year, mbid: mbid)
+    public func albumPageStream(artist: String, album: String, id: String? = nil, year: Int? = nil, mbid: String? = nil, keys: AlbumPageKeys? = nil) -> AsyncThrowingStream<AlbumPageRelated, Error> {
+        let path = Self.albumPagePath(artist: artist, album: album, id: id, year: year, mbid: mbid, keys: keys)
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -385,9 +385,9 @@ public struct LibrarianClient: Sendable {
         }
     }
 
-    static func albumPagePath(artist: String, album: String, id: String? = nil, year: Int? = nil, mbid: String? = nil) -> String {
-        let artistKey = key(artist)
-        let albumKey = key(album)
+    static func albumPagePath(artist: String, album: String, id: String? = nil, year: Int? = nil, mbid: String? = nil, keys: AlbumPageKeys? = nil) -> String {
+        let artistKey = keys.map { enc($0.artist) } ?? key(artist)
+        let albumKey = keys.map { enc($0.album) } ?? key(album)
         let safeArtist = artistKey.isEmpty ? "_" : artistKey
         let safeAlbum = albumKey.isEmpty ? "_" : albumKey
         var q = nameQuery(artist: artist, name: album)
@@ -649,5 +649,16 @@ public struct LibrarianClient: Sendable {
         if let failure = failure(http, data) { throw failure }
         do { return try JSONDecoder().decode(T.self, from: data) }
         catch { throw DiscairError.server(status: http.statusCode, message: "That address did not answer like the Librarian.") }
+    }
+}
+
+/// Canonical route segments supplied by Librarian discovery endpoints.
+public struct AlbumPageKeys: Equatable, Sendable {
+    public let artist: String
+    public let album: String
+
+    public init(artist: String, album: String) {
+        self.artist = artist
+        self.album = album
     }
 }

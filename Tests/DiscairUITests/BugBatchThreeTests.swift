@@ -44,6 +44,7 @@ struct BugBatchThreeTests {
         #expect(!SpaceBarPlayPause.shouldHandle(keyCode: 49, modifiers: [.command], firstResponder: nil))
         #expect(!SpaceBarPlayPause.shouldHandle(keyCode: 0, modifiers: [], firstResponder: nil))
         #expect(!SpaceBarPlayPause.shouldHandle(keyCode: 49, modifiers: [], firstResponder: NSTextView()))
+        #expect(!SpaceBarPlayPause.shouldHandle(keyCode: 49, modifiers: [], firstResponder: nil, focusedControl: true))
     }
 
     @Test func theTimelineKeepsStudioAlbumsOnly() {

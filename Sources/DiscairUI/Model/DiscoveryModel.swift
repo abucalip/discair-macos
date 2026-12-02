@@ -8,10 +8,16 @@ import Observation
 @Observable
 public final class DiscoveryModel {
     public enum Kind: String, CaseIterable, Sendable, Identifiable {
-        case personal, classics, newReleases = "new_releases", saved = "for_me"
+        case personal, classics, newReleases = "new_releases", saved = "for_me", coverColor
         public var id: String { rawValue }
         public var title: String {
-            switch self { case .personal: "For you"; case .classics: "Classics"; case .newReleases: "New releases"; case .saved: "Saved" }
+            switch self {
+            case .personal: "For you"
+            case .classics: "Classics"
+            case .newReleases: "New releases"
+            case .saved: "Saved"
+            case .coverColor: "Cover Color"
+            }
         }
         var emptyText: String {
             switch self {
@@ -39,6 +45,22 @@ public final class DiscoveryModel {
     private(set) var connectionRevision = UUID()
     private var freshRevision = UUID()
     private var freshResult: (request: FreshRequest, page: FreshPage)?
+    private(set) var coverColorRequest: CoverColorRequest?
+    private var coverColorResult: (request: CoverColorRequest, page: CoverColorPage)?
+
+    struct CoverColorRequest: Equatable {
+        let hex: String
+        let revision = UUID()
+    }
+
+    enum CoverColorPage {
+        case loading, loaded(CoverColorResults), failed(String)
+    }
+
+    var coverColorPage: CoverColorPage {
+        guard let coverColorResult, coverColorResult.request == coverColorRequest else { return .loading }
+        return coverColorResult.page
+    }
 
     struct FreshRequest: Equatable {
         let view: FreshReleaseView
@@ -71,6 +93,32 @@ public final class DiscoveryModel {
         pages = [:]
         freshResult = nil
         reloadFreshReleases()
+        coverColorResult = nil
+        if let hex = coverColorRequest?.hex { selectCoverColor(hex) }
+    }
+
+    func selectCoverColor(_ hex: String) {
+        coverColorRequest = CoverColorRequest(hex: hex)
+    }
+
+    func loadCoverColor(_ request: CoverColorRequest) async {
+        guard request == coverColorRequest, coverColorResult?.request != request, !Task.isCancelled else { return }
+        guard let librarian else {
+            coverColorResult = (request, .failed("Connect to Librarian in Settings to browse covers."))
+            return
+        }
+        let page: CoverColorPage
+        do {
+            page = .loaded(try await librarian.coverColor(request.hex))
+        } catch DiscairError.server(status: 404, message: _) {
+            page = .failed("Cover Color is unavailable on this server.")
+        } catch let error as DiscairError {
+            page = .failed(AcquisitionModel.text(error))
+        } catch {
+            page = .failed(ErrorMapping.map(error).summary)
+        }
+        guard request == coverColorRequest, !Task.isCancelled else { return }
+        coverColorResult = (request, page)
     }
 
     func reloadFreshReleases() { freshRevision = UUID() }
@@ -107,6 +155,18 @@ public final class DiscoveryModel {
         )
     }
 
+    static func album(for result: CoverColorAlbum) -> AlbumItem {
+        let albumID = result.owned == true ? result.albumID : nil
+        return AlbumItem(
+            id: result.id.hashValue & Int.max, title: result.album, artist: result.artist,
+            year: 0, genre: "", format: "",
+            owned: albumID != nil, hue: LibraryModel.hue(for: result.album),
+            remoteID: albumID, coverArt: albumID.map { "al-\($0)" },
+            albumPageKeys: AlbumPageKeys(artist: result.artistKey, album: result.albumKey),
+            acquisitionRestricted: result.owned == nil
+        )
+    }
+
     public func page(_ k: Kind) -> Page { pages[k] ?? Page() }
 
     /// Screenshot tests and previews show sample lists without a server.
@@ -116,7 +176,7 @@ public final class DiscoveryModel {
 
     /// Loads a list once; `force` re-reads it (Try again, after building).
     public func load(_ k: Kind, force: Bool = false) async {
-        guard let librarian else { return }
+        guard let librarian, k != .coverColor else { return }
         if !force, page(k).phase == .loaded || page(k).phase == .loading { return }
         let revision = connectionRevision
         var p = page(k); p.phase = .loading; pages[k] = p
@@ -148,7 +208,7 @@ public final class DiscoveryModel {
 
     /// "Build this list": asks the Librarian to make it, then reads it. Not offered for Saved.
     public func build(_ k: Kind) async {
-        guard let librarian, k != .saved else { return }
+        guard let librarian, k != .saved, k != .coverColor else { return }
         let revision = connectionRevision
         var p = page(k); p.building = true; pages[k] = p
         do { try await librarian.refreshDiscoveryList(k.rawValue) }

@@ -207,6 +207,15 @@ public final class ArtworkStore {
         return image
     }
 
+    func coverColorThumbnail(_ url: URL) async -> NSImage? {
+        guard url.scheme == "https", url.host == "coverartarchive.org" else { return nil }
+        let key = "cover-color|\(url.absoluteString)" as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        guard let (_, image) = await fetchRemoteImage(url) else { return nil }
+        cache.setObject(image, forKey: key)
+        return image
+    }
+
     private func fetchRemoteImage(_ initialURL: URL) async -> (Data, NSImage)? {
         var current = initialURL
         for _ in 0..<5 {

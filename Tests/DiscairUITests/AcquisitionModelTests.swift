@@ -93,6 +93,77 @@ struct FreshReleasesTests {
     }
 }
 
+@MainActor
+struct CoverColorTests {
+    private let endpoint = "/api/discovery/cover-color"
+
+    @Test func selectionAndRetryLoadOnlyTheCurrentRequest() async throws {
+        let transport = RouteTransport([
+            endpoint: (200, #"{"color":"3b82f6","state":"unavailable","items":[],"total_count":0,"index_state":null}"#),
+        ])
+        let client = try LibrarianClient(baseURL: URL(string: "https://lib.example.ts.net")!,
+                                         credential: Credential(username: "owner", password: "pw"), transport: transport)
+        let model = DiscoveryModel()
+        model.configure(librarian: client)
+        #expect(model.coverColorRequest == nil)
+
+        model.selectCoverColor("dc2626")
+        let red = try #require(model.coverColorRequest)
+        model.selectCoverColor("3b82f6")
+        let blue = try #require(model.coverColorRequest)
+        await model.loadCoverColor(red)
+        #expect(transport.sent.isEmpty)
+        await model.loadCoverColor(blue)
+        guard case .loaded(let first) = model.coverColorPage else {
+            Issue.record("Expected unavailable results")
+            return
+        }
+        #expect(first.state == .unavailable)
+
+        transport.routes[endpoint] = (200, #"{"color":"3b82f6","state":"empty","items":[],"total_count":0,"index_state":null}"#)
+        model.selectCoverColor(blue.hex)
+        let retry = try #require(model.coverColorRequest)
+        #expect(retry != blue && retry.hex == blue.hex)
+        await model.loadCoverColor(retry)
+        await model.loadCoverColor(retry)
+        guard case .loaded(let second) = model.coverColorPage else {
+            Issue.record("Expected the retry result")
+            return
+        }
+        #expect(second.state == .empty)
+        #expect(transport.sent.map(\.path) == [endpoint, endpoint])
+
+        model.configure(librarian: nil)
+        #expect(model.coverColorRequest?.hex == retry.hex && model.coverColorRequest != retry)
+        if case .loading = model.coverColorPage {} else { Issue.record("Expected the old connection's results to clear") }
+    }
+
+    @Test(arguments: [true, false, nil] as [Bool?])
+    func rankedResultOpensTheAlbumAndReturnsToDiscover(_ owned: Bool?) throws {
+        let json = """
+        {
+            "release_mbid":"a1000000-0000-4000-8000-000000000001",
+            "artist":"The Artist","album":"Album","cover_url":null,
+            "owned":\(owned.map { String($0) } ?? "null"),
+            "album_id":\(owned == true ? #""nav-album""# : "null"),
+            "artist_key":"canonical artist","album_key":"canonical title"
+        }
+        """
+        let result = try JSONDecoder().decode(CoverColorAlbum.self, from: Data(json.utf8))
+        let state = AppState(screen: .discover, output: FakeOutput())
+        state.discovery.selected = .coverColor
+        state.discovery.selectCoverColor("3b82f6")
+        state.open(album: DiscoveryModel.album(for: result))
+
+        #expect(state.screen == .album && state.albumBack == .discover)
+        #expect(state.selectedAlbum.owned == (owned == true))
+        #expect(state.selectedAlbum.remoteID == (owned == true ? "nav-album" : nil))
+        #expect(state.selectedAlbum.albumPageKeys == AlbumPageKeys(artist: "canonical artist", album: "canonical title"))
+        #expect(state.selectedAlbum.releaseGroupMBID == nil)
+        #expect(state.selectedAlbum.acquisitionRestricted == (owned == nil))
+    }
+}
+
 private let ok = (200, #"{"ok":true,"status":"queued","message":"Queued for download."}"#)
 private let refused = (200, #"{"ok":false,"status":"settings_required","message":"Add the slskd API key in Discovery Settings first."}"#)
 private let fb = (200, #"{"ok":true}"#)

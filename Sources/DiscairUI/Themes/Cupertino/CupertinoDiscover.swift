@@ -9,7 +9,7 @@ struct CupertinoDiscover: View {
 
     var body: some View {
         let request = model.selected == .newReleases ? model.freshRequest : nil
-        let legacyKind = request == nil ? model.selected : nil
+        let legacyKind = request == nil && model.selected != .coverColor ? model.selected : nil
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Discover").font(CU.title(34)).padding(.top, 4).accessibilityAddTraits(.isHeader)
@@ -18,11 +18,14 @@ struct CupertinoDiscover: View {
                         let on = model.selected == k
                         Button(k.title) { model.selected = k }
                             .buttonStyle(CapsuleButtonStyle(primary: on, small: true))
+                            .focusedValue(\.consumesSpaceKey, k == .coverColor)
                             .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
                 if model.selected == .newReleases { releaseControls }
-                if let request {
+                if model.selected == .coverColor {
+                    CupertinoCoverColor(state: state)
+                } else if let request {
                     freshContent(request)
                 } else {
                     content
