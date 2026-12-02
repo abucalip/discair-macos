@@ -442,7 +442,6 @@ struct CupertinoConnections: View {
     @ViewBuilder private func selected(_ n: GraphNode) -> some View {
         let isPerson = GraphSector.of(kind: n.entity.type) == .people
         let isAlbum = GraphSector.of(kind: n.entity.type) == .albums
-        let artist = isPerson ? state.library.artist(named: n.entity.name) : nil
         let album = isAlbum ? GraphNodeFace.ownedAlbum(n.entity.name, library: state.library) : nil
         HStack(spacing: CU.Space.m) {
             GraphNodeFace(entity: n.entity, size: 44, library: state.library, hintArtist: graph.centre?.name ?? "", forceOwned: false, ink: CU.text)
@@ -457,21 +456,37 @@ struct CupertinoConnections: View {
                 Button("Re-centre here") { Task { await graph.recentre(on: n, librarian: librarian) } }.buttonStyle(CapsuleButtonStyle(primary: true))
             }
             if isPerson {
-                Button("Open artist") { if let artist { state.open(artist: artist) } }.buttonStyle(CapsuleButtonStyle()).disabled(artist == nil)
+                Button("Open artist") { state.openArtist(named: n.entity.name) }.buttonStyle(CapsuleButtonStyle())
             }
             if isAlbum, let album { Button("Open album") { state.open(album: album) }.buttonStyle(CapsuleButtonStyle()) }
         }
         .padding(.top, CU.Space.xs)
-        if isPerson, artist == nil {
-            Text("No albums under this name in your library, so there is no artist page to open.").cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
-        }
-        Text("How they connect · \(n.evidence.count)").cuRole(CU.Font.eyebrow).textCase(.uppercase).foregroundStyle(CU.textSecondary)
+        Text("How they connect").cuRole(CU.Font.eyebrow).textCase(.uppercase).foregroundStyle(CU.textSecondary)
             .padding(.top, CU.Space.s)
         if n.evidence.isEmpty {
             Text(n.credit ? "The server sent no evidence for this credit." : "A link in the data that is not a credit. The server sent no evidence for it.")
                 .cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
         }
-        ForEach(Array(n.evidence.enumerated()), id: \.offset) { _, e in evidenceCard(e, node: n) }
+        let summaries = graph.creditSentences(for: n)
+        if summaries.isEmpty {
+            ForEach(Array(n.evidence.enumerated()), id: \.offset) { _, e in evidenceCard(e, node: n) }
+        } else {
+            ForEach(summaries, id: \.self) { sentence in
+                Text(sentence).cuRole(CU.Font.body).foregroundStyle(CU.text)
+                    .padding(CU.Space.m).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(CU.content, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+        }
+        if !summaries.isEmpty {
+            ForEach(Array(Set(n.evidence.map { GraphWording.sourceLine(source: $0.source, matchQuality: $0.matchQuality) })).sorted(), id: \.self) { source in
+                Text(source).cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
+            }
+        }
+        if !summaries.isEmpty {
+            ForEach(Array(Set(n.evidence.compactMap(\.sourceURL))).sorted(), id: \.self) { url in
+                Text(url).cuRole(CU.Font.caption).foregroundStyle(CU.textSecondary).lineLimit(1).truncationMode(.middle)
+            }
+        }
         let also = graph.alsoOnInLibrary(n)
         if !also.isEmpty {
             Text("Also on, in your library").cuRole(CU.Font.eyebrow).textCase(.uppercase).foregroundStyle(CU.textSecondary).padding(.top, CU.Space.s)

@@ -184,8 +184,8 @@ struct GraphExplorerView: View {
         Text(n.entity.name).font(.system(size: 18, weight: .bold))
         Text("\(n.entity.type) · \(n.entity.owned ? "in your library" : "not in your library") · depth \(n.depth)").font(.system(size: 12)).foregroundStyle(style.muted)
         HStack {
-            if let artist = state.library.artist(named: n.entity.name), ["artist", "person", "group"].contains(n.entity.type) {
-                Button("Open artist") { state.open(artist: artist) }.buttonStyle(CapsuleButtonStyle(primary: true, small: true))
+            if ["artist", "person", "group"].contains(n.entity.type) {
+                Button("Open artist") { state.openArtist(named: n.entity.name) }.buttonStyle(CapsuleButtonStyle(primary: true, small: true))
             }
             if ["release", "release_group"].contains(n.entity.type), let album = GraphNodeFace.ownedAlbum(n.entity.name, library: state.library) {
                 Button("Open album") { state.open(album: album) }.buttonStyle(CapsuleButtonStyle(primary: true, small: true))

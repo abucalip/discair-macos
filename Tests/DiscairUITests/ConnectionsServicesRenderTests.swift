@@ -91,6 +91,16 @@ struct ConnectionsServicesRenderTests {
         try window(s, name: "connections-graph-selected")
     }
 
+    @Test func rendersAlbumCreditSentences() throws {
+        let album = Self.entity("album", "The Black Saint and The Sinner Lady", "release_group", owned: true)
+        let person = GraphNode(entity: Self.entity("person", "Richard Williams", "artist", owned: false), depth: 1, via: "album", credit: true,
+            evidence: [Self.credit("instrument", role: "trumpet", track: "Solo Dancer"),
+                       Self.credit("instrument", role: "trumpet", track: "Duet Solo Dancers"),
+                       Self.credit("instrument", role: "piano", track: "Group Dancers")])
+        let s = connections { $0.graph.preview(centre: album, nodes: [person]); $0.graph.selectedID = "person" }
+        try window(s, name: "connections-album-credits")
+    }
+
     @Test func rendersList() throws {
         let s = connections { $0.graph.preview(centre: Self.centre, nodes: Self.nodes, more: true); $0.graph.selectedID = "p1"; $0.graph.showsList = true }
         try window(s, name: "connections-list", height: 1100)

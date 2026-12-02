@@ -605,3 +605,46 @@ public final class GraphExplorerModel {
         }
     }
 }
+
+extension GraphExplorerModel {
+    /// Present each album/person edge separately so roles and track counts never leak across albums.
+    func creditSentences(for node: GraphNode) -> [String] {
+        let parent = node.via == centre?.mbid ? centre : nodes.first { $0.id == node.via }?.entity
+        guard node.credit, let parent else { return [] }
+        let person: String
+        let album: String
+        if GraphSector.of(kind: node.entity.type) == .people, GraphSector.of(kind: parent.type) == .albums {
+            person = node.entity.name; album = parent.name
+        } else if GraphSector.of(kind: node.entity.type) == .albums, GraphSector.of(kind: parent.type) == .people {
+            person = parent.name; album = node.entity.name
+        } else { return [] }
+        var groups: [[KnowledgeCredit]] = []
+        for credit in node.evidence {
+            if let i = groups.firstIndex(where: { $0[0].relation == credit.relation && $0[0].role == credit.role }) {
+                groups[i].append(credit)
+            } else { groups.append([credit]) }
+        }
+        return groups.map { credits in
+            let credit = credits[0]
+            let role = credit.role?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let action: String
+            switch credit.relation {
+            case "instrument": action = role.flatMap { $0.isEmpty ? nil : "played \($0)" } ?? "performed"
+            case "vocal": action = role.flatMap { $0.isEmpty ? nil : "sang \($0)" } ?? "sang"
+            case "producer": action = "worked as producer"
+            case "engineer": action = "worked as engineer"
+            case "composer": action = "contributed composition"
+            case "performer", "performance", "main performer": action = "performed"
+            default: action = "is credited for \(GraphWording.relation(credit.relation).lowercased())"
+            }
+            let tracks = Set(credits.compactMap { e -> String? in
+                guard let track = e.track?.trimmingCharacters(in: .whitespacesAndNewlines), !track.isEmpty else { return nil }
+                return track
+            })
+            let count = tracks.count
+            let context = count == 0 ? "on \(album)" : "on \(count) credited \(count == 1 ? "track" : "tracks") on \(album)"
+            let titles = tracks.isEmpty ? "" : " Tracks: \(tracks.sorted().joined(separator: "; "))."
+            return "\(person) \(action) \(context).\(titles)"
+        }
+    }
+}
