@@ -18,6 +18,7 @@ struct EditionPickerButton: View {
                         .font(.caption.weight(.medium))
                         .padding(.horizontal, 9).padding(.vertical, 4)
                         .background(.regularMaterial, in: Capsule())
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .padding(8)
