@@ -99,7 +99,7 @@ struct CupertinoQueueInspector: View {
             TrackSheetCards(state: state).padding(.bottom, 8)
             ScrollViewReader { proxy in
             ScrollView {
-                VStack(spacing: 0) {
+                LazyVStack(spacing: 0) {
                     if tab == .saved { savedRows }
                     else if live { liveRows }
                     else {

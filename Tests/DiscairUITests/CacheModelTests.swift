@@ -88,4 +88,16 @@ struct CacheModelTests {
         #expect(s.generation == before + 1)
         #expect(await s.image(coverArt: "al-1", px: 300) != nil)
     }
+
+    @Test func cachedCoverReturnsInMemoryHitSynchronouslyAndClearsOnReset() async throws {
+        let t = PngTransport()
+        let builder = try StreamURLBuilder(baseURL: URL(string: "https://navi.example.ts.net")!, auth: SubsonicAuth(credential: Credential(username: "o", password: "pw")))
+        let s = ArtworkStore(transport: t, media: nil); s.configure(builder)
+        let album = AlbumItem(id: 1, title: "Test", artist: "Artist", year: 2024, genre: "", format: "", owned: false, hue: 120, remoteID: "1", coverArt: "al-1")
+        #expect(s.cachedCover(for: album, px: 300) == nil)
+        #expect(await s.image(coverArt: "al-1", px: 300) != nil)
+        #expect(s.cachedCover(for: album, px: 300) != nil)
+        s.resetAll()
+        #expect(s.cachedCover(for: album, px: 300) == nil)
+    }
 }

@@ -8,6 +8,7 @@ struct CupertinoAlbumBanner: View {
     let state: AppState
     /// Scroll offset of the page below; the banner shrinks with it.
     var offset: CGFloat = 0
+    var heroScroll: HeroScrollState? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -21,7 +22,7 @@ struct CupertinoAlbumBanner: View {
         let tracks = state.library.tracks
         let owned = tracks.filter(\.owned).count
         let h = a.hue / 360
-        let p = CupertinoArtistLayout.progress(offset: offset, reduceMotion: reduceMotion)
+        let p = CupertinoArtistLayout.progress(offset: heroScroll?.offset ?? offset, reduceMotion: reduceMotion)
         ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
             CU.artwork(hue: h, saturation: 0.45, brightness: 0.45)
@@ -117,6 +118,7 @@ enum AlbumTab: String, CaseIterable, Identifiable {
 struct CupertinoAlbum: View {
     let state: AppState
     var heroOffset: Binding<CGFloat> = .constant(0)
+    var heroScroll: HeroScrollState? = nil
     @State private var tab: AlbumTab = .tracks
 
     var body: some View {
@@ -137,7 +139,7 @@ struct CupertinoAlbum: View {
             .padding(.horizontal, CU.Space.xl)
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
-        .reportsHeroOffset(heroOffset)
+        .reportsHeroOffset(heroOffset, scrollState: heroScroll)
         .task(id: "\(a.id)|\(a.remoteID ?? "")|\(a.artist)|\(a.title)") { await state.loadSelectedAlbum() }
         .onChange(of: "\(a.id)|\(a.remoteID ?? "")|\(a.artist)|\(a.title)") { _, _ in tab = .tracks }
         // A song opened from a Library search is marked and scrolled into view once the tracks arrive.

@@ -16,4 +16,12 @@ import Testing
         #expect(L.height(progress: L.progress(offset: L.span * 0.4, reduceMotion: true)) == L.bannerHeight)
         #expect(L.height(progress: L.progress(offset: L.span * 0.6, reduceMotion: true)) == L.compactHeight)
     }
+
+    @Test func clampedOffsetStopsChangingPastCollapseSpan() {
+        #expect(L.clampedOffset(contentOffsetY: -60, topInset: 0) == 0)
+        #expect(L.clampedOffset(contentOffsetY: 120, topInset: 0) == 120)
+        #expect(L.clampedOffset(contentOffsetY: L.span, topInset: 0) == L.span)
+        #expect(L.clampedOffset(contentOffsetY: 4000, topInset: 0) == L.span)
+        #expect(L.clampedOffset(contentOffsetY: -20, topInset: 40) == 20)
+    }
 }

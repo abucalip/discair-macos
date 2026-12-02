@@ -67,11 +67,16 @@ public final class StationLogoStore {
         cache.object(forKey: Self.key(station, size) as NSString)
     }
 
+    private func readDiskData(key: String) async -> Data? {
+        guard let media else { return nil }
+        return await Task.detached(priority: .utility) { media.data(for: key, ext: "img") }.value
+    }
+
     /// The logo, or nil while it cannot be had. One request per station and size; a second ask joins the first.
     public func logo(station: String, size: RadioLogoSize) async -> NSImage? {
         let key = Self.key(station, size)
         if let hit = cache.object(forKey: key as NSString) { return hit }
-        if let data = media?.data(for: key, ext: "img"), let image = NSImage(data: data) {
+        if let data = await readDiskData(key: key), let image = NSImage(data: data) {
             cache.setObject(image, forKey: key as NSString, cost: data.count); return image
         }
         if let at = failed[key] {
@@ -109,9 +114,10 @@ public final class StationLogoStore {
 
     private func markFailed(_ key: String) { failed[key] = now() }
 
-    private func keep(_ image: NSImage, data: Data, key: String) {
+    private func keep(_ image: NSImage, data: Data, key: String) async {
         cache.setObject(image, forKey: key as NSString, cost: data.count)
-        media?.store(data: data, key: key, ext: "img")
+        guard let media else { return }
+        await Task.detached(priority: .utility) { media.store(data: data, key: key, ext: "img") }.value
     }
 }
 

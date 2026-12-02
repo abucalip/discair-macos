@@ -1,5 +1,6 @@
-import SwiftUI
 import DiscairLibrarian
+import Observation
+import SwiftUI
 
 /// Artist: a banner (colour field from the artwork, until real blurred art arrives in M5) with the bold sans name,
 /// Top Songs, Albums with the missing ones dashed and a Get button. Mockup: `R.cupertino.artist`.
@@ -26,12 +27,24 @@ enum CupertinoArtistLayout {
     /// Fade at the hero's bottom edge, so the sidebar gutter has no hard step (D1.2); shorter when compact.
     static let fade: CGFloat = 40
 
+    /// Clamps scroll travel to the hero collapse range so scrolling past `span` stops emitting state updates.
+    static func clampedOffset(contentOffsetY: CGFloat, topInset: CGFloat) -> CGFloat {
+        min(max(0, contentOffsetY + topInset), span)
+    }
+
     /// The hero follows the scroll offset directly (no timer, no repeating animation). With Reduce Motion it snaps between the two heights.
     static func progress(offset: CGFloat, reduceMotion: Bool) -> CGFloat {
         let p = min(max(offset / span, 0), 1)
         return reduceMotion ? (p > 0.5 ? 1 : 0) : p
     }
     static func height(progress p: CGFloat) -> CGFloat { bannerHeight - span * p }
+}
+
+/// Holds the collapsing hero scroll offset outside `CupertinoWindow`'s `@State` so only the banner re-evaluates while scrolling.
+@MainActor
+@Observable
+final class HeroScrollState {
+    var offset: CGFloat = 0
 }
 
 extension View {
@@ -45,9 +58,17 @@ extension View {
             }
         }
     }
-    /// Reports how far the scroll view has moved down from its resting position.
-    func reportsHeroOffset(_ offset: Binding<CGFloat>) -> some View {
-        onScrollGeometryChange(for: CGFloat.self) { max(0, $0.contentOffset.y + $0.contentInsets.top) } action: { _, v in offset.wrappedValue = v }
+    /// Reports how far the scroll view has moved down from its resting position, clamped to the hero collapse range.
+    func reportsHeroOffset(_ offset: Binding<CGFloat>, scrollState: HeroScrollState? = nil) -> some View {
+        onScrollGeometryChange(for: CGFloat.self) {
+            CupertinoArtistLayout.clampedOffset(contentOffsetY: $0.contentOffset.y, topInset: $0.contentInsets.top)
+        } action: { _, v in
+            if let scrollState {
+                if scrollState.offset != v { scrollState.offset = v }
+            } else if offset.wrappedValue != v {
+                offset.wrappedValue = v
+            }
+        }
     }
 }
 
@@ -80,6 +101,7 @@ struct CupertinoArtistBanner: View {
     let state: AppState
     /// Scroll offset of the page below; the banner shrinks with it.
     var offset: CGFloat = 0
+    var heroScroll: HeroScrollState? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var collage = ArtistCollageModel()
     @State private var pickingPhoto = false
@@ -114,7 +136,7 @@ struct CupertinoArtistBanner: View {
     var body: some View {
         let lib = state.library
         let h = (lib.isLive ? LibraryModel.hue(for: state.selectedArtist.name) : Fixtures.albums[1].hue) / 360
-        let p = CupertinoArtistLayout.progress(offset: offset, reduceMotion: reduceMotion)
+        let p = CupertinoArtistLayout.progress(offset: heroScroll?.offset ?? offset, reduceMotion: reduceMotion)
         ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
             CU.artwork(hue: h, saturation: 0.45, brightness: 0.45)
@@ -231,6 +253,7 @@ struct CupertinoArtistBanner: View {
 struct CupertinoArtist: View {
     let state: AppState
     var heroOffset: Binding<CGFloat> = .constant(0)
+    var heroScroll: HeroScrollState? = nil
     @Environment(\.pipelineDockClearance) private var pipelineDockClearance
     private let top: [(title: String, album: Int, sub: String, missing: Bool)] = [
         ("Life's What You Make It", 11, "The Colour of Spring", true), ("Such a Shame", 13, "Album", false),
@@ -270,7 +293,7 @@ struct CupertinoArtist: View {
             .padding(.bottom, max(CU.Shell.contentBottomInset, pipelineDockClearance))
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
-        .reportsHeroOffset(heroOffset)
+        .reportsHeroOffset(heroOffset, scrollState: heroScroll)
         .task(id: state.selectedArtist.id) { await state.loadSelectedArtist() }
     }
 

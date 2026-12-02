@@ -88,6 +88,7 @@ struct CupertinoLibrary: View {
                     }
                 } else {
                 header
+                LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(all[first..<min(all.count, first + Self.pageSize)].enumerated()), id: \.element.id) { n, r in
                     let i = first + n   // position in the whole sorted list: the queue is the table in the order shown
                     row(r, shaded: n % 2 == 0, on: r.id == selected)
@@ -104,6 +105,7 @@ struct CupertinoLibrary: View {
                     }
                             }
                         }
+                }
                 }
                 }
                 pager(total: all.count, pages: pages, current: current)

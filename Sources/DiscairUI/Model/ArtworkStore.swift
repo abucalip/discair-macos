@@ -115,15 +115,69 @@ public final class ArtworkStore {
         } catch { return nil }
     }
 
+    private static func lookupCacheKey(artist: String, album: String, rgid: String?) -> String {
+        let cleanRGID = rgid?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        return cleanRGID.isEmpty
+            ? "lookup|\(artist.lowercased())|\(album.lowercased())"
+            : "lookup|\(artist.lowercased())|\(album.lowercased())|\(cleanRGID)"
+    }
+
+    private func readDiskData(key: String, ext: String) async -> Data? {
+        guard let media else { return nil }
+        return await Task.detached(priority: .utility) { media.data(for: key, ext: ext) }.value
+    }
+
+    private func writeDiskData(_ data: Data, key: String, ext: String) async {
+        guard let media else { return }
+        await Task.detached(priority: .utility) { media.store(data: data, key: key, ext: ext) }.value
+    }
+
+    /// Synchronously returns an already-cached cover image from memory, avoiding blank flashes and async hops while scrolling.
+    func cachedCover(for album: AlbumItem, px: Int) -> NSImage? {
+        if album.owned {
+            let id = album.remoteID.flatMap { $0.isEmpty ? nil : $0 }
+            if let id, let choice = choices[id],
+               let hit = cache.object(forKey: "owned|\(id)|\(choice)|\(px)" as NSString) {
+                return hit
+            }
+            if let coverArt = album.coverArt,
+               let hit = cache.object(forKey: "\(coverArt)@\(px)" as NSString),
+               !(px >= 300 && Self.isSmall(hit)) {
+                return hit
+            }
+            if let id {
+                if let hit = cache.object(forKey: "al-\(id)@\(px)" as NSString),
+                   !(px >= 300 && Self.isSmall(hit)) {
+                    return hit
+                }
+                if let hit = cache.object(forKey: "owned|\(id)|\(choices[id] ?? 0)|\(px)" as NSString) {
+                    return hit
+                }
+            }
+            return nil
+        }
+        if let coverArt = album.coverArt {
+            return cache.object(forKey: "\(coverArt)@\(px)" as NSString)
+        }
+        if album.id >= 0 {
+            let key = Self.lookupCacheKey(artist: album.artist, album: album.title, rgid: album.releaseGroupMBID)
+            return cache.object(forKey: key as NSString)
+        }
+        return nil
+    }
+
+    /// Synchronously returns an already-cached artist photo from memory.
+    func cachedArtistImage(artistName: String) -> NSImage? {
+        cache.object(forKey: "artist|\(artistName.lowercased())" as NSString)
+    }
+
     /// The cover of an album that is not in the library, looked up by artist, title, and optional release-group MBID.
     public func image(artist: String, album: String, px: Int, rgid: String? = nil) async -> NSImage? {
         let cleanRGID = rgid?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
-        let key = cleanRGID.isEmpty
-            ? "lookup|\(artist.lowercased())|\(album.lowercased())"
-            : "lookup|\(artist.lowercased())|\(album.lowercased())|\(cleanRGID)"
+        let key = Self.lookupCacheKey(artist: artist, album: album, rgid: rgid)
         if let hit = cache.object(forKey: key as NSString) { return hit }
         let diskKey = "cover2|\(key)"
-        if let data = media?.data(for: diskKey, ext: "img"), let image = NSImage(data: data) {
+        if let data = await readDiskData(key: diskKey, ext: "img"), let image = NSImage(data: data) {
             cache.setObject(image, forKey: key as NSString); return image
         }
         guard !isBlocked(key), let librarian else { return nil }
@@ -149,7 +203,7 @@ public final class ArtworkStore {
             return nil
         }
         cache.setObject(image, forKey: key as NSString)
-        media?.store(data: data, key: diskKey, ext: "img")
+        await writeDiskData(data, key: diskKey, ext: "img")
         return image
     }
 
@@ -184,7 +238,7 @@ public final class ArtworkStore {
         let key = "artist|\(artistName.lowercased())"
         if let hit = cache.object(forKey: key as NSString) { return hit }
         let diskKey = "cover2|\(key)"
-        if let data = media?.data(for: diskKey, ext: "img"), let image = NSImage(data: data) {
+        if let data = await readDiskData(key: diskKey, ext: "img"), let image = NSImage(data: data) {
             cache.setObject(image, forKey: key as NSString); return image
         }
         guard !isBlocked(key) else { return nil }
@@ -197,7 +251,7 @@ public final class ArtworkStore {
             block(key); return nil
         }
         cache.setObject(image, forKey: key as NSString)
-        media?.store(data: data, key: diskKey, ext: "img")
+        await writeDiskData(data, key: diskKey, ext: "img")
         return image
     }
 
@@ -317,7 +371,7 @@ public final class ArtworkStore {
         let key = "album|\(image.imageID)|\(size.rawValue)"
         if let hit = albumCache.object(forKey: key as NSString) { return hit }
         let diskKey = "cover2|\(key)"
-        if let data = media?.data(for: diskKey, ext: "img"), let decoded = NSImage(data: data) {
+        if let data = await readDiskData(key: diskKey, ext: "img"), let decoded = NSImage(data: data) {
             albumCache.setObject(decoded, forKey: key as NSString, cost: data.count); return decoded
         }
         guard !isBlocked(key), let librarian else { return nil }
@@ -357,18 +411,18 @@ public final class ArtworkStore {
     public func albumPDF(_ image: ArtworkPicture) async -> Data? {
         let diskKey = "cover2|album|\(image.imageID)|pdf"
         if let hit = lastPDF, hit.id == image.imageID { return hit.data }
-        if let data = media?.data(for: diskKey, ext: "pdf") { lastPDF = (image.imageID, data); return data }
+        if let data = await readDiskData(key: diskKey, ext: "pdf") { lastPDF = (image.imageID, data); return data }
         guard let librarian, let got = try? await librarian.artworkImage(id: image.imageID, size: .full), got.isPDF, !Task.isCancelled else { return nil }
         lastPDF = (image.imageID, got.data)
-        media?.store(data: got.data, key: diskKey, ext: "pdf")
+        await writeDiskData(got.data, key: diskKey, ext: "pdf")
         return got.data
     }
     @ObservationIgnored private var lastPDF: (id: Int, data: Data)?
 
     private func markFailed(_ key: String) { block(key) }
-    private func keep(_ image: NSImage, data: Data, key: String, diskKey: String) {
+    private func keep(_ image: NSImage, data: Data, key: String, diskKey: String) async {
         albumCache.setObject(image, forKey: key as NSString, cost: data.count)
-        media?.store(data: data, key: diskKey, ext: "img")
+        await writeDiskData(data, key: diskKey, ext: "img")
     }
 
     public func configure(_ builder: StreamURLBuilder?) {
@@ -384,7 +438,7 @@ public final class ArtworkStore {
         let key = "\(coverArt)@\(px)"
         if let hit = cache.object(forKey: key as NSString) { return hit }
         let diskKey = "cover2|\(key)"
-        if let data = media?.data(for: diskKey, ext: "img"), let image = NSImage(data: data) {
+        if let data = await readDiskData(key: diskKey, ext: "img"), let image = NSImage(data: data) {
             cache.setObject(image, forKey: key as NSString); return image
         }
         guard !isBlocked(key), let builder, let url = try? builder.coverArtURL(coverArtID: coverArt, size: px) else { return nil }
@@ -394,7 +448,7 @@ public final class ArtworkStore {
             block(key); return nil
         }
         cache.setObject(image, forKey: key as NSString)
-        media?.store(data: data, key: diskKey, ext: "img")
+        await writeDiskData(data, key: diskKey, ext: "img")
         return image
     }
 }
@@ -417,14 +471,19 @@ struct ArtworkImage: View {
     private var pick: Int? { album.remoteID.flatMap { store?.choices[$0] } }
 
     var body: some View {
+        let shown = image ?? store?.cachedCover(for: album, px: px)
         // A real (clear) view carries the task: a bare `Group` that is empty until the image arrives never starts it when
         // the view stands alone, which left the blurred backdrops without their artwork.
         Color.clear
-            .overlay { if let image { Image(nsImage: image).resizable().scaledToFill().allowsHitTesting(false) } }
+            .overlay { if let shown { Image(nsImage: shown).resizable().scaledToFill().allowsHitTesting(false) } }
             .clipped()
             .task(id: "\(album.coverArt ?? "")@\(px)|\(album.owned ? "" : album.artist + "|" + album.title + "|" + (album.releaseGroupMBID ?? ""))|\(store?.generation ?? 0)|\(pick ?? 0)") {
+            guard let store else { image = nil; return }
+            if let hit = store.cachedCover(for: album, px: px) {
+                image = hit
+                return
+            }
             image = nil
-            guard let store else { return }
             if album.owned {
                 // The owner's pick wins on every screen, and a missing or small cover falls back to the best front (never an artist photo).
                 image = await store.libraryCover(albumID: album.remoteID, coverArt: album.coverArt, px: px)
@@ -446,17 +505,22 @@ struct ArtistPhoto: View {
     @State private var image: NSImage?
 
     var body: some View {
+        let shown = image ?? store?.cachedArtistImage(artistName: name)
         ZStack {
             Circle().fill(Color(hue: LibraryModel.hue(for: name) / 360, saturation: 0.35, brightness: 0.8))
             Text(String(name.first.map(String.init) ?? "?")).font(.system(size: size * 0.4, weight: .bold)).foregroundStyle(.white.opacity(0.9))
-            if let image { Image(nsImage: image).resizable().scaledToFill() }
+            if let shown { Image(nsImage: shown).resizable().scaledToFill() }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
         .allowsHitTesting(false)
         .task(id: "\(name)|\(store?.generation ?? 0)|\(store?.artistPhotoVersion ?? 0)") {
+            guard let store else { image = nil; return }
+            if let hit = store.cachedArtistImage(artistName: name) {
+                image = hit
+                return
+            }
             image = nil
-            guard let store else { return }
             image = await store.image(artistName: name, url: url)
         }
         .accessibilityHidden(true)
