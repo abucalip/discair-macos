@@ -303,6 +303,7 @@ struct CupertinoWindow: View {
         case .artist: CupertinoArtist(state: state, heroOffset: $heroOffset)
         case .settings: CupertinoSettings(state: state)
         case .downloads: CupertinoDownloads(state: state)
+        case .mixes: CupertinoMixes(state: state)
         case .discover: CupertinoDiscover(state: state)
         case .equalizer: CupertinoEQ(state: state)
         case .gapRadar: CupertinoGapRadar(state: state)
@@ -331,6 +332,7 @@ struct CupertinoSidebar: View {
         case .settings, .equalizer: "Settings"
         case .downloads: "Downloads"
         case .discover: "New"
+        case .mixes: "Mixes"
         case .gapRadar: "Gap Radar"
         case .connections: "Connections"
         case .atlas: "Atlas"
@@ -343,7 +345,7 @@ struct CupertinoSidebar: View {
         }
     }
     private let discover: [(String, String, Screen)] = [
-        ("sparkles", "New", .discover), ("dot.radiowaves.left.and.right", "Gap Radar", .gapRadar),
+        ("sparkles", "New", .discover), ("square.3.layers.3d", "Mixes", .mixes), ("dot.radiowaves.left.and.right", "Gap Radar", .gapRadar),
         ("point.3.connected.trianglepath.dotted", "Connections", .connections), ("calendar.day.timeline.left", "Timeline", .timeline),
         ("map", "Atlas", .atlas), ("lightbulb", "Insights", .insights),
     ]

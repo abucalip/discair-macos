@@ -19,6 +19,7 @@ public enum Screen: String, CaseIterable, Sendable {
     /// The 10-band equalizer (M5 slice 5; no mockup, each theme draws it).
     case equalizer
     /// Artists with albums missing from the library, on a year axis (M6 slice 7; contract section 6.4).
+    case mixes
     case gapRadar
     /// The connection graph around an artist (Server V2 Phase 7 client gate; mockup `docs/design/macos-graph/index.html`).
     case connections
@@ -997,6 +998,7 @@ public final class AppState {
         case .albums: "Albums"
         case .downloads: "Downloads"
         case .discover: "New"
+        case .mixes: "Mixes"
         case .equalizer: "Equalizer"
         case .gapRadar: "Gap Radar"
         case .connections: "Connections"

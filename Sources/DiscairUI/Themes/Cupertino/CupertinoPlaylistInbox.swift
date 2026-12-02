@@ -33,26 +33,30 @@ struct CupertinoInboxShelf: View {
                 Text(inbox.state == "unconfigured" ? "Connect ListenBrainz to receive playlists." : "No playlists in your inbox yet.")
                     .foregroundStyle(CU.textSecondary)
             } else {
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: 12) {
-                        ForEach(inbox.items) { edition in
-                            Button {
-                                model.open(edition.id)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(edition.displayTitle).font(CU.Font.title3.weighted(.semibold)).lineLimit(2)
-                                    InboxEditionMetadata(edition: edition)
+                ForEach(inbox.items) { edition in
+                    Divider()
+                    Button {
+                        model.open(edition.id)
+                    } label: {
+                        HStack(spacing: 14) {
+                            MixSleeve(variant: Int(truncatingIfNeeded: edition.id))
+                                .frame(width: 72, height: 72)
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(edition.displayTitle).font(CU.Font.title3.weighted(.semibold))
+                                InboxEditionMetadata(edition: edition)
+                                if let owned = edition.ownedCount, edition.totalCount > 0 {
+                                    ProgressView(value: Double(owned), total: Double(edition.totalCount))
+                                        .tint(CU.accent).frame(maxWidth: 180)
                                 }
-                                .frame(width: 224, alignment: .leading)
-                                .padding(12)
-                                .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 12))
-                                .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(CU.textSecondary)
                         }
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
-                .scrollIndicators(.hidden)
             }
         }
     }

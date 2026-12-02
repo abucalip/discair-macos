@@ -92,17 +92,18 @@ struct PlaylistInboxTests {
 
     @Test func rendersShelfAndMixedAndZeroOwnedEditions() async throws {
         let transport = try InboxFixtureTransport()
-        let state = AppState(screen: .discover, output: FakeOutput())
+        let state = AppState(screen: .mixes, output: FakeOutput())
         let model = state.playlistInbox
         model.configure(librarian: try transport.client())
         await model.loadShelf()
         let renderer = CupertinoPagesRenderTests()
-        try renderer.render("inbox-shelf", width: 660, height: 450, CupertinoDiscover(state: state)) { _ in }
+        try renderer.render("mixes-wide", width: 1060, height: 700, CupertinoMixes(state: state)) { _ in }
+        try renderer.render("inbox-shelf", width: 660, height: 450, CupertinoMixes(state: state)) { _ in }
 
         for (id, name) in [(Int64(1), "mixed"), (Int64(2), "zero-owned")] {
             model.open(id)
             await model.loadDetail(id: id)
-            try renderer.render("inbox-\(name)", width: 540, height: 640, CupertinoDiscover(state: state)) { _ in }
+            try renderer.render("inbox-\(name)", width: 540, height: 640, CupertinoMixes(state: state)) { _ in }
         }
     }
 }
@@ -275,14 +276,14 @@ struct PlaylistInboxDownloadTests {
         let transport = InboxDownloadTransport(outcomes: [
             (409, #"{"detail":{"code":"unresolved_album","message":"No confirmed album could be resolved."}}"#),
         ])
-        let state = AppState(screen: .discover, output: FakeOutput())
+        let state = AppState(screen: .mixes, output: FakeOutput())
         state.playlistInbox.configure(librarian: try transport.client())
         state.playlistInbox.open(1)
         await state.playlistInbox.loadDetail(id: 1)
         await state.playlistInbox.download(position: 4, jobs: [])
         state.acquisition.showJobs([try job("downloading", album: "Missing (song on Album)")])
         try CupertinoPagesRenderTests().render("inbox-downloads", width: 540, height: 740,
-                                              CupertinoDiscover(state: state)) { _ in }
+                                              CupertinoMixes(state: state)) { _ in }
     }
 
 }

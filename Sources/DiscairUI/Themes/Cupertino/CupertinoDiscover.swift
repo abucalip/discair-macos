@@ -8,22 +8,11 @@ struct CupertinoDiscover: View {
     private var model: DiscoveryModel { state.discovery }
 
     var body: some View {
-        if let id = state.playlistInbox.editionID,
-           state.session == nil || state.session?.librarian != nil {
-            CupertinoInboxEdition(state: state, id: id)
-        } else {
-            browse
-        }
-    }
-
-    private var browse: some View {
         let request = model.selected == .newReleases ? model.freshRequest : nil
         let legacyKind = request == nil ? model.selected : nil
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Discover").font(CU.title(34)).padding(.top, 4).accessibilityAddTraits(.isHeader)
-                CupertinoInboxShelf(state: state)
-                CupertinoMixShelf(state: state)
                 HStack(spacing: 8) {
                     ForEach(DiscoveryModel.Kind.allCases) { k in
                         let on = model.selected == k
@@ -53,13 +42,8 @@ struct CupertinoDiscover: View {
     private var releaseControls: some View {
         @Bindable var model = model
         return HStack(spacing: 12) {
-            Picker("Release feed", selection: $model.freshView) {
-                Text("MusicBrainz").tag(nil as FreshReleaseView?)
-                Text("Personal").tag(FreshReleaseView.personal)
-                Text("Upcoming").tag(FreshReleaseView.upcoming)
-            }
-            .pickerStyle(.segmented)
-            .fixedSize()
+            CUSegmented([(nil, "MusicBrainz"), (.personal, "Personal"), (.upcoming, "Upcoming")],
+                        selection: $model.freshView, accessibilityName: "Release feed")
             if model.freshView != nil {
                 Picker("Release type", selection: $model.freshType) {
                     Text("All types").tag(nil as FreshReleaseType?)

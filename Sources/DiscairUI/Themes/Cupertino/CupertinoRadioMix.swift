@@ -10,6 +10,8 @@ struct CupertinoMixShelf: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Discover a mix").font(CU.title(22)).accessibilityAddTraits(.isHeader)
+            MixSleeve(variant: 0, showRecord: true)
+                .aspectRatio(1.7, contentMode: .fit)
             Text("Explore ListenBrainz recommendations. Play owned tracks and download missing recordings.")
                 .foregroundStyle(CU.textSecondary)
             ArtistPickerField(state: state, style: .cupertino, prompt: "Choose a library artist") { artist in
@@ -20,7 +22,7 @@ struct CupertinoMixShelf: View {
                     seedNotice = "This artist has no MusicBrainz ID. Enter a tag to discover a mix."
                 }
             }
-            HStack {
+            VStack(alignment: .leading, spacing: 10) {
                 TextField("Tag, for example jazz", text: $tag)
                     .textFieldStyle(.roundedBorder).accessibilityLabel("Discovery mix tag")
                     .onSubmit { openTag() }
@@ -28,9 +30,11 @@ struct CupertinoMixShelf: View {
                     Text("Easy").tag("easy")
                     Text("Medium").tag("medium")
                     Text("Hard").tag("hard")
-                }.fixedSize()
-                Button("Discover a mix") { openTag() }
-                    .buttonStyle(CapsuleButtonStyle(small: true))
+                }
+                Button { openTag() } label: {
+                    Text("Discover a mix").frame(maxWidth: .infinity)
+                }
+                    .buttonStyle(CapsuleButtonStyle(primary: true))
                     .disabled(!state.radioMix.isConnected || tag.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             if let seedNotice { Text(seedNotice).foregroundStyle(CU.textSecondary) }
