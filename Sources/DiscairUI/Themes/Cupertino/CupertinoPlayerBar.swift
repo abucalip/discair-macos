@@ -15,7 +15,7 @@ struct CupertinoPlayerBar: View {
     private var p: PlayerModel { state.player }
     /// White on a tint (tints are kept dark); the usual ink and glass when nothing is playing.
     /// White ink is used on the song's tint, and on the dark plate a station has (mockup B1); a station never takes the song's tint.
-    private var tinted: Bool { p.live != nil || tint != nil }
+    private var tinted: Bool { p.live != nil || p.preview != nil || tint != nil }
     private var ink: Color { tinted ? CU.onMedia : CU.text }
     private var secondary: Color { tinted ? CU.onMedia.opacity(0.72) : CU.textSecondary }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 16, style: .continuous) }
@@ -59,7 +59,7 @@ struct CupertinoPlayerBar: View {
     /// ground; the cover itself, blurred as on the album page, goes over it once it has loaded, with a dimming layer so the
     /// white text keeps its contrast.
     @ViewBuilder private var plate: some View {
-        if p.live != nil {
+        if p.live != nil || p.preview != nil {
             LiveStationPlate.gradient.clipShape(shape).overlay(shape.stroke(CU.onMedia.opacity(0.12), lineWidth: 1))
         } else if let tint, !RenderMode.offscreenScreenshot {
             ZStack {
@@ -92,13 +92,63 @@ struct CupertinoPlayerBar: View {
     }
 
     private var display: some View {
-        Group { if let live = p.live { liveRow(live) } else { barRow } }
+        Group {
+            if let preview = p.preview { previewRow(preview) }
+            else if let live = p.live { liveRow(live) }
+            else { barRow }
+        }
             // Anywhere on the bar that is not a control opens Now Playing; the controls and links keep their own clicks.
             .contentShape(Rectangle())
-            .onTapGesture { if p.current != nil || p.live != nil { state.screen = .nowPlaying } }
+            .onTapGesture { if p.preview == nil, p.current != nil || p.live != nil { state.screen = .nowPlaying } }
             .accessibilityAction(named: "Open Now Playing") {
-                if p.current != nil || p.live != nil { state.screen = .nowPlaying }
+                if p.preview == nil, p.current != nil || p.live != nil { state.screen = .nowPlaying }
             }
+    }
+
+    private func previewRow(_ preview: RadioPreviewSession) -> some View {
+        let station = preview.station
+        let country = [CupertinoRadioExplore.flag(station.countryCode), station.country ?? ""]
+            .filter { !$0.isEmpty }.joined(separator: " ")
+        let stream = [station.codec, station.bitrate > 0 ? "\(station.bitrate) kbps" : nil]
+            .compactMap { $0 }.joined(separator: " ")
+        let detail = preview.phase == .unreachable ? preview.status :
+            [country, stream, preview.status].filter { !$0.isEmpty }.joined(separator: " · ")
+        let addNote = state.radioExplore.actionStationID == station.stationUUID ? state.radioExplore.actionNote : nil
+        return HStack(spacing: CU.Space.m) {
+            ExploreLogo(station: station, librarian: state.session?.librarian, size: 50)
+            VStack(alignment: .leading, spacing: CU.Space.xs) {
+                HStack(spacing: CU.Space.s) {
+                    LiveBadge(text: "PREVIEW")
+                    Text(station.name).font(CU.Font.body.weighted(.semibold)).lineLimit(1)
+                }
+                Text(detail).font(CU.Font.callout.weighted(.regular)).foregroundStyle(secondary).lineLimit(1)
+                if let addNote {
+                    Text(addNote).font(CU.Font.caption.weighted(.regular)).foregroundStyle(secondary).lineLimit(1)
+                        .help(addNote)
+                }
+            }
+            Spacer(minLength: 0)
+            if state.radioExplore.alreadyAdded(station) {
+                Text("✓ In My Stations").font(CU.Font.callout.weighted(.regular))
+            } else {
+                Button {
+                    Task { await state.radioExplore.add(station) }
+                } label: {
+                    Label("Add to My Stations", systemImage: "plus")
+                }
+                .buttonStyle(CapsuleButtonStyle(small: true))
+            }
+            Button { p.stopPreview() } label: {
+                Image(systemName: "stop.fill").font(CU.Icon.transport())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Stop Preview")
+        }
+        .padding(.horizontal, CU.Space.m)
+        .frame(height: 68)
+        .background { plate }
+        .clipShape(shape)
+        .accessibilityElement(children: .contain)
     }
 
     // MARK: Live station (mockup B1; B2 was dropped, see macos/DESIGN.md)

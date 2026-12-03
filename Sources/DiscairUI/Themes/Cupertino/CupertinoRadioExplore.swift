@@ -6,6 +6,7 @@ extension CU {
 }
 
 struct CupertinoRadioExplore: View {
+    let player: PlayerModel
     let model: RadioExploreModel
     let librarian: LibrarianClient?
     let wide: Bool
@@ -66,7 +67,7 @@ struct CupertinoRadioExplore: View {
         menu(model.facets?.countries.first { $0.countryCode == f.countryCode }?.name ?? "Country") {
             Button("All countries") { filter(\.countryCode, nil) }
             ForEach(model.facets?.countries ?? [], id: \.name) { c in
-                Button(flag(c.countryCode) + " " + c.name) { filter(\.countryCode, c.countryCode) }
+                Button(Self.flag(c.countryCode) + " " + c.name) { filter(\.countryCode, c.countryCode) }
             }
         }
         menu(f.tag?.capitalized ?? "Genre") {
@@ -127,7 +128,7 @@ struct CupertinoRadioExplore: View {
                 heading("Browse by Country")
                 FlowLayout(spacing: 6) {
                     ForEach(hub.countries, id: \.name) { c in
-                        Button("\(flag(c.countryCode)) \(c.name) · \(c.stationCount)") { filter(\.countryCode, c.countryCode) }
+                        Button("\(Self.flag(c.countryCode)) \(c.name) · \(c.stationCount)") { filter(\.countryCode, c.countryCode) }
                             .buttonStyle(CapsuleButtonStyle(small: true))
                     }
                 }
@@ -164,7 +165,10 @@ struct CupertinoRadioExplore: View {
                     HStack {
                         ExploreLogo(station: s, librarian: librarian, size: row ? 36 : 40)
                         VStack(alignment: .leading) {
-                            Text(s.name).cuRole(CU.Font.headline)
+                            HStack {
+                                Text(s.name).cuRole(CU.Font.headline)
+                                if isAuditioning(s) { LiveBadge(text: row ? "PREVIEW" : "LIVE") }
+                            }
                             Text(country(s) + (row ? "" : " · " + stream(s))).cuRole(CU.Font.caption)
                             if row { Text(s.tags.prefix(2).joined(separator: " · ")).cuRole(CU.Font.caption) }
                         }.lineLimit(1)
@@ -175,6 +179,11 @@ struct CupertinoRadioExplore: View {
                     guard row, let index = model.items.firstIndex(of: s) else { return .ignored }
                     let next = index + (key.key == .downArrow ? 1 : -1)
                     if model.items.indices.contains(next) { model.select(model.items[next]); focusedStation = model.items[next].stationUUID }
+                    return .handled
+                }
+                .onKeyPress(.return) {
+                    guard row, librarian != nil else { return .ignored }
+                    audition(s)
                     return .handled
                 }
                 .focused($focusedStation, equals: s.stationUUID)
@@ -195,18 +204,34 @@ struct CupertinoRadioExplore: View {
         .overlay(shape.stroke(selected && !row ? CU.accent : .clear, lineWidth: 1.5).allowsHitTesting(false))
     }
 
-    private func flag(_ code: String?) -> String {
+    static func flag(_ code: String?) -> String {
         guard let code, code.utf8.count == 2, code.utf8.allSatisfy({ (65...90).contains($0) }) else { return "" }
         return code.unicodeScalars.compactMap { UnicodeScalar(127397 + $0.value) }.map(String.init).joined()
     }
-    private func country(_ s: RadioExploreStation) -> String { [flag(s.countryCode), s.country].compactMap { $0 }.joined(separator: " ") }
+    private func country(_ s: RadioExploreStation) -> String { [Self.flag(s.countryCode), s.country].compactMap { $0 }.joined(separator: " ") }
     private func stream(_ s: RadioExploreStation) -> String { [s.codec, s.bitrate > 0 ? "\(s.bitrate) kbps" : nil].compactMap { $0 }.joined(separator: " · ") }
     private func relayStatus(_ s: RadioExploreStation) -> String { s.hls ? "HLS" : s.relayReady ? "Relay-ready" : "Direct only" }
 
+    private func isAuditioning(_ station: RadioExploreStation) -> Bool {
+        player.preview?.station.stationUUID == station.stationUUID && player.preview?.phase != .unreachable
+    }
+
+    private func audition(_ station: RadioExploreStation) {
+        guard let librarian else { return }
+        model.select(station)
+        player.togglePreview(station, librarian: librarian)
+    }
+
     @ViewBuilder private func actions(_ s: RadioExploreStation, compact: Bool) -> some View {
-        Button { } label: {
-            if compact { Image(systemName: "play.fill") } else { Label("Audition", systemImage: "play.fill") }
-        }.buttonStyle(CapsuleButtonStyle(small: compact)).disabled(true).accessibilityLabel("Audition")
+        let active = isAuditioning(s)
+        let title = active ? "Stop Preview" : "Audition"
+        let icon = active ? "stop.fill" : "play.fill"
+        Button { audition(s) } label: {
+            if compact { Image(systemName: icon) } else { Label(title, systemImage: icon) }
+        }
+        .buttonStyle(CapsuleButtonStyle(small: compact))
+        .disabled(librarian == nil)
+        .accessibilityLabel(title)
         let added = model.alreadyAdded(s)
         if added {
             Text("✓ Added").capsulePill(size: compact ? .small : .regular, foreground: CU.success, fill: CU.successTint)
@@ -256,7 +281,7 @@ struct CupertinoRadioExplore: View {
     }
 }
 
-private struct ExploreLogo: View {
+struct ExploreLogo: View {
     let station: RadioExploreStation
     let librarian: LibrarianClient?
     let size: CGFloat

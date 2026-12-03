@@ -133,6 +133,8 @@ public final class PlayerModel {
 
     /// The station that is playing, or nil. Never saved with the queue.
     public internal(set) var live: LiveSession?
+    var preview: RadioPreviewSession?
+    @ObservationIgnored var previewTask: Task<Void, Never>?
     /// The station that was stopped last, so Play can start it again. Cleared when a library song starts.
     @ObservationIgnored var stoppedStation: RadioStation?
     /// The playing station as the server sent it, for Next and Previous.
@@ -217,7 +219,7 @@ public final class PlayerModel {
         sleepTimer.onExpire = { [weak self] in self?.sleepTimerExpired() }
         sleepTimer.isPlaying = { [weak self] in
             guard let self else { return false }
-            return live != nil || phase == .playing || phase == .loading
+            return live != nil || preview != nil || phase == .playing || phase == .loading
         }
     }
 
@@ -316,6 +318,7 @@ public final class PlayerModel {
     }
 
     public func next() {
+        guard preview == nil else { return }
         if live != nil { stepStation(by: 1); return }
         leaveByOwner()
         pushHistory()
@@ -325,6 +328,7 @@ public final class PlayerModel {
 
     /// Past three seconds, Previous restarts the song; otherwise it goes back one.
     public func previous() {
+        guard preview == nil else { return }
         if live != nil { stepStation(by: -1); return }
         if phase == .playing || phase == .paused, output.position > 3 { seek(toSeconds: 0); return }
         let before = queue.current?.id, lastInQueue = queue.upNext.isEmpty
@@ -338,7 +342,7 @@ public final class PlayerModel {
     public func seek(toFraction f: Double) { seek(toSeconds: duration * min(max(f, 0), 1)) }
 
     public func seek(toSeconds s: Double) {
-        guard live == nil, phase == .playing || phase == .paused else { return }
+        guard preview == nil, live == nil, phase == .playing || phase == .paused else { return }
         output.seek(to: s)
         position = output.position
     }
@@ -403,7 +407,11 @@ public final class PlayerModel {
     /// jump) begins the song at 0, whatever place was saved.
     private func startCurrent(resume: Bool = false) {
         guard let item = queue.current else { stop(); return }
-        guard let urls else { phase = .failed("Not connected to Navidrome. Check Settings."); return }
+        guard let urls else {
+            stopPreview()
+            phase = .failed("Not connected to Navidrome. Check Settings.")
+            return
+        }
         endLive()
         stoppedStation = nil
         loadGeneration += 1

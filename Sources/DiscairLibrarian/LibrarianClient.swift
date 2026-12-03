@@ -167,6 +167,11 @@ public enum SongPeaks: Equatable, Sendable {
 }
 
 public struct LibrarianClient: Sendable {
+    public func radioExploreStreamURL(for preview: RadioExplorePreview) -> URL? {
+        guard preview.previewURL.hasPrefix("/radio/preview/") else { return nil }
+        return URL(string: preview.previewURL, relativeTo: base)?.absoluteURL
+    }
+
     private let base: URL
     private let credential: Credential
     private let transport: any HTTPTransport
