@@ -96,6 +96,7 @@ public final class AppState {
     public let discovery = DiscoveryModel()
     let playlistInbox = PlaylistInboxModel()
     let radioMix = RadioMixModel()
+    let radioExplore: RadioExploreModel
     /// Internet radio stations, their live titles and the tag filter.
     public let stations: StationsModel
     /// What Download sent for each heard song, shared by every place the live song is shown (S2-3 item 2).
@@ -185,6 +186,7 @@ public final class AppState {
         let acquisition = AcquisitionModel(defaults: defaults)
         self.acquisition = acquisition
         self.stations = StationsModel(defaults: defaults)
+        self.radioExplore = RadioExploreModel(stations: stations)
         self.homeDefaults = defaults
         self.appearance = AppearanceModel(defaults: defaults)
         self.services = ServicesController(defaults: defaults)
@@ -231,10 +233,12 @@ public final class AppState {
             return (try? await librarian.songPeaks(id: songID)) ?? .unavailable
         }
         session?.onConnectionReset = { [weak self] in
+            self?.radioExplore.configure(librarian: nil)
             self?.radioMix.configure(librarian: nil)
             self?.discovery.configure(librarian: nil)
         }
         session?.onConnected = { [weak self] in
+            self?.radioExplore.configure(librarian: self?.session?.librarian)
             self?.share.startIfNeeded()
             // The refresh can take about a minute on a long history, so it never holds up the library load.
             Task { [weak self] in await self?.refreshTaste() }
