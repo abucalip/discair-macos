@@ -144,7 +144,7 @@ public struct MenuBarPopover: View {
             SwiftUI.TimelineView(.periodic(from: .now, by: 1)) { tl in
                 DownloadButton(state: download, listeningSeconds: p.liveSongSince.map { DownloadState.listeningSeconds(since: $0, now: tl.date) },
                                compact: true, surface: .page) {
-                    if let id = p.liveNow?.playID { Task { await state.radioDownloads.get(playID: id) } }
+                    state.downloadLiveRadio()
                 }
             }
         }

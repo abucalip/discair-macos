@@ -200,7 +200,7 @@ struct HomeShelfSection: View {
         }
         return HomeShelfTile(cover: HomeCovers.placeholder(title: title, artist: artist), title: title, artist: artist, status: text,
                              statusColor: color(role), statusIcon: icon, label: "Get \(title) by \(artist)", value: text,
-                             action: { Task { await state.radioDownloads.get(playID: playID) } }) {
+                             action: { state.downloadRadio(playID: playID, artist: artist, title: title) }) {
             VStack {
                 HStack {
                     Text("RADIO").font(.system(size: 10, weight: .bold)).tracking(0.7).foregroundStyle(.white)

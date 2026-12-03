@@ -29,6 +29,7 @@ public enum Screen: String, CaseIterable, Sendable {
     case timeline
     /// Rule-built playlists, saved to Navidrome (M6 slice 8; contract section 6.7).
     case smartPlaylists
+    case radioGems
     /// Days and a heatmap of when songs were last played (M6 slice 9; contract section 6.6).
     case history
     /// Server V2 Phase 3 insight cards, one section per lens (client gate; the mockups are `docs/design/macos-insights/mockups.html`).
@@ -101,6 +102,7 @@ public final class AppState {
     public let stations: StationsModel
     /// What Download sent for each heard song, shared by every place the live song is shown (S2-3 item 2).
     public let radioDownloads = RadioDownloads()
+    let playlists: PlaylistsModel
     /// Settings › Radio: scrobbling, the app address and the logo overrides (S2-4 item 3).
     public let radioSettings = RadioSettingsModel()
     /// Settings › Blocklist and the album menu's More like this, Less like this and Block genre (Star Operation S2c).
@@ -185,6 +187,7 @@ public final class AppState {
         let defaults = session == nil ? (UserDefaults(suiteName: "discair-preview-\(UUID().uuidString)") ?? .standard) : UserDefaults.standard
         let acquisition = AcquisitionModel(defaults: defaults)
         self.acquisition = acquisition
+        self.playlists = PlaylistsModel(defaults: defaults)
         self.stations = StationsModel(defaults: defaults)
         self.radioExplore = RadioExploreModel(stations: stations)
         self.homeDefaults = defaults
@@ -234,6 +237,8 @@ public final class AppState {
         }
         session?.onConnectionReset = { [weak self] in
             self?.player.stopPreview()
+            self?.radioDownloads.configure(source: nil)
+            self?.playlists.configure(source: nil)
             self?.radioExplore.configure(librarian: nil)
             self?.radioMix.configure(librarian: nil)
             self?.discovery.configure(librarian: nil)
@@ -268,7 +273,12 @@ public final class AppState {
         radioMix.configure(librarian: session.librarian)
         let stationHistoryScope = session.activeProfile.map { "\($0.id.uuidString)|\(session.navidromeUsername ?? "")" }
         stations.configure(source: session.librarian, historyScope: stationHistoryScope)
-        radioDownloads.configure(source: session.librarian)
+        if !playlists.connected {
+            radioDownloads.configure(source: session.librarian)
+            let playlistScope = session.activeProfile.map { "\($0.id)|\($0.navidromeURL.absoluteString)|\(session.navidromeUsername ?? "")" }
+            playlists.configure(source: navidrome, scope: playlistScope, username: session.navidromeUsername)
+        }
+        Task { await playlists.load() }
         acquisition.onImported = { [weak self] in await self?.reloadLibraryAfterImport() }
         radioDownloads.onSuccess = { [weak self] in await self?.loadHeard() }
         player.onLivePlay = { [weak self] in Task { await self?.loadHeard() } }
@@ -547,6 +557,28 @@ public final class AppState {
         player.stationDeleted(station.id)
         await stations.reload(afterWrite: true)
         return nil
+    }
+
+    func downloadLiveRadio() {
+        guard let now = player.liveNow, let id = now.playID else { return }
+        downloadRadio(playID: id, artist: now.artist, title: now.title)
+    }
+
+    func downloadRadio(playID: Int, artist: String?, title: String?) {
+        Task {
+            await radioDownloads.get(playID: playID) { result in
+                guard let artist, let title else { return }
+                playlists.remember(.init(artist: artist, title: title, album: result.album))
+            }
+        }
+    }
+
+    func addToPlaylist(songID: String, playlist: NavidromePlaylist?) {
+        Task {
+            if !(await playlists.add(songID: songID, to: playlist)) {
+                acquisition.report("Could not add the song to the playlist. Try again.")
+            }
+        }
     }
 
     /// The Download control's state for a heard song: what the server says, then what this window sent.
@@ -1011,6 +1043,7 @@ public final class AppState {
         case .atlas: "Atlas"
         case .timeline: "Timeline"
         case .smartPlaylists: "Smart Playlists"
+        case .radioGems: PlaylistsModel.radioGemsName
         case .history: "History"
         case .insights: "Insights"
         case .artists: "Artists"

@@ -284,6 +284,7 @@ struct CupertinoAlbum: View {
     @ViewBuilder
     private func trackMenuItems(for track: TrackItem, index: Int) -> some View {
         Button("Play") { state.playAlbum(state.selectedAlbum, startAt: index, songID: track.songID) }
+        AddToPlaylistMenu(state: state, songID: track.songID)
         if let item = state.queueItem(for: track) {
             Button("Play Next") { state.player.playNext(item) }
             Button("Add to Queue") { state.player.addToQueue(item) }

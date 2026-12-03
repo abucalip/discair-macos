@@ -61,6 +61,7 @@ struct CupertinoLibraryHub: View {
         .onAppear(perform: syncTab)
         .onChange(of: state.screen) { _, _ in syncTab() }
         .task(id: state.library.isLive) { await state.loadAllSongs() }
+        .task { await state.playlists.load() }
         .task(id: request) {
             guard !text.isEmpty else { matches = nil; return }
             let rows = await request.results()
@@ -153,6 +154,7 @@ struct CupertinoLibraryHub: View {
                         resultRow(cover: s.albumItem, title: s.title, detail: "\(s.artist) — \(s.albumItem.title)") {
                             close(); state.open(album: s.albumItem, highlighting: s.title)
                         }
+                        .contextMenu { AddToPlaylistMenu(state: state, songID: s.remoteID) }
                     }
                 }
             }
@@ -217,6 +219,7 @@ private struct LibraryRecentlyPlayed: View {
                             .padding(.vertical, 4).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .contextMenu { AddToPlaylistMenu(state: state, songID: s.remoteID) }
                         .accessibilityLabel("\(s.title), \(s.artist)")
                     }
                 }

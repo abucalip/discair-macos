@@ -79,6 +79,9 @@ struct CupertinoMiller: View {
                             Text(r.track.map(String.init) ?? "").foregroundStyle(on ? CU.onAccent.opacity(0.85) : CU.textSecondary).monospacedDigit().frame(width: 22, alignment: .trailing)
                             Text(r.title).lineLimit(1)
                             Spacer(minLength: 0)
+                            if r.remoteID != nil, state.playlists.connected {
+                                SongActionsMenu(title: r.title) { AddToPlaylistMenu(state: state, songID: r.remoteID) }
+                            }
                         }
                         .font(CU.Font.body.weighted(.regular))
                         .padding(.horizontal, 8).padding(.vertical, 4)
@@ -87,6 +90,7 @@ struct CupertinoMiller: View {
                         .contentShape(Rectangle())
                         .onTapGesture(count: 2) { track = r.id; state.play(rows: rows, startAt: i) }
                         .onTapGesture { track = r.id }
+                        .contextMenu { AddToPlaylistMenu(state: state, songID: r.remoteID) }
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }

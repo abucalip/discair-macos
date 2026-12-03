@@ -207,7 +207,7 @@ struct CupertinoPlayerBar: View {
         if state != .none, p.live?.phase == .playing {
             SwiftUI.TimelineView(.periodic(from: .now, by: 1)) { tl in
                 DownloadButton(state: state, listeningSeconds: p.liveSongSince.map { DownloadState.listeningSeconds(since: $0, now: tl.date) }, compact: true) {
-                    if let id = p.liveNow?.playID { Task { await self.state.radioDownloads.get(playID: id) } }
+                    self.state.downloadLiveRadio()
                 }
             }
         }

@@ -328,6 +328,7 @@ struct CupertinoWindow: View {
         case .atlas: AtlasView(state: state, style: .cupertino, showsInspector: false)
         case .timeline: TimelineView(state: state, style: .cupertino, showsInspector: false)
         case .smartPlaylists: CupertinoSmartPlaylists(state: state)
+        case .radioGems: CupertinoRadioGems(state: state)
         case .history: CupertinoHistory(state: state)
         case .insights: CupertinoInsights(state: state)
         case .stations: CupertinoStations(state: state)
@@ -355,6 +356,7 @@ struct CupertinoSidebar: View {
         case .atlas: "Atlas"
         case .timeline: "Timeline"
         case .smartPlaylists: "Smart Playlists"
+        case .radioGems: PlaylistsModel.radioGemsName
         case .history: "Library"
         case .insights: "Insights"
         case .stations: "Radio"
@@ -415,6 +417,9 @@ struct CupertinoSidebar: View {
                         Text("Playlists").font(Self.groupHeaderFont).foregroundStyle(CU.textSecondary)
                             .padding(.horizontal, CU.Space.s).padding(.vertical, CU.Space.xs)
                             .padding(.top, Self.groupGap)
+                    }
+                    if state.playlists.connected {
+                        row("music.note.list", PlaylistsModel.radioGemsName, .radioGems)
                     }
                     ForEach(state.smart.lists) { list in
                         Button { state.smart.selectedID = list.id; state.screen = .smartPlaylists } label: {
