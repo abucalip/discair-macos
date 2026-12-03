@@ -233,6 +233,7 @@ public final class AppState {
             return (try? await librarian.songPeaks(id: songID)) ?? .unavailable
         }
         session?.onConnectionReset = { [weak self] in
+            self?.player.stopPreview()
             self?.radioExplore.configure(librarian: nil)
             self?.radioMix.configure(librarian: nil)
             self?.discovery.configure(librarian: nil)

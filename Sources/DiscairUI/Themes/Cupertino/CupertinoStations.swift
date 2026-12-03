@@ -38,7 +38,7 @@ struct CupertinoStations: View {
                 if let note = model.actionNote { noteLine(note) }
                 if let deleteProblem { noteLine(deleteProblem) }
                 if model.pane == .explore {
-                    CupertinoRadioExplore(model: state.radioExplore, librarian: state.session?.librarian, wide: sideBySide)
+                    CupertinoRadioExplore(player: state.player, model: state.radioExplore, librarian: state.session?.librarian, wide: sideBySide)
                 } else {
                     content(sideBySide: sideBySide)
                 }
@@ -540,12 +540,14 @@ private struct WrapLayout: Layout {
 
 /// The word LIVE on a white pill (mockup `.livep`): used on the On Air panel and the player bar. A word, never a colour alone.
 struct LiveBadge: View {
+    var text = "LIVE"
+
     var body: some View {
-        Text("LIVE").font(CU.Font.caption.weighted(.bold)).tracking(0.8)
+        Text(text).font(CU.Font.caption.weighted(.bold)).tracking(0.8)
             .foregroundStyle(CU.accentStrong)
             .padding(.horizontal, 6).padding(.vertical, 1)
             .background(CU.onMedia, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-            .accessibilityLabel("Live")
+            .accessibilityLabel(text.capitalized)
     }
 }
 

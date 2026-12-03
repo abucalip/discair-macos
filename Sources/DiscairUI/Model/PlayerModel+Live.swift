@@ -48,7 +48,73 @@ public struct LiveSession: Equatable, Sendable {
     }
 }
 
+struct RadioPreviewSession {
+    let station: RadioExploreStation
+    var phase: LiveSession.Phase = .connecting
+
+    var status: String {
+        switch phase {
+        case .playing: "Auditioning"
+        case .connecting: "Connecting…"
+        case .reconnecting: "Buffering…"
+        case .unreachable: "Could not connect to this stream."
+        }
+    }
+}
+
 extension PlayerModel {
+    @discardableResult
+    func togglePreview(_ station: RadioExploreStation, librarian: LibrarianClient) -> Task<Void, Never>? {
+        let togglingOff = preview?.station.stationUUID == station.stationUUID && preview?.phase != .unreachable
+        endLive()
+        if togglingOff { return nil }
+
+        loadTask?.cancel()
+        loadGeneration += 1
+        if phase == .playing || phase == .loading { pauseLibrarySongForStation() }
+        restoreOutputRate()
+        stoppedStation = nil
+        notice = nil
+        preview = RadioPreviewSession(station: station)
+        armSilenceWatchdog()
+        let task = Task { [weak self] in
+            do {
+                let response = try await librarian.radioExplorePreview(stationUUID: station.stationUUID)
+                guard !Task.isCancelled, let self else { return }
+                guard response.stationUUID == station.stationUUID,
+                      let url = librarian.radioExploreStreamURL(for: response) else {
+                    self.failPreview()
+                    return
+                }
+                self.liveOutput.start(url: url)
+            } catch {
+                if !Task.isCancelled { self?.failPreview() }
+            }
+        }
+        previewTask = task
+        onNowPlayingChange?()
+        return task
+    }
+
+    func stopPreview() {
+        guard preview != nil else { return }
+        previewTask?.cancel()
+        previewTask = nil
+        cancelReconnectWork()
+        preview = nil
+        liveOutput.stop()
+        onNowPlayingChange?()
+    }
+
+    private func failPreview() {
+        previewTask?.cancel()
+        previewTask = nil
+        cancelReconnectWork()
+        liveOutput.stop()
+        preview?.phase = .unreachable
+        onNowPlayingChange?()
+    }
+
     /// The sentence for a station whose address is a playlist the Mac cannot read, or nil when it can be played.
     static func playlistRefusal(for station: RadioStation) -> String? {
         guard !station.proxied else { return nil }
@@ -69,6 +135,7 @@ extension PlayerModel {
         guard let url = URL(string: station.playableURL, relativeTo: liveBase)?.absoluteURL, url.scheme?.hasPrefix("http") == true else {
             notice = "This station cannot be played."; return
         }
+        stopPreview()
         notice = nil
         loadTask?.cancel(); loadGeneration += 1
         if phase == .playing || phase == .loading { pauseLibrarySongForStation() }
@@ -97,6 +164,7 @@ extension PlayerModel {
 
     /// Tears the station down without remembering it for Play (a library song starts, or the app disconnects).
     func endLive() {
+        stopPreview()
         guard live != nil else { return }
         cancelReconnectWork()
         liveURL = nil
@@ -109,6 +177,7 @@ extension PlayerModel {
 
     /// Play/Pause while a station is chosen: stops the station, or starts the stopped one again. False when no station is involved.
     func togglePlayPauseLive() -> Bool {
+        if preview != nil { stopPreview(); return true }
         if live != nil { stopStation(); return true }
         if let station = stoppedStation { playStation(station); return true }
         return false
@@ -169,7 +238,22 @@ extension PlayerModel {
     var liveLine: LiveSongLine { LiveSongLine.of(liveNow, phase: live?.phase ?? .playing) }
 
     func liveStateChanged(_ state: LiveState) {
-        guard let session = live, !systemAsleep else { return }
+        guard !systemAsleep else { return }
+        if preview != nil {
+            switch state {
+            case .connecting: preview?.phase = .connecting
+            case .playing:
+                cancelReconnectWork()
+                preview?.phase = .playing
+            case .stalled:
+                preview?.phase = .reconnecting
+                armSilenceWatchdog()
+            case .failed: failPreview(); return
+            }
+            onNowPlayingChange?()
+            return
+        }
+        guard let session = live else { return }
         switch state {
         case .playing:
             reconnectPolicy.sound()
@@ -224,7 +308,12 @@ extension PlayerModel {
         silenceTask = Task { [weak self] in
             guard let self else { return }
             await self.reconnectPause(ReconnectPolicy.silenceLimit)
-            guard !Task.isCancelled, self.live != nil, self.live?.phase != .playing, self.live?.phase != .unreachable else { return }
+            guard !Task.isCancelled else { return }
+            if let preview = self.preview, preview.phase != .playing {
+                self.failPreview()
+                return
+            }
+            guard self.live != nil, self.live?.phase != .playing, self.live?.phase != .unreachable else { return }
             self.streamDropped()
         }
     }
@@ -255,6 +344,7 @@ extension PlayerModel {
 
     /// While the Mac sleeps nothing is tried.
     public func systemWillSleep() {
+        stopPreview()
         systemAsleep = true
         cancelReconnectWork()
         if live != nil { liveOutput.stop() }
@@ -285,7 +375,8 @@ extension PlayerModel {
 
     /// Time is up: a station stops (and can be started again with Play), a library song pauses.
     func sleepTimerExpired() {
-        if live != nil { stopStation() }
+        if preview != nil { stopPreview() }
+        else if live != nil { stopStation() }
         else if phase == .playing { togglePlayPause() }
         else if phase == .loading { stop() }
     }

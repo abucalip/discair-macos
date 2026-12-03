@@ -32,6 +32,7 @@ final class RadioExploreModel {
     private(set) var hasMore = false
     private(set) var selection: RadioExploreStation?
     private(set) var actionNote: String?
+    private(set) var actionStationID: String?
 
     private let stations: StationsModel
     private var adding: Set<String> = []
@@ -170,6 +171,7 @@ final class RadioExploreModel {
         guard let librarian, !alreadyAdded(station) else { return }
         let id = station.stationUUID, scope = scope
         adding.insert(id)
+        actionStationID = id
         actionNote = nil
         defer { if self.scope == scope { adding.remove(id) } }
         do {
@@ -177,10 +179,10 @@ final class RadioExploreModel {
                                                             autoTag: autoTag)
             guard self.scope == scope else { return }
             addedIDs[id] = result.station.id
-            actionNote = result.relayNote
+            if actionStationID == id { actionNote = result.relayNote }
             await stations.reload(afterWrite: true)
         } catch {
-            if self.scope == scope { actionNote = StationsModel.message(error) }
+            if self.scope == scope, actionStationID == id { actionNote = StationsModel.message(error) }
         }
     }
 }
