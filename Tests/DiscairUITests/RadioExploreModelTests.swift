@@ -5,7 +5,7 @@ import Testing
 @testable import DiscairUI
 
 /// Can hold a response past cancellation to simulate a late server reply.
-private actor DirectoryTransport: HTTPTransport {
+actor DirectoryTransport: HTTPTransport {
     var requests: [URLRequest] = []
     private var heldRoute: String?
     private var held: CheckedContinuation<Void, Never>?

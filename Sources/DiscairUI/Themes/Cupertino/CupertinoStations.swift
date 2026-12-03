@@ -37,7 +37,11 @@ struct CupertinoStations: View {
                 if model.pane == .stations, model.phase == .loaded, !model.isEmpty { chips }
                 if let note = model.actionNote { noteLine(note) }
                 if let deleteProblem { noteLine(deleteProblem) }
-                content(sideBySide: sideBySide)
+                if model.pane == .explore {
+                    CupertinoRadioExplore(model: state.radioExplore, librarian: state.session?.librarian, wide: sideBySide)
+                } else {
+                    content(sideBySide: sideBySide)
+                }
             }
             .padding(.horizontal, CU.Space.xl)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -78,6 +82,10 @@ struct CupertinoStations: View {
             Spacer(minLength: 0)
             HStack(spacing: CU.Space.s) {
                 if model.pane == .stations { addStationButton }
+                if model.pane == .explore {
+                    Button("Surprise me", systemImage: "dice") { state.radioExplore.surpriseMe() }
+                        .buttonStyle(CapsuleButtonStyle(small: true, outlined: true))
+                }
                 CUSegmented(StationsModel.Pane.allCases.map { (value: $0, label: $0.rawValue) },
                             selection: Binding(get: { model.pane }, set: { model.pane = $0 }), accessibilityName: "Radio view")
             }
@@ -98,6 +106,10 @@ struct CupertinoStations: View {
     }
 
     private var summary: String? {
+        if model.pane == .explore {
+            guard state.radioExplore.hubPhase == .loaded, let hub = state.radioExplore.hub else { return nil }
+            return "Explore \(hub.stats.stations.formatted())+ working stations · Radio Browser"
+        }
         if model.pane == .heard { let n = state.radioPlays.count; return n == 0 ? nil : (n == 1 ? "1 song heard" : "\(n) songs heard") }
         guard model.phase == .loaded, !model.isEmpty else { return nil }
         let n = model.stations.count
