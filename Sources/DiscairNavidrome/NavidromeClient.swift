@@ -150,8 +150,12 @@ public struct NavidromeClient: Sendable {
     }
 
     public func playlistSongIDs(id: String) async throws -> [String] {
+        try await playlistSongs(id: id).map(\.id)
+    }
+
+    public func playlistSongs(id: String) async throws -> [NavidromeSong] {
         try requireID(id)
-        return try await call("getPlaylist", [.init(name: "id", value: id)], as: PlaylistPayload.self).playlist.entry?.map(\.id) ?? []
+        return try await call("getPlaylist", [.init(name: "id", value: id)], as: PlaylistPayload.self).playlist.entry ?? []
     }
 
     public func addToPlaylist(id: String, songIDs: [String]) async throws {

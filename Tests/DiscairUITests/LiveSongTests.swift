@@ -40,9 +40,10 @@ final class FakeGetSource: RadioGetSource, @unchecked Sendable {
 }
 
 extension RadioGetResult {
-    static func make(ok: Bool, message: String? = nil) -> RadioGetResult {
+    static func make(ok: Bool, message: String? = nil, status: String? = nil) -> RadioGetResult {
         var json: [String: Any] = ["ok": ok]
         if let message { json["message"] = message }
+        if let status { json["status"] = status }
         return try! JSONDecoder().decode(RadioGetResult.self, from: JSONSerialization.data(withJSONObject: json))
     }
 }
@@ -240,6 +241,21 @@ private func make(proxied: Bool = true) -> (PlayerModel, FakeNowSource, RadioSta
         source.result = RadioGetResult.make(ok: true)
         await d.get(playID: 4)
         #expect(source.sent == [4, 4] && d.state(now: song("Air", "One", playID: 4)) == .done && reloads == 1)
+    }
+
+    @Test func onlyAnAcceptedDownloadIsQueuedForRadioGems() async {
+        let downloads = RadioDownloads(), source = FakeGetSource()
+        downloads.configure(source: source)
+        var accepted = 0
+        source.result = RadioGetResult.make(ok: true, status: "no_matches")
+        await downloads.get(playID: 4) { _ in accepted += 1 }
+        #expect(accepted == 0)
+        #expect(downloads.state(now: song("Air", "One", playID: 4)) == .failed)
+
+        source.result = RadioGetResult.make(ok: true, status: "queued")
+        await downloads.get(playID: 4) { _ in accepted += 1 }
+        await downloads.get(playID: 4) { _ in accepted += 1 }
+        #expect(accepted == 1)
     }
 
     @Test func aNetworkFailureIsATryAgainWithWords() async {

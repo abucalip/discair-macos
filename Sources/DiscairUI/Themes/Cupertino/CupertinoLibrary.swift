@@ -65,23 +65,17 @@ struct CupertinoLibrary: View {
                                 CoverView(album: r.albumItem).frame(width: 128).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                     .overlay { if r.id == selected { RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(CU.accent, lineWidth: 3) } }
                                     .shadow(color: CU.shadowInk.opacity(0.2), radius: 7, y: 4).padding(.bottom, 8)
-                                Text(r.title).fontWeight(.semibold).lineLimit(1)
+                                HStack {
+                                    Text(r.title).fontWeight(.semibold).lineLimit(1)
+                                    Spacer(minLength: 0)
+                                    songMenu(r, rows: all, index: i)
+                                }
                                 Text(r.artist).foregroundStyle(CU.textSecondary).lineLimit(1)
                             }
                             .font(CU.Font.body.weighted(.regular)).frame(width: 128, alignment: .leading).contentShape(Rectangle())
                             .onTapGesture(count: 2) { selected = r.id; state.play(rows: all, startAt: i) }
                             .onTapGesture { selected = r.id }
-                            .contextMenu {
-                                Button("Play") { state.play(rows: all, startAt: i) }
-                                if let item = PlayerModel.item(r) {
-                                    Button("Play Next") { state.player.playNext(item) }
-                                    Button("Add to Queue") { state.player.addToQueue(item) }
-                    if state.radio.sonicAvailable {
-                        Button("Songs That Sound Like This") { state.startSonicRadio(seed: item) }
-                        Button("Sonic Path from Playing Song") { state.showSonicPath(to: item) }
-                    }
-                                }
-                            }
+                            .contextMenu { songMenuItems(r, rows: all, index: i) }
                             .accessibilityElement(children: .combine)
                             .accessibilityLabel("\(r.title), \(r.artist)")
                         }
@@ -91,20 +85,12 @@ struct CupertinoLibrary: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(all[first..<min(all.count, first + Self.pageSize)].enumerated()), id: \.element.id) { n, r in
                     let i = first + n   // position in the whole sorted list: the queue is the table in the order shown
-                    row(r, shaded: n % 2 == 0, on: r.id == selected)
-                        .onTapGesture(count: 2) { selected = r.id; state.play(rows: all, startAt: i) }
-                        .onTapGesture { selected = r.id }
-                        .contextMenu {
-                            Button("Play") { state.play(rows: all, startAt: i) }
-                            if let item = PlayerModel.item(r) {
-                                Button("Play Next") { state.player.playNext(item) }
-                                Button("Add to Queue") { state.player.addToQueue(item) }
-                    if state.radio.sonicAvailable {
-                        Button("Songs That Sound Like This") { state.startSonicRadio(seed: item) }
-                        Button("Sonic Path from Playing Song") { state.showSonicPath(to: item) }
+                    row(r, shaded: n % 2 == 0, on: r.id == selected) {
+                        songMenu(r, rows: all, index: i)
                     }
-                            }
-                        }
+                    .onTapGesture(count: 2) { selected = r.id; state.play(rows: all, startAt: i) }
+                    .onTapGesture { selected = r.id }
+                    .contextMenu { songMenuItems(r, rows: all, index: i) }
                 }
                 }
                 }
@@ -168,6 +154,7 @@ struct CupertinoLibrary: View {
             headCell(.title, w[1]); headCell(.artist, w[2]); headCell(.year, w[3]); headCell(.genre, w[4])
             headCell(.format, w[5]); headCell(.bitrate, w[6]); headCell(.rating, w[7]); headCell(.plays, w[8])
             headCell(.lastPlayed, w[9]); headCell(.added, w[10]); headCell(.mbid, w[11])
+            cell(36) { EmptyView() }
         }
         .font(CU.Font.callout.weighted(.medium)).foregroundStyle(CU.textSecondary).padding(.vertical, 8)
         .overlay(alignment: .bottom) { Rectangle().fill(CU.shadowInk.opacity(0.08)).frame(height: 1) }
@@ -184,7 +171,7 @@ struct CupertinoLibrary: View {
         .accessibilityAddTraits(sortKey == k ? .isSelected : [])
     }
 
-    private func row(_ r: SongRow, shaded: Bool, on: Bool) -> some View {
+    private func row<Actions: View>(_ r: SongRow, shaded: Bool, on: Bool, @ViewBuilder actions: () -> Actions) -> some View {
         HStack(spacing: 0) {
             cell(w[0]) { CoverView(album: r.albumItem).frame(width: 24).clipShape(RoundedRectangle(cornerRadius: 4)) }
             cell(w[1]) { Text(r.title).lineLimit(1) }
@@ -199,6 +186,7 @@ struct CupertinoLibrary: View {
             cell(w[8]) { Text(String(r.plays)) }
             cell(w[9]) { Text(r.lastPlayed) }; cell(w[10]) { Text(r.added) }
             cell(w[11]) { if !r.hasMBID { Text("Missing").font(CU.Font.caption.weighted(.semibold)).foregroundStyle(on ? CU.onAccent : CU.accent) } }
+            cell(36, actions)
         }
         .font(CU.Font.body.weighted(.regular)).monospacedDigit()
         .foregroundStyle(on ? CU.onAccent : CU.text)
@@ -210,6 +198,23 @@ struct CupertinoLibrary: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func songMenu(_ song: SongRow, rows: [SongRow], index: Int) -> some View {
+        SongActionsMenu(title: song.title) { songMenuItems(song, rows: rows, index: index) }
+    }
+
+    @ViewBuilder private func songMenuItems(_ song: SongRow, rows: [SongRow], index: Int) -> some View {
+        Button("Play") { state.play(rows: rows, startAt: index) }
+        if let item = PlayerModel.item(song) {
+            Button("Play Next") { state.player.playNext(item) }
+            Button("Add to Queue") { state.player.addToQueue(item) }
+            AddToPlaylistMenu(state: state, songID: item.songID)
+            if state.radio.sonicAvailable {
+                Button("Songs That Sound Like This") { state.startSonicRadio(seed: item) }
+                Button("Sonic Path from Playing Song") { state.showSonicPath(to: item) }
+            }
+        }
     }
 
     private func cell<C: View>(_ width: CGFloat?, @ViewBuilder _ c: () -> C) -> some View {
