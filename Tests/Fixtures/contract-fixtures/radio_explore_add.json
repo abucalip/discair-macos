@@ -1,0 +1,32 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/radio/explore/add",
+    "query": {},
+    "body": {
+      "stationuuid": "962cc6df-0601-11e8-ae97-52543be04c81"
+    }
+  },
+  "response": {
+    "status": 200,
+    "content_type": "application/json",
+    "elapsed_seconds": 0.0,
+    "body": {
+      "station": {
+        "id": "17",
+        "name": "Example FM",
+        "proxied": false,
+        "homepage_url": null,
+        "logo_url": "/api/radio/stations/17/logo",
+        "favourite": false,
+        "tags": [
+          "ambient"
+        ],
+        "last_played_at": null
+      },
+      "relay_enabled": false,
+      "relay_note": "Set the app address to enable relay."
+    }
+  },
+  "captured_at": "2026-12-03"
+}

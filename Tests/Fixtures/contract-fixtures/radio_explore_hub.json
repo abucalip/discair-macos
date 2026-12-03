@@ -1,0 +1,125 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/radio/explore/hub",
+    "query": {}
+  },
+  "response": {
+    "status": 200,
+    "content_type": "application/json",
+    "elapsed_seconds": 0.0,
+    "body": {
+      "stats": {
+        "stations": 4
+      },
+      "genres": [
+        {
+          "name": "Jazz",
+          "stationcount": 0
+        },
+        {
+          "name": "Electronic",
+          "stationcount": 0
+        },
+        {
+          "name": "Indie",
+          "stationcount": 0
+        },
+        {
+          "name": "Ambient",
+          "stationcount": 3
+        },
+        {
+          "name": "Classical",
+          "stationcount": 0
+        },
+        {
+          "name": "World",
+          "stationcount": 0
+        },
+        {
+          "name": "Rock",
+          "stationcount": 0
+        },
+        {
+          "name": "Hip-Hop",
+          "stationcount": 0
+        },
+        {
+          "name": "Pop",
+          "stationcount": 0
+        },
+        {
+          "name": "Folk",
+          "stationcount": 0
+        },
+        {
+          "name": "Soul",
+          "stationcount": 0
+        },
+        {
+          "name": "News",
+          "stationcount": 0
+        }
+      ],
+      "countries": [
+        {
+          "name": "France",
+          "iso_3166_1": "FR",
+          "stationcount": 4
+        }
+      ],
+      "trending": [
+        {
+          "name": "Example FM",
+          "country": null,
+          "state": null,
+          "language": null,
+          "stationuuid": "962cc6df-0601-11e8-ae97-52543be04c81",
+          "country_code": null,
+          "tags": [
+            "ambient"
+          ],
+          "codec": "AAC",
+          "hls": false,
+          "relay_ready": true,
+          "homepage_url": null,
+          "logo_url": "/api/radio/explore/logo/962cc6df-0601-11e8-ae97-52543be04c81",
+          "preview_url": "/api/radio/explore/preview",
+          "bitrate": 256,
+          "votes": 0,
+          "click_count": 0,
+          "click_trend": 0,
+          "already_added": false,
+          "owned_station_id": null
+        }
+      ],
+      "high_bitrate": [
+        {
+          "name": "Example FM",
+          "country": null,
+          "state": null,
+          "language": null,
+          "stationuuid": "962cc6df-0601-11e8-ae97-52543be04c81",
+          "country_code": null,
+          "tags": [
+            "ambient"
+          ],
+          "codec": "AAC",
+          "hls": false,
+          "relay_ready": true,
+          "homepage_url": null,
+          "logo_url": "/api/radio/explore/logo/962cc6df-0601-11e8-ae97-52543be04c81",
+          "preview_url": "/api/radio/explore/preview",
+          "bitrate": 256,
+          "votes": 0,
+          "click_count": 0,
+          "click_trend": 0,
+          "already_added": false,
+          "owned_station_id": null
+        }
+      ]
+    }
+  },
+  "captured_at": "2026-12-03"
+}
