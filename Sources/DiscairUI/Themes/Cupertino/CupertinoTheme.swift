@@ -269,10 +269,27 @@ struct CupertinoWindow: View {
         .background(CU.backdrop)
         .foregroundStyle(CU.text)
         .onChange(of: state.screen) { _, _ in heroScroll.offset = 0 }
-        .background(WindowConfigurator(canDragAt: { [state] p, size in
-            let w = Self.trailingPanelWidth(for: state)
-            return !(w > 0 && p.x > size.width - w && p.y < size.height - CupertinoPlayerBar.height)
+        .background(WindowConfigurator(canDragAt: { [state] point, size in
+            Self.canDragWindow(at: point, size: size, state: state)
         }))
+    }
+
+    static func canDragWindow(at point: CGPoint, size: CGSize, state: AppState) -> Bool {
+        let abovePlayer = point.y < size.height - CupertinoPlayerBar.height
+        let panelWidth = trailingPanelWidth(for: state)
+        if panelWidth > 0 && point.x > size.width - panelWidth && abovePlayer {
+            return false
+        }
+
+        // Let Settings controls handle drags while keeping the surrounding window chrome draggable.
+        if state.screen == .settings || state.screen == .equalizer {
+            let contentLeading = CU.Shell.contentLeading - CU.Shell.sidebarReduction(compact: state.sidebarCompact)
+            if point.x >= contentLeading && point.y >= CU.Shell.contentTop && abovePlayer {
+                return false
+            }
+        }
+
+        return true
     }
 
     /// Width of the active full-height trailing inspector (Queue, or Timeline/Atlas inspector when Queue is closed).
