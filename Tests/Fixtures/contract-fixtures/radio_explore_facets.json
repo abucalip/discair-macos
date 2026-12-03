@@ -1,0 +1,79 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/radio/explore/facets",
+    "query": {}
+  },
+  "response": {
+    "status": 200,
+    "content_type": "application/json",
+    "elapsed_seconds": 0.0,
+    "body": {
+      "genres": [
+        {
+          "name": "Jazz",
+          "stationcount": 0
+        },
+        {
+          "name": "Electronic",
+          "stationcount": 0
+        },
+        {
+          "name": "Indie",
+          "stationcount": 0
+        },
+        {
+          "name": "Ambient",
+          "stationcount": 3
+        },
+        {
+          "name": "Classical",
+          "stationcount": 0
+        },
+        {
+          "name": "World",
+          "stationcount": 0
+        },
+        {
+          "name": "Rock",
+          "stationcount": 0
+        },
+        {
+          "name": "Hip-Hop",
+          "stationcount": 0
+        },
+        {
+          "name": "Pop",
+          "stationcount": 0
+        },
+        {
+          "name": "Folk",
+          "stationcount": 0
+        },
+        {
+          "name": "Soul",
+          "stationcount": 0
+        },
+        {
+          "name": "News",
+          "stationcount": 0
+        }
+      ],
+      "countries": [
+        {
+          "name": "France",
+          "iso_3166_1": "FR",
+          "stationcount": 4
+        }
+      ],
+      "languages": [
+        {
+          "name": "French",
+          "iso_639": "fr",
+          "stationcount": 2
+        }
+      ]
+    }
+  },
+  "captured_at": "2026-12-03"
+}
