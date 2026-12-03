@@ -63,7 +63,13 @@ struct CupertinoAppearance: View {
             Text("Used for the main button, the selected row and the highlighted bar in charts.")
                 .cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
             preview
-            CUHueSlider(mode: appearance.mode, hue: hue, onChange: { pending = $0 }, onDragging: { dragging = $0 })
+            CUHueSlider(mode: appearance.mode, hue: hue, onChange: { pending = $0 }, onDragging: { active in
+                dragging = active
+                if !active, let value = pending {
+                    appearance.setAccentHue(value)
+                    pending = nil
+                }
+            })
                 .task(id: pending) {
                     // A key press or a VoiceOver step has no drag end, so it applies after a short pause.
                     guard let value = pending, !dragging else { return }
@@ -128,7 +134,6 @@ struct CUHueSlider: View {
     let hue: Double
     var onChange: (Double) -> Void
     var onDragging: (Bool) -> Void
-    @State private var dragStarted = false
     @FocusState private var focused: Bool
 
     private static let thumb: CGFloat = 24
@@ -149,13 +154,20 @@ struct CUHueSlider: View {
                     .shadow(color: CU.shadowInk.opacity(0.25), radius: 2, y: 1)
             }
             .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { v in
-                    if !dragStarted { dragStarted = true; onDragging(true) }
-                    onChange(min(max((v.location.x - Self.thumb / 2) / travel, 0), 1) * 360)
-                }
-                .onEnded { _ in dragStarted = false; onDragging(false) })
+            .overlay {
+                PointerSurface(
+                    onDown: { point, _ in
+                        focused = true
+                        onDragging(true)
+                        updateHue(at: point, travel: travel)
+                    },
+                    onDrag: { point, _ in updateHue(at: point, travel: travel) },
+                    onUp: { point, _ in
+                        updateHue(at: point, travel: travel)
+                        onDragging(false)
+                    }
+                )
+            }
         }
         .frame(height: 32)
         .focusable().focused($focused)
@@ -171,5 +183,9 @@ struct CUHueSlider: View {
             @unknown default: break
             }
         }
+    }
+
+    private func updateHue(at point: CGPoint, travel: CGFloat) {
+        onChange(min(max((point.x - Self.thumb / 2) / travel, 0), 1) * 360)
     }
 }

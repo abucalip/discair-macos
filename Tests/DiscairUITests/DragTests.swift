@@ -7,6 +7,33 @@ import Testing
 @MainActor
 @Suite("Window drag and EQ drag")
 struct DragTests {
+    @Test func settingsContentBlocksWindowDragging() {
+        let state = AppState(screen: .settings)
+        let size = CGSize(width: 1200, height: 800)
+        let content = CGPoint(x: 500, y: 300)
+
+        for tab in SettingsTab.allCases {
+            state.settingsTab = tab
+            #expect(!CupertinoWindow.canDragWindow(at: content, size: size, state: state))
+        }
+        #expect(CupertinoWindow.canDragWindow(at: CGPoint(x: 500, y: 30), size: size, state: state))
+        #expect(CupertinoWindow.canDragWindow(at: CGPoint(x: 50, y: 300), size: size, state: state))
+        #expect(CupertinoWindow.canDragWindow(at: CGPoint(x: 500, y: 760), size: size, state: state))
+
+        let besideCompactSidebar = CGPoint(x: 150, y: 300)
+        #expect(CupertinoWindow.canDragWindow(at: besideCompactSidebar, size: size, state: state))
+        state.sidebarCompact = true
+        #expect(!CupertinoWindow.canDragWindow(at: besideCompactSidebar, size: size, state: state))
+
+        state.screen = .equalizer
+        #expect(!CupertinoWindow.canDragWindow(at: content, size: size, state: state))
+
+        state.screen = .home
+        #expect(CupertinoWindow.canDragWindow(at: content, size: size, state: state))
+        state.queueOpen = true
+        #expect(!CupertinoWindow.canDragWindow(at: CGPoint(x: 1150, y: 300), size: size, state: state))
+    }
+
     @Test func bandHeightMapsToGain() {
         #expect(EQBandDrag.gain(y: 60, trackHeight: 120) == 0)
         #expect(EQBandDrag.gain(y: 0, trackHeight: 120) == 12)
