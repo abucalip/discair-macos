@@ -47,7 +47,11 @@ struct CupertinoStations: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .sheet(item: $editingStation) { station in
-            StationDetailsSheet(station: station) { draft in await state.editStation(station, draft: draft) }
+            let autoDetected = model.nowByID[station.id]?.metadataSource == "auto"
+                || (state.player.live?.stationID == station.id && state.player.liveNow?.metadataSource == "auto")
+            StationDetailsSheet(station: station, autoDetectedMetadata: autoDetected) { draft in
+                await state.editStation(station, draft: draft)
+            }
         }
         .alert("Delete station?", isPresented: Binding(
             get: { deletingStation != nil },
@@ -361,21 +365,25 @@ struct OnAirPanel: View {
 /// Shared form for adding a station and editing its original stream address.
 struct StationDetailsSheet: View {
     private let editing: Bool
+    private let autoDetectedMetadata: Bool
     private let save: (StationRules.NewStation) async -> String?
     @State private var name: String
     @State private var streamURL: String
     @State private var homepageURL: String
+    @State private var metadataURL: String
     @State private var problem: String?
     @State private var busy = false
     @Environment(\.dismiss) private var dismiss
     @FocusState private var nameFocused: Bool
 
-    init(station: RadioStation? = nil, save: @escaping (StationRules.NewStation) async -> String?) {
+    init(station: RadioStation? = nil, autoDetectedMetadata: Bool = false, save: @escaping (StationRules.NewStation) async -> String?) {
         editing = station != nil
+        self.autoDetectedMetadata = autoDetectedMetadata
         self.save = save
         _name = State(initialValue: station?.name ?? "")
         _streamURL = State(initialValue: station?.streamURL ?? "")
         _homepageURL = State(initialValue: station?.homepageURL ?? "")
+        _metadataURL = State(initialValue: station?.metadataURL ?? "")
     }
 
     var body: some View {
@@ -384,6 +392,16 @@ struct StationDetailsSheet: View {
             field("Name", text: $name, prompt: "FIP").focused($nameFocused)
             field("Stream URL", text: $streamURL, prompt: "https://stream.example.com/live")
             field("Internet address", text: $homepageURL, prompt: "https://example.com (optional)")
+            if editing {
+                VStack(alignment: .leading, spacing: CU.Space.xs) {
+                    field("Metadata URL", text: $metadataURL, prompt: "Optional RSS or live metadata URL")
+                    if metadataURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && autoDetectedMetadata {
+                        Text("Auto-detected from stream URL")
+                            .cuRole(CU.Font.callout)
+                            .foregroundStyle(CU.textSecondary)
+                    }
+                }
+            }
             if let problem {
                 Text(problem).cuRole(CU.Font.callout).foregroundStyle(CU.danger).accessibilityLabel("Problem: \(problem)")
             }
@@ -416,7 +434,7 @@ struct StationDetailsSheet: View {
     }
 
     private func submit() {
-        switch StationRules.newStation(name: name, streamURL: streamURL, homepageURL: homepageURL) {
+        switch StationRules.newStation(name: name, streamURL: streamURL, homepageURL: homepageURL, metadataURL: editing ? metadataURL : "") {
         case .failure(let p): problem = p.message
         case .success(let draft):
             problem = nil; busy = true

@@ -23,13 +23,23 @@ import DiscairCore
         let t = MockTransport { _, _ in (200, self.json(#"{"id":"11"}"#)) }
         let client = try client(t)
         try await client.updateRadioStation(station: "11", name: "New FM", streamURL: "https://new.example/live", homepageURL: "")
+        try await client.updateRadioStation(station: "11", name: "New FM", streamURL: "https://new.example/live", homepageURL: "", metadataURL: "https://www.radiofrance.fr/fip")
+        try await client.updateRadioStation(station: "11", name: "New FM", streamURL: "https://new.example/live", homepageURL: "", metadataURL: "")
         try await client.deleteRadioStation(station: "11")
-        #expect(t.sent.map(\.httpMethod) == ["PUT", "DELETE"])
-        #expect(t.sent.map { $0.url?.path } == Array(repeating: "/api/radio/stations/11", count: 2))
+        #expect(t.sent.map(\.httpMethod) == ["PUT", "PUT", "PUT", "DELETE"])
+        #expect(t.sent.map { $0.url?.path } == Array(repeating: "/api/radio/stations/11", count: 4))
         #expect(sentBody(t.sent[0]) as? [String: String] == [
             "name": "New FM", "stream_url": "https://new.example/live", "homepage_url": ""
         ])
-        #expect(t.sent[1].httpBody == nil)
+        #expect(sentBody(t.sent[1]) as? [String: String] == [
+            "name": "New FM", "stream_url": "https://new.example/live", "homepage_url": "",
+            "metadata_url": "https://www.radiofrance.fr/fip"
+        ])
+        #expect(sentBody(t.sent[2]) as? [String: String] == [
+            "name": "New FM", "stream_url": "https://new.example/live", "homepage_url": "",
+            "metadata_url": ""
+        ])
+        #expect(t.sent[3].httpBody == nil)
     }
 
     @Test func emptyStationsFixtureIsAnEmptyList() async throws {

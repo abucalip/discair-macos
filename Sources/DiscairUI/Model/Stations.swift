@@ -4,17 +4,26 @@ import Foundation
 /// The radio page's rules, pure so a test can drive them (docs/plans/RADIO_PLAYBACK_PROPOSAL.md, S2-1 item 4; the words match
 /// Android's `model/Radio.kt`). Nothing here reads the network, the clock (it is passed in) or a view.
 enum StationRules {
-    /// What the Add station pop-up sends, already trimmed.
+    /// What the Add/Edit station pop-up sends, already trimmed.
     struct NewStation: Equatable, Sendable {
         let name: String, streamURL: String, homepageURL: String
+        let metadataURL: String
+
+        init(name: String, streamURL: String, homepageURL: String, metadataURL: String = "") {
+            self.name = name
+            self.streamURL = streamURL
+            self.homepageURL = homepageURL
+            self.metadataURL = metadataURL
+        }
     }
 
-    /// Checks the pop-up's three fields: a name and a stream address (http or https) are required; the internet address may be
-    /// blank but must be http or https when given. A problem is a sentence.
-    static func newStation(name: String, streamURL: String, homepageURL: String) -> Result<NewStation, ProblemText> {
+    /// Checks the pop-up's fields: a name and a stream address (http or https) are required; the internet address and optional
+    /// metadata URL may be blank but must be http or https when given. A problem is a sentence.
+    static func newStation(name: String, streamURL: String, homepageURL: String, metadataURL: String = "") -> Result<NewStation, ProblemText> {
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let s = streamURL.trimmingCharacters(in: .whitespacesAndNewlines)
         let h = homepageURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let m = metadataURL.trimmingCharacters(in: .whitespacesAndNewlines)
         func web(_ text: String) -> Bool {
             guard let u = URL(string: text), let scheme = u.scheme?.lowercased() else { return false }
             return (scheme == "http" || scheme == "https") && (u.host?.isEmpty == false)
@@ -22,7 +31,8 @@ enum StationRules {
         if n.isEmpty { return .failure(ProblemText(message: "Give the station a name.")) }
         if !web(s) { return .failure(ProblemText(message: "The stream URL must start with http:// or https://.")) }
         if !h.isEmpty && !web(h) { return .failure(ProblemText(message: "The internet address must start with http:// or https://.")) }
-        return .success(NewStation(name: n, streamURL: s, homepageURL: h))
+        if !m.isEmpty && !web(m) { return .failure(ProblemText(message: "The metadata URL must start with http:// or https://.")) }
+        return .success(NewStation(name: n, streamURL: s, homepageURL: h, metadataURL: m))
     }
     struct ProblemText: Error, Equatable, Sendable { let message: String }
 
