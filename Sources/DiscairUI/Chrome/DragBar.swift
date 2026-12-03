@@ -65,13 +65,14 @@ struct WaveformBars: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        guard !peaks.isEmpty, rect.width > 0 else { return path }
+        guard rect.width > 0, let maximum = peaks.max() else { return path }
         let count = max(1, min(peaks.count, Int(rect.width / 2)))
         let step = rect.width / CGFloat(count)
         for i in 0..<count {
             let lo = i * peaks.count / count, hi = max(lo + 1, (i + 1) * peaks.count / count)
-            let peak = CGFloat(peaks[lo..<min(hi, peaks.count)].max() ?? 0)
-            let h = max(2, peak * rect.height)
+            let peak = peaks[lo..<hi].max() ?? 0
+            let emphasized = maximum > 0 ? pow(CGFloat(peak / maximum), 14) : 0
+            let h = max(2, emphasized * rect.height)
             path.addRoundedRect(in: CGRect(x: CGFloat(i) * step + step * 0.15, y: rect.midY - h / 2, width: step * 0.7, height: h),
                                 cornerSize: CGSize(width: step * 0.35, height: step * 0.35))
         }
