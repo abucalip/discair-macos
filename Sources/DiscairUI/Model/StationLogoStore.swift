@@ -61,10 +61,16 @@ public final class StationLogoStore {
     }
 
     static func key(_ station: String, _ size: RadioLogoSize) -> String { "radio-logo|\(station)|\(size.rawValue)" }
+    static func coverKey(_ path: String) -> String { "radio-cover|\(path)" }
 
     /// Synchronously returns an already-cached logo if present in memory.
     func cached(station: String, size: RadioLogoSize) -> NSImage? {
         cache.object(forKey: Self.key(station, size) as NSString)
+    }
+
+    /// Synchronously returns an already-cached live track cover if present in memory.
+    func cachedCover(path: String) -> NSImage? {
+        cache.object(forKey: Self.coverKey(path) as NSString)
     }
 
     private func readDiskData(key: String) async -> Data? {
@@ -103,7 +109,7 @@ public final class StationLogoStore {
     /// The cover of the live song, by the server path of `RadioNow.coverPath`. Kept in memory only (songs change every few minutes);
     /// nil while it cannot be had, and a failed path is not asked for again until the song changes.
     public func cover(path: String) async -> NSImage? {
-        let key = "radio-cover|\(path)"
+        let key = Self.coverKey(path)
         if let hit = cache.object(forKey: key as NSString) { return hit }
         if failed[key] != nil { return nil }
         guard let source else { return nil }
@@ -170,5 +176,49 @@ struct StationLogo: View {
                 image = await store.logo(station: station.id, size: size > 64 ? .large : .small)
             }
             .accessibilityHidden(true)       // the station's name is read by the row
+    }
+}
+
+/// Live track artwork for the player bar and On Air panel (RM-4): renders `RadioNow.coverPath` when available,
+/// falling back cleanly to `StationLogo` while loading, when `coverPath` is nil, or when fetching fails.
+struct LiveStationArtwork: View {
+    let station: RadioStation?
+    let coverPath: String?
+    var size: CGFloat = 50
+    var radiusFraction: CGFloat = 0.22
+    @Environment(\.stationLogos) private var store
+    @State private var cover: NSImage?
+
+    private var trimmedPath: String? {
+        guard let raw = coverPath?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        return raw
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * radiusFraction, style: .continuous)
+        let shownCover = trimmedPath.flatMap { cover ?? store?.cachedCover(path: $0) }
+        Group {
+            if let shownCover {
+                Image(nsImage: shownCover)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(shape)
+                    .accessibilityHidden(true)
+            } else if let station {
+                StationLogo(station: station, size: size, radiusFraction: radiusFraction)
+            } else {
+                shape
+                    .fill(CU.bgFill)
+                    .frame(width: size, height: size)
+                    .accessibilityHidden(true)
+            }
+        }
+        .task(id: "\(trimmedPath ?? "")|\(store?.generation ?? 0)") {
+            guard let store, let path = trimmedPath else { cover = nil; return }
+            if let hit = store.cachedCover(path: path) { cover = hit; return }
+            cover = nil
+            cover = await store.cover(path: path)
+        }
     }
 }
