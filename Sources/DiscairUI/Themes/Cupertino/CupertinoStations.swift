@@ -328,7 +328,9 @@ struct OnAirPanel: View {
     private func hero(_ live: LiveSession) -> some View {
         let station = stations.stations.first { $0.id == live.stationID }
         return HStack(spacing: 16) {
-            if let station { StationLogo(station: station, size: 96) }
+            if station != nil || (player.liveNow?.coverPath?.isEmpty == false) {
+                LiveStationArtwork(station: station, coverPath: player.liveNow?.coverPath, size: 96)
+            }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     LiveBadge()

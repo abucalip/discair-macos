@@ -161,8 +161,7 @@ struct CupertinoPlayerBar: View {
     private func liveRow(_ live: LiveSession) -> some View {
         HStack(spacing: 16) {
             HStack(spacing: 16) {
-                if let station = liveStation { StationLogo(station: station, size: 50, radiusFraction: 0.16) }
-                else { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(CU.bgFill).frame(width: 50, height: 50) }
+                LiveStationArtwork(station: liveStation, coverPath: p.liveNow?.coverPath, size: 50, radiusFraction: 0.16)
                 VStack(alignment: .leading, spacing: 4) {
                     let line = p.liveLine
                     Text(line.headline(station: live.name)).font(CU.Font.body.weighted(.semibold)).lineLimit(1)
