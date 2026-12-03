@@ -50,10 +50,12 @@ extension LibrarianClient {
         return try decodePublic(RadioNowAll.self, data, http)
     }
 
-    public func updateRadioStation(station: String, name: String, streamURL: String, homepageURL: String) async throws {
-        let body = try JSONSerialization.data(withJSONObject: [
+    public func updateRadioStation(station: String, name: String, streamURL: String, homepageURL: String, metadataURL: String? = nil) async throws {
+        var payload: [String: String] = [
             "name": name, "stream_url": streamURL, "homepage_url": homepageURL
-        ])
+        ]
+        if let metadataURL { payload["metadata_url"] = metadataURL }
+        let body = try JSONSerialization.data(withJSONObject: payload)
         try await radioWrite("PUT", Self.stationPath(station), body: body)
     }
 

@@ -267,6 +267,6 @@ extension RadioStation {
     func replacing(favourite: Bool? = nil, tags: [String]? = nil, lastPlayedAt: Double? = nil) -> RadioStation {
         RadioStation(id: id, name: name, proxied: proxied, playableURL: playableURL, homepageURL: homepageURL, logoPath: logoPath,
                      favourite: favourite ?? self.favourite, tags: tags ?? self.tags, lastPlayedAt: lastPlayedAt ?? self.lastPlayedAt,
-                     streamURL: streamURL)
+                     streamURL: streamURL, metadataURL: metadataURL)
     }
 }

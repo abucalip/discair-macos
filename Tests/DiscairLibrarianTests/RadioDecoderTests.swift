@@ -19,12 +19,15 @@ import Foundation
     }
 
     @Test func stationEditorUsesTheOriginalAddress() throws {
-        let body = #"{"id":"1","name":"A","proxied":true,"playable_url":"https://relay.example/token","stream_url":"https://origin.example/live"}"#
+        let body = #"{"id":"1","name":"A","proxied":true,"playable_url":"https://relay.example/token","stream_url":"https://origin.example/live","metadata_url":"https://www.radiofrance.fr/fip"}"#
         let station = try decode(RadioStation.self, body)
         #expect(station.streamURL == "https://origin.example/live")
         #expect(station.playableURL == "https://relay.example/token")
-        let older = #"{"id":"1","name":"A","proxied":true,"playable_url":"https://relay.example/token"}"#
-        #expect(try decode(RadioStation.self, older).streamURL == nil)
+        #expect(station.metadataURL == "https://www.radiofrance.fr/fip")
+        #expect(!"\(station)".contains("radiofrance.fr"))
+        let older = #"{"id":"1","name":"A","proxied":true,"playable_url":"https://relay.example/token","metadata_url":""}"#
+        let olderStation = try decode(RadioStation.self, older)
+        #expect(olderStation.streamURL == nil && olderStation.metadataURL == nil)
     }
 
     @Test func emptyStationsFixtureIsEmpty() throws {
@@ -74,8 +77,14 @@ import Foundation
     }
 
     @Test func nowReadsLooseValuesWithoutFailing() throws {
-        let now = try decode(RadioNow.self, #"{"state":"ok","artist":"  ","title":"T","play_id":4.0,"in_library":"no","cover_url":""}"#)
-        #expect(now.artist == nil && now.title == "T" && now.playID == 4 && !now.inLibrary && now.coverPath == nil)
+        let now = try decode(RadioNow.self, #"{"state":"ok","artist":"  ","title":"T","play_id":4.0,"in_library":"no","cover_url":"","metadata_source":"  "}"#)
+        #expect(now.artist == nil && now.title == "T" && now.playID == 4 && !now.inLibrary && now.coverPath == nil && now.metadataSource == nil)
+    }
+
+    @Test func nowDecodesLiveCoverAndMetadataSource() throws {
+        let now = try decode(RadioNow.self, #"{"state":"ok","artist":"FIP Artist","title":"Song","play_id":7,"in_library":false,"cover_url":"/api/radio/stations/11/now-cover?v=abc123","metadata_source":"auto"}"#)
+        #expect(now.coverPath == "/api/radio/stations/11/now-cover?v=abc123")
+        #expect(now.metadataSource == "auto")
     }
 
     @Test func nowAllIsKeyedByStationIDAndDropsRowsWithoutOne() throws {

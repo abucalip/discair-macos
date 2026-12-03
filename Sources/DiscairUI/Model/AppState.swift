@@ -528,7 +528,8 @@ public final class AppState {
         guard let librarian = session?.librarian else { return "Not connected to Librarian." }
         do {
             try await librarian.updateRadioStation(station: station.id, name: draft.name,
-                                                   streamURL: draft.streamURL, homepageURL: draft.homepageURL)
+                                                   streamURL: draft.streamURL, homepageURL: draft.homepageURL,
+                                                   metadataURL: draft.metadataURL)
         } catch {
             return StationsModel.message(error)
         }

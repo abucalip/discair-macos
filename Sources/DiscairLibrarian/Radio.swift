@@ -17,6 +17,8 @@ public struct RadioStation: Decodable, Equatable, Sendable, Identifiable {
     /// Original source address for the station editor. Playback uses playableURL.
     public let streamURL: String?
     public let homepageURL: String?
+    /// Optional owner-set external metadata feed URL (RSS/Atom, Radio France page, or Icecast/SHOUTcast JSON).
+    public let metadataURL: String?
     /// A server path, always present (the generated tile is served when nothing else is found).
     public let logoPath: String
     public let favourite: Bool
@@ -26,7 +28,7 @@ public struct RadioStation: Decodable, Equatable, Sendable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, proxied, favourite, tags
-        case streamURL = "stream_url"
+        case streamURL = "stream_url", metadataURL = "metadata_url"
         case playableURL = "playable_url", homepageURL = "homepage_url", logoPath = "logo_url", lastPlayedAt = "last_played_at"
     }
 
@@ -47,6 +49,7 @@ public struct RadioStation: Decodable, Equatable, Sendable, Identifiable {
         proxied = (try? c.decode(Bool.self, forKey: .proxied)) ?? false
         streamURL = text(.streamURL) ?? (proxied ? nil : playable)
         homepageURL = text(.homepageURL)
+        metadataURL = text(.metadataURL)
         logoPath = text(.logoPath) ?? "/api/radio/stations/\(rawID)/logo"
         favourite = (try? c.decode(Bool.self, forKey: .favourite)) ?? false
         tags = ((try? c.decode([FeedLossy<String>].self, forKey: .tags)) ?? []).compactMap(\.value)
@@ -55,9 +58,10 @@ public struct RadioStation: Decodable, Equatable, Sendable, Identifiable {
 
     public init(id: String, name: String, proxied: Bool = false, playableURL: String, homepageURL: String? = nil,
                 logoPath: String? = nil, favourite: Bool = false, tags: [String] = [], lastPlayedAt: Double? = nil,
-                streamURL: String? = nil) {
+                streamURL: String? = nil, metadataURL: String? = nil) {
         self.id = id; self.name = name; self.proxied = proxied; self.playableURL = playableURL; self.homepageURL = homepageURL
         self.streamURL = streamURL ?? (proxied ? nil : playableURL)
+        self.metadataURL = metadataURL
         self.logoPath = logoPath ?? "/api/radio/stations/\(id)/logo"
         self.favourite = favourite; self.tags = tags; self.lastPlayedAt = lastPlayedAt
     }
@@ -115,10 +119,13 @@ public struct RadioNow: Decodable, Equatable, Sendable {
     public let inLibrary: Bool
     /// A server artwork path for the live song; null when none was found.
     public let coverPath: String?
+    /// Where the live metadata came from: `"icy"`, `"custom"`, `"auto"`, or nil.
+    public let metadataSource: String?
 
     enum CodingKeys: String, CodingKey {
         case state, artist, title
         case rawTitle = "raw_title", playID = "play_id", inLibrary = "in_library", coverPath = "cover_url"
+        case metadataSource = "metadata_source"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -128,15 +135,16 @@ public struct RadioNow: Decodable, Equatable, Sendable {
             return s
         }
         state = RadioNowState(word: try? c.decode(String.self, forKey: .state))
-        rawTitle = text(.rawTitle); artist = text(.artist); title = text(.title); coverPath = text(.coverPath)
+        rawTitle = text(.rawTitle); artist = text(.artist); title = text(.title)
+        coverPath = text(.coverPath); metadataSource = text(.metadataSource)
         playID = (try? c.decode(Int.self, forKey: .playID)) ?? (try? c.decode(Double.self, forKey: .playID)).map { Int($0) }
         inLibrary = (try? c.decode(Bool.self, forKey: .inLibrary)) ?? false
     }
 
     public init(state: RadioNowState, rawTitle: String? = nil, artist: String? = nil, title: String? = nil,
-                playID: Int? = nil, inLibrary: Bool = false, coverPath: String? = nil) {
+                playID: Int? = nil, inLibrary: Bool = false, coverPath: String? = nil, metadataSource: String? = nil) {
         self.state = state; self.rawTitle = rawTitle; self.artist = artist; self.title = title
-        self.playID = playID; self.inLibrary = inLibrary; self.coverPath = coverPath
+        self.playID = playID; self.inLibrary = inLibrary; self.coverPath = coverPath; self.metadataSource = metadataSource
     }
 
     /// An unreadable body reads as unreachable, never as a song.
