@@ -125,8 +125,8 @@ struct TopSongsPanel: View {
             Spacer(minLength: 4)
             if s.owned {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel("In your library")
-            } else if let album = s.album {
-                let item = AlbumItem(id: 9000 + s.rank, title: album, artist: state.selectedArtist.name, year: 0, genre: "", format: "", owned: false,
+            } else if let album = s.album, s.downloadEligible != false {
+                let item = AlbumItem(id: 9000 + s.rank, title: album, artist: s.artist ?? state.selectedArtist.name, year: 0, genre: "", format: "", owned: false,
                                      hue: LibraryModel.hue(for: album))
                 let label = state.acquisition.buttonLabel(for: item, song: s.name)
                 action(label, primary: true) { state.actions.getSong(album: item, title: s.name, trackNumber: nil) }

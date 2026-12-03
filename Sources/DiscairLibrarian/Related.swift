@@ -177,11 +177,18 @@ public struct TopSongEntry: Decodable, Equatable, Sendable, Identifiable {
     public let source: String?
     public let owned: Bool
     public let album: String?
+    public let artist: String?
+    public let downloadEligible: Bool?
 
-    enum CodingKeys: String, CodingKey { case rank, name, listenCount = "listen_count", source, owned, album }
+    enum CodingKeys: String, CodingKey {
+        case rank, name, listenCount = "listen_count", source, owned, album, artist
+        case downloadEligible = "download_eligible"
+    }
 
     public init(rank: Int, name: String, listenCount: Int? = nil, source: String? = nil, owned: Bool = false, album: String? = nil) {
         self.rank = rank; self.name = name; self.listenCount = listenCount; self.source = source; self.owned = owned; self.album = album
+        artist = nil
+        downloadEligible = nil
     }
 
     public init(from decoder: Decoder) throws {
@@ -192,6 +199,8 @@ public struct TopSongEntry: Decodable, Equatable, Sendable, Identifiable {
         source = try? c.decode(String.self, forKey: .source)
         owned = (try? c.decode(Bool.self, forKey: .owned)) ?? false
         album = (try? c.decode(String.self, forKey: .album)).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
+        artist = try? c.decode(String.self, forKey: .artist)
+        downloadEligible = try? c.decode(Bool.self, forKey: .downloadEligible)
     }
 
     /// "7.6K", "1.2M", or the plain number; nil when the source gave no count.

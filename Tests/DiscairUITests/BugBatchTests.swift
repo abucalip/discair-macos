@@ -246,7 +246,7 @@ struct ArtistPageDecodingTests {
       "bio":{"bio":{"text":"  Rapper and poet.  ","source":"Wikidata"}},
       "top_songs":{"items":[
         {"rank":2,"name":"Les Autres","listen_count":4963,"source":"listenbrainz","owned":true,"album":"Gibraltar"},
-        {"rank":1,"name":"Gibraltar","listen_count":7611,"source":"listenbrainz","owned":false,"album":"Gibraltar"},
+        {"rank":1,"name":"Gibraltar","listen_count":7611,"source":"listenbrainz","owned":false,"album":"Gibraltar","artist":"Abd Al Malik","download_eligible":true},
         {"rank":3,"name":"","listen_count":1}]},
       "similar":{"items":[{"name":"Oxmo Puccino","key":"oxmo puccino","owned":false}]}}}
     """#
@@ -256,6 +256,8 @@ struct ArtistPageDecodingTests {
         #expect(page.bio == "Rapper and poet." && page.bioSource == "Wikidata")
         #expect(page.topSongs.map(\.name) == ["Gibraltar", "Les Autres"])          // ranked, the nameless one dropped
         #expect(page.topSongs[0].listensText == "7.6K" && page.topSongs[1].owned)
+        #expect(page.topSongs[0].artist == "Abd Al Malik" && page.topSongs[0].downloadEligible == true)
+        #expect(page.topSongs[1].downloadEligible == nil)
         #expect(page.similar.map(\.name) == ["Oxmo Puccino"])
     }
 
