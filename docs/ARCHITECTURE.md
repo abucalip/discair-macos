@@ -19,6 +19,7 @@ Paths are relative to the repository root.
 | --- | --- |
 | Root shell and render modes | `Sources/DiscairUI/RootView.swift`, `Sources/DiscairUI/RenderMode.swift` |
 | Window chrome, navigation, and player bar | `Sources/DiscairUI/Chrome/` |
+| Radio Explore directory and station adds | `Sources/DiscairUI/Model/RadioExploreModel.swift`, `Sources/DiscairLibrarian/RadioExplore.swift`; focused tests: `RadioExploreModelTests`, `RadioExploreClientTests` |
 | Artist Radio and Discovery Mix | `Sources/DiscairLibrarian/RadioMix.swift`, `Sources/DiscairUI/Model/RadioMixModel.swift`, `Sources/DiscairUI/Themes/Cupertino/CupertinoRadioMix.swift`; focused tests: `RadioMixTests` |
 | Fresh Releases | `Sources/DiscairLibrarian/FreshReleases.swift`, `Sources/DiscairUI/Model/DiscoveryModel.swift`, `Sources/DiscairUI/Themes/Cupertino/CupertinoDiscover.swift`; focused tests: `DiscoveryClientTests`, `FreshReleasesTests` |
 | Cover Color | `Sources/DiscairLibrarian/CoverColor.swift`, `Sources/DiscairUI/Model/DiscoveryModel.swift`, `Sources/DiscairUI/Themes/Cupertino/CupertinoCoverColor.swift`; focused tests: `DiscoveryClientTests`, `CoverColorTests` |
