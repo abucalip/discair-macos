@@ -7,14 +7,17 @@ import Testing
 /// Can hold a response past cancellation to simulate a late server reply.
 actor DirectoryTransport: HTTPTransport {
     private let browseCountries: [(code: String, name: String)]
+    private let customizeHub: @Sendable (inout [String: Any]) -> Void
     var requests: [URLRequest] = []
     private var heldRoute: String?
     private var held: CheckedContinuation<Void, Never>?
     private var arrival: CheckedContinuation<Void, Never>?
     private var failure: String?
 
-    init(browseCountries: [(code: String, name: String)] = []) {
+    init(browseCountries: [(code: String, name: String)] = [],
+         customizeHub: @escaping @Sendable (inout [String: Any]) -> Void = { _ in }) {
         self.browseCountries = browseCountries
+        self.customizeHub = customizeHub
     }
 
     func hold(_ route: String) { heldRoute = route }
@@ -54,6 +57,7 @@ actor DirectoryTransport: HTTPTransport {
                  "stationcount": 6_000 - index * 500] as [String: Any]
             }
         }
+        if route == "hub" { customizeHub(&body) }
         return (try JSONSerialization.data(withJSONObject: body),
                 HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
     }

@@ -14,10 +14,11 @@ import Testing
         ]
         let client = try LibrarianClient(baseURL: URL(string: "https://lib.example")!,
             credential: Credential(username: "owner", password: "test"),
-            transport: DirectoryTransport(browseCountries: countries))
+            transport: DirectoryTransport(browseCountries: countries, customizeHub: Self.trendingFixture))
         state.radioExplore.configure(librarian: client)
         state.stations.pane = .explore
         await state.radioExplore.loadHub()?.value
+        #expect(state.radioExplore.hub?.trending.count == 4)
         for night in [false, true] { try render(state, filtered: false, night: night, width: 540) }
         for filtered in [false, true] {
             if filtered { await state.radioExplore.setFilters(.init(tag: "ambient"))?.value }
@@ -27,6 +28,30 @@ import Testing
         await state.radioExplore.setFilters(.init(query: "Ambient", countryCode: "FR", bitrateMin: 192,
                                                   relayReady: false, sort: .votes))?.value
         for night in [false, true] { try render(state, filtered: true, night: night, width: 540) }
+    }
+
+    nonisolated private static func trendingFixture(_ body: inout [String: Any]) {
+        guard let template = (body["trending"] as? [[String: Any]])?.first else { return }
+        let stations = [
+            ("Christmas FM Non-stop!", "FI", "Finland", "Italian", "AAC", 128, 45_566),
+            ("RTL", "FR", "France", "French", "AAC", 64, 31_200),
+            ("Radio Armisa", "IT", "Italy", "Italian", "MP3", 128, 22_000),
+            ("France Info", "FR", "France", "French", "AAC", 192, 19_800),
+        ]
+        body["trending"] = stations.enumerated().map { index, station in
+            var sample = template
+            sample["stationuuid"] = "962cc6df-0601-11e8-ae97-52543be04c8\(index)"
+            sample["name"] = station.0
+            sample["country_code"] = station.1
+            sample["country"] = station.2
+            sample["language"] = station.3
+            sample["codec"] = station.4
+            sample["bitrate"] = station.5
+            sample["votes"] = station.6
+            sample["homepage_url"] = "https://radio.example"
+            sample["tags"] = ["advent", "carols", "christmas", "holiday", "music", "seasonal"]
+            return sample
+        }
     }
 
     private func render(_ state: AppState, filtered: Bool, night: Bool, width: CGFloat = 1210) throws {
