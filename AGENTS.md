@@ -23,6 +23,7 @@ This repository (`abucalip/discair-macos`) holds the native macOS client for Dis
   - Choose targets with `scripts/select-tests.sh`
   - Run focused suites with `swift test --filter <TargetOrSuite>`
   - Set `DISCAIR_SKIP_KEYCHAIN_TESTS=1` when no unlocked login keychain is available.
+- **Update CI tests every session:** Each session working on `discair-macos` must update the CI workflow (`.github/workflows/ci.yml` and/or `scripts/select-tests.sh`) so CI runs the relevant tests for the changed code.
 - Report exactly what ran and what did not. Never claim a pass that was not run.
 
 ## Change cycle
