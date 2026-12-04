@@ -15,18 +15,13 @@ struct CupertinoRadioExplore: View {
     @FocusState private var focusedStation: String?
     @FocusState private var searching: Bool
 
-    private func filter<T>(_ key: WritableKeyPath<RadioExploreModel.Filters, T>, _ value: T) {
-        var filters = model.filters
-        filters[keyPath: key] = value
-        model.setFilters(filters)
+    private func filterBinding<Value>(_ keyPath: WritableKeyPath<RadioExploreModel.Filters, Value>) -> Binding<Value> {
+        Binding(get: { model.filters[keyPath: keyPath] }, set: { model.updateFilter(keyPath, to: $0) })
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CU.Space.m) {
-            ViewThatFits(in: .horizontal) {
-                HStack { search; controls }
-                VStack(alignment: .leading) { search; FlowLayout(spacing: 6) { controls } }
-            }
+            searchBar
             if wide {
                 HStack(alignment: .top, spacing: CU.Space.l) {
                     ScrollViewReader { proxy in
@@ -50,46 +45,121 @@ struct CupertinoRadioExplore: View {
         .onChange(of: model.selection?.stationUUID) { relay = true; autoTag = true }
     }
 
-    private var search: some View {
-        HStack {
+    private var searchBar: some View {
+        let shape = RoundedRectangle(cornerRadius: 10)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: CU.Space.m) { searchField.frame(minWidth: 200); inlineFilters }
+            VStack(alignment: .trailing, spacing: CU.Space.s) { searchField; inlineFilters }
+        }
+        .font(CU.Font.body.font)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .frame(maxWidth: .infinity)
+        .background(CU.bgFill, in: shape)
+        .overlay { shape.strokeBorder(searching ? CU.textSecondary : .clear).allowsHitTesting(false) }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: CU.Space.s) {
             Image(systemName: "magnifyingglass")
-            TextField("Search stations, genres, countries, or languages…", text: Binding(
-                get: { model.filters.query }, set: { filter(\.query, $0) }))
-                .textFieldStyle(.plain).focused($searching)
+                .foregroundStyle(CU.textSecondary)
+                .accessibilityHidden(true)
+            TextField("Search radio stations", text: filterBinding(\.query),
+                      prompt: Text("Search stations, genres, countries, languages…").foregroundStyle(CU.textSecondary))
+                .textFieldStyle(.plain)
+                .focused($searching)
+                .accessibilityLabel("Search radio stations")
         }
-        .padding(8).background(CU.bgFill, in: Capsule())
-        .overlay(Capsule().stroke(searching ? CU.accent : .clear))
-        .frame(minWidth: 180)
+        .frame(maxWidth: .infinity)
     }
 
-    @ViewBuilder private var controls: some View {
-        let f = model.filters
-        menu(model.facets?.countries.first { $0.countryCode == f.countryCode }?.name ?? "Country") {
-            Button("All countries") { filter(\.countryCode, nil) }
-            ForEach(model.facets?.countries ?? [], id: \.name) { c in
-                Button(Self.flag(c.countryCode) + " " + c.name) { filter(\.countryCode, c.countryCode) }
+    private var inlineFilters: some View {
+        HStack(spacing: CU.Space.s) {
+            countryMenu
+            filterSeparator
+            qualityMenu
+            filterSeparator
+            relayFilter
+        }
+        .fixedSize()
+    }
+
+    private var filterSeparator: some View {
+        Text("·").foregroundStyle(CU.textSecondary).accessibilityHidden(true)
+    }
+
+    private var countryMenu: some View {
+        let code = model.filters.countryCode
+        let countries = model.facets?.countries ?? []
+        let country = countries.first { $0.countryCode == code }?.name ?? code
+        return menu(country ?? "Country", name: "Country", value: country ?? "All countries", active: code != nil) {
+            Picker("Country", selection: filterBinding(\.countryCode)) {
+                Text("All countries").tag(String?.none)
+                ForEach(countries, id: \.name) { country in
+                    if let code = country.countryCode {
+                        Text("\(Self.flag(code)) \(country.name)").tag(Optional(code))
+                    }
+                }
             }
+            .pickerStyle(.inline)
         }
-        menu(f.tag?.capitalized ?? "Genre") {
-            Button("All genres") { filter(\.tag, nil) }
-            ForEach(model.facets?.genres ?? [], id: \.name) { g in Button(g.name) { filter(\.tag, g.name.lowercased()) } }
-        }
-        menu(f.bitrateMin == 0 ? "Any quality" : "≥ \(f.bitrateMin) kbps") {
-            ForEach([0, 128, 192], id: \.self) { n in Button(n == 0 ? "Any quality" : "≥ \(n) kbps") { filter(\.bitrateMin, n) } }
-        }
-        let sorts: [(RadioExploreSort, String)] = [(.trend,"Trending"), (.votes,"Top Voted"), (.bitrate,"Bitrate"), (.name,"A–Z")]
-        menu(sorts.first { $0.0 == f.sort }?.1 ?? "Sort") {
-            ForEach(sorts, id: \.0.rawValue) { sort, label in Button(label) { filter(\.sort, sort) } }
-        }
-        Button("Relay-ready") { filter(\.relayReady, !f.relayReady) }
-            .buttonStyle(.plain).padding(6).foregroundStyle(f.relayReady ? CU.content : CU.textSecondary)
-            .background(f.relayReady ? CU.text : CU.bgFill, in: Capsule())
-        if f.active { Button("Clear") { model.setFilters(.init()) }.buttonStyle(CapsuleButtonStyle(small: true)) }
+        .help(country ?? "Filter by country")
     }
 
-    private func menu<Choices: View>(_ label: String, @ViewBuilder choices: () -> Choices) -> some View {
-        Menu(label, content: choices).menuStyle(.borderlessButton).fixedSize()
-            .padding(6).background(CU.bgFill, in: Capsule())
+    private var qualityMenu: some View {
+        let minimum = model.filters.bitrateMin
+        let quality = minimum == 0 ? "Any quality" : "≥ \(minimum) kbps"
+        return menu(minimum == 0 ? "Quality" : quality, name: "Quality", value: quality, active: minimum != 0) {
+            Picker("Quality", selection: filterBinding(\.bitrateMin)) {
+                Text("Any quality").tag(0)
+                Text("≥ 128 kbps").tag(128)
+                Text("≥ 192 kbps").tag(192)
+            }
+            .pickerStyle(.inline)
+        }
+    }
+
+    private var relayFilter: some View {
+        let enabled = model.filters.relayReady
+        return Button { model.updateFilter(\.relayReady, to: !enabled) } label: {
+            HStack(spacing: CU.Space.xs) {
+                Image(systemName: "checkmark").opacity(enabled ? 1 : 0).accessibilityHidden(true)
+                Text("Relay-ready")
+            }
+            .foregroundStyle(enabled ? CU.text : CU.textSecondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Relay-ready only")
+        .accessibilityValue(enabled ? "On" : "Off")
+    }
+
+    private var sortMenu: some View {
+        let sorts: [(RadioExploreSort, String)] = [(.trend, "Trending"), (.votes, "Top Voted"), (.bitrate, "Bitrate"), (.name, "A–Z")]
+        let sort = model.filters.sort
+        let label = sorts.first { $0.0 == sort }?.1 ?? "Trending"
+        return menu(sort == .trend ? "Sort" : label, name: "Sort stations", value: label, active: sort != .trend) {
+            Picker("Sort stations", selection: filterBinding(\.sort)) {
+                ForEach(sorts, id: \.0.rawValue) { sort, label in Text(label).tag(sort) }
+            }
+            .pickerStyle(.inline)
+        }
+    }
+
+    private func menu<Choices: View>(_ label: String, name: String, value: String, active: Bool,
+                                    @ViewBuilder choices: () -> Choices) -> some View {
+        Menu(content: choices) {
+            HStack(spacing: CU.Space.xs) {
+                Text(label).lineLimit(1).frame(maxWidth: 132)
+                Image(systemName: "chevron.down").font(CU.Icon.small(.semibold))
+            }
+            .foregroundStyle(active ? CU.text : CU.textSecondary)
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(name)
+        .accessibilityValue(value)
     }
 
     private func heading(_ label: String) -> some View {
@@ -101,7 +171,9 @@ struct CupertinoRadioExplore: View {
             if model.filters.active {
                 HStack {
                     Button("← Browse Hub") { model.setFilters(.init()) }.buttonStyle(CapsuleButtonStyle(small: true))
-                    heading("\(model.items.count) stations")
+                    heading(model.items.count == 1 ? "1 station" : "\(model.items.count) stations")
+                    Spacer(minLength: 0)
+                    sortMenu
                 }
                 ForEach(model.items, id: \.stationUUID) { station in card(station, row: true); Divider() }
                 if model.resultsPhase == .failed {
@@ -115,7 +187,7 @@ struct CupertinoRadioExplore: View {
                 heading("Browse by Genre")
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
                     ForEach(Array(hub.genres.enumerated()), id: \.element.name) { index, genre in
-                        Button { filter(\.tag, genre.name.lowercased()) } label: {
+                        Button { model.updateFilter(\.tag, to: genre.name.lowercased()) } label: {
                             VStack(alignment: .leading) {
                                 Text(genre.name).cuRole(CU.Font.title3)
                                 Text("\(genre.stationCount) stations").cuRole(CU.Font.caption)
@@ -128,11 +200,11 @@ struct CupertinoRadioExplore: View {
                 heading("Browse by Country")
                 FlowLayout(spacing: 6) {
                     ForEach(hub.countries, id: \.name) { c in
-                        Button("\(Self.flag(c.countryCode)) \(c.name) · \(c.stationCount)") { filter(\.countryCode, c.countryCode) }
+                        Button("\(Self.flag(c.countryCode)) \(c.name) · \(c.stationCount)") { model.updateFilter(\.countryCode, to: c.countryCode) }
                             .buttonStyle(CapsuleButtonStyle(small: true))
                     }
                 }
-                shelf("Trending Worldwide", hub.trending)
+                shelf("Trending Worldwide", hub.trending, showsSort: true)
                 shelf("High Bitrate (≥ 192 kbps)", hub.highBitrate)
             } else if model.hubPhase == .failed { failure { model.loadHub() } }
             else if model.hubPhase == .loading { ProgressView("Loading radio directory…") }
@@ -147,9 +219,12 @@ struct CupertinoRadioExplore: View {
         }
     }
 
-    private func shelf(_ title: String, _ stations: [RadioExploreStation]) -> some View {
+    private func shelf(_ title: String, _ stations: [RadioExploreStation], showsSort: Bool = false) -> some View {
         VStack(alignment: .leading) {
-            heading(title)
+            HStack {
+                heading(title)
+                if showsSort { Spacer(minLength: 0); sortMenu }
+            }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 2)) {
                 ForEach(stations, id: \.stationUUID) { card($0, row: false) }
             }
@@ -255,7 +330,7 @@ struct CupertinoRadioExplore: View {
                 }
                 FlowLayout(spacing: 5) {
                     ForEach(s.tags, id: \.self) { tag in
-                        Button("#" + tag) { filter(\.tag, tag) }.buttonStyle(CapsuleButtonStyle(small: true))
+                        Button("#" + tag) { model.updateFilter(\.tag, to: tag) }.buttonStyle(CapsuleButtonStyle(small: true))
                     }
                 }
                 Divider()

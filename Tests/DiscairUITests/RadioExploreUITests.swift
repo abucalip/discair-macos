@@ -7,7 +7,7 @@ import Testing
 
 @MainActor struct RadioExploreUITests {
     @Test func rendersDirectoryAndResults() async throws {
-        let state = AppState(themeID: .cupertino, screen: .stations)
+        let state = AppState(themeID: .cupertino, screen: .stations, output: FakeOutput())
         let client = try LibrarianClient(baseURL: URL(string: "https://lib.example")!,
             credential: Credential(username: "owner", password: "test"), transport: DirectoryTransport())
         state.radioExplore.configure(librarian: client)
@@ -18,16 +18,19 @@ import Testing
             _ = try #require(state.radioExplore.selection)
             for night in [false, true] { try render(state, filtered: filtered, night: night) }
         }
+        await state.radioExplore.setFilters(.init(query: "Ambient", countryCode: "FR", bitrateMin: 192,
+                                                  relayReady: false, sort: .votes))?.value
+        for night in [false, true] { try render(state, filtered: true, night: night, width: 540) }
     }
 
-    private func render(_ state: AppState, filtered: Bool, night: Bool) throws {
+    private func render(_ state: AppState, filtered: Bool, night: Bool, width: CGFloat = 1040) throws {
         let previous = CUPalette.current
         CUPalette.current = night ? .night : .day
         defer { CUPalette.current = previous }
-        let view = CupertinoStations(state: state).frame(width: 1040, height: 900)
+        let view = CupertinoStations(state: state).frame(width: width, height: 900)
             .background(CU.content).environment(\.colorScheme, night ? .dark : .light)
         let host = NSHostingView(rootView: view)
-        let bounds = NSRect(x: 0, y: 0, width: 1040, height: 900)
+        let bounds = NSRect(x: 0, y: 0, width: width, height: 900)
         let window = NSWindow(contentRect: bounds, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host
         window.orderBack(nil)
@@ -37,6 +40,9 @@ import Testing
         let png = try #require(rep.representation(using: .png, properties: [:]))
         let directory = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DISCAIR_SCREENSHOT_DIR"] ?? NSTemporaryDirectory())
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try png.write(to: directory.appendingPathComponent("explore-\(filtered ? "results" : "hub")-\(night ? "night" : "day").png"))
+        let page = filtered ? "results" : "hub"
+        let theme = night ? "night" : "day"
+        let suffix = width < CupertinoStations.sideBySideWidth ? "-narrow" : ""
+        try png.write(to: directory.appendingPathComponent("explore-\(page)-\(theme)\(suffix).png"))
     }
 }

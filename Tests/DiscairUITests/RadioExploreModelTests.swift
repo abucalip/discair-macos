@@ -108,6 +108,21 @@ actor DirectoryTransport: HTTPTransport {
         #expect(model.resultsPhase == .idle && model.items.isEmpty && model.selection == model.hub?.trending.first)
     }
 
+    @Test func inlineFiltersPreserveOtherSelections() async throws {
+        await model.updateFilter(\.query, to: "ambient")?.value
+        await model.updateFilter(\.countryCode, to: "FR")?.value
+        await model.updateFilter(\.bitrateMin, to: 192)?.value
+        await model.updateFilter(\.relayReady, to: false)?.value
+        await model.updateFilter(\.sort, to: .votes)?.value
+        await model.updateFilter(\.countryCode, to: nil)?.value
+
+        #expect(model.filters == .init(query: "ambient", bitrateMin: 192, relayReady: false, sort: .votes))
+        let requestURL = try #require(await transport.requests.last?.url)
+        let query = try #require(URLComponents(url: requestURL, resolvingAgainstBaseURL: false)?.queryItems)
+        #expect(Dictionary(uniqueKeysWithValues: query.map { ($0.name, $0.value) }) == [
+            "q": "ambient", "bitrate_min": "192", "relay_ready": "false", "sort": "votes", "offset": "0", "limit": "30"])
+    }
+
     @Test func optimisticAddRollsBackThenSyncsOwnedList() async throws {
         await model.loadHub()?.value
         let station = try #require(model.selection)

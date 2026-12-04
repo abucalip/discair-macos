@@ -14,7 +14,7 @@ import Testing
     init() throws {
         client = try LibrarianClient(baseURL: URL(string: "https://lib.example")!,
             credential: Credential(username: "owner", password: "test"), transport: transport)
-        player = PlayerModel(defaults: UserDefaults(suiteName: "discair-preview-\(UUID())")!, liveOutput: output)
+        player = PlayerModel(output: FakeOutput(), defaults: UserDefaults(suiteName: "discair-preview-\(UUID())")!, liveOutput: output)
     }
 
     @Test func auditionUsesMintedURLWithoutOwnedStationTracking() async throws {
