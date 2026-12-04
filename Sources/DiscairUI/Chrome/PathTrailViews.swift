@@ -249,7 +249,7 @@ struct PathStopCard: View {
 
     /// Artist; "album · album artist" on Follow the Musician; the recording on Composition. Not on Sideman or Scene.
     private var secondLine: String? {
-        if case .artist(let kind) = context, kind == .sidemanToLeader || kind == .scenePath { return nil }
+        if case .artist(let kind) = context, kind == .sidemanToLeader || kind == .scenePath || kind == .influencePath { return nil }
         return step.detail.isEmpty ? nil : step.detail
     }
 

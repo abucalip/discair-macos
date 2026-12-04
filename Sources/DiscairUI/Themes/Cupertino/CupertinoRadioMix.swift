@@ -112,6 +112,7 @@ struct CupertinoRadioMix: View {
                     Text("Familiar").tag("familiar")
                     Text("Explore").tag("explore")
                     Text("Deep cuts").tag("deep_cuts")
+                    Text("Roots & Lineage").tag("lineage")
                 }
             } else {
                 Picker("Mode", selection: $mode) {

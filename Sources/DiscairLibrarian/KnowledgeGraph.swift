@@ -135,6 +135,7 @@ public enum PathKind: String, Sendable, CaseIterable {
     case labelPath = "label_path"
     case compositionPath = "composition_path"
     case scenePath = "scene_path"
+    case influencePath = "influence_path"
 }
 
 /// `GET /api/knowledge/paths`: `status` is "ok" or "empty"; an empty path has no stops and is never padded.

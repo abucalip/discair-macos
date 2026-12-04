@@ -67,6 +67,7 @@ public extension PathKind {
         case .labelPath: "Label"
         case .compositionPath: "Composition"
         case .scenePath: "Scene"
+        case .influencePath: "Influences"
         }
     }
     /// `startType` is the start's entity type (`group`, `person`), so wording fits a band or a single musician.
@@ -82,6 +83,7 @@ public extension PathKind {
         case .labelPath: "Albums released on the same labels as \(artist)'s records."
         case .compositionPath: "Other recordings of the same compositions as \(artist)'s, covers and live versions included."
         case .scenePath: "Artists from the same place and era as \(artist)."
+        case .influencePath: "Artists cited as influences on or influenced by \(artist)."
         }
     }
 }
@@ -318,6 +320,10 @@ public struct PathAnswer: Equatable, Sendable {
             case .scenePath:
                 return step(name, ["person": "Person", "group": "Group"][stop.entity.type] ?? "Artist", first?.via.map { "From \($0.name)" } ?? "",
                             symbol: "person.fill", target: .artist(name: name), artist: name)
+            case .influencePath:
+                let rel = first?.code == "influenced" ? "Influenced by \(p.start.name)" : "Influenced \(p.start.name)"
+                return step(name, ["person": "Person", "group": "Group"][stop.entity.type] ?? "Artist", rel,
+                            symbol: "person.fill", target: .artist(name: name), artist: name)
             }
         }
         // Deduplicate and order artist paths cleanly.
@@ -348,7 +354,7 @@ public struct PathAnswer: Equatable, Sendable {
             let unowned = steps.filter { !$0.owned }
             let owned = steps.filter(\.owned)
             steps = (unowned + owned).enumerated().map { i, s in s.with(id: i) }
-        case .scenePath:
+        case .scenePath, .influencePath:
             break
         }
         notes = p.truncated.map { [Self.truncation($0)] } ?? []
