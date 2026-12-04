@@ -1,0 +1,101 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Radio mockups</title>
+<style>
+:root{--bg:#0e0e10;--panel:#17171a;--line:#ffffff10;--txt:#f2f2f2;--dim:#8a8a90;--acc:#ff8a6b}
+*{box-sizing:border-box;margin:0;font-family:-apple-system,"SF Pro Text",sans-serif}
+body{background:#000;color:var(--txt);padding:30px;display:grid;gap:40px}
+h4{color:var(--dim);font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;margin:22px 0 10px}
+.win{background:var(--bg);border-radius:14px;width:1100px;padding:28px 34px;border:1px solid var(--line)}
+.top{display:flex;align-items:flex-end;justify-content:space-between}
+.top h1{font-size:30px;font-weight:700}.top small{color:var(--dim);font-size:12px}
+.seg{display:flex;background:#1d1d21;border-radius:8px;padding:2px}.seg span{padding:5px 14px;font-size:12px;color:var(--dim);border-radius:6px}.seg .on{background:#2c2c31;color:var(--txt)}
+.chips{display:flex;gap:6px;margin-top:18px;align-items:center}.chip{font-size:12px;padding:4px 11px;border-radius:99px;color:var(--dim);background:#1b1b1f;white-space:nowrap}.chip.on{background:var(--txt);color:#000}
+.hero{margin-top:20px;display:flex;gap:22px;padding:20px;border-radius:14px;background:linear-gradient(110deg,#3a1d2e,#17171a 70%)}
+.art{width:120px;height:120px;border-radius:10px;background:linear-gradient(135deg,#e6007e,#1fb3c8)}
+.hero .meta{flex:1;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.live{font-size:10px;font-weight:700;color:var(--acc);letter-spacing:.1em}
+.hero h2{font-size:24px}.hero p{color:var(--dim);font-size:13px}
+.heard{width:330px;border-left:1px solid var(--line);padding-left:20px;font-size:12px}
+.heard div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}.heard i{color:var(--dim);font-style:normal}
+.dl{color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}
+.tile .a{aspect-ratio:1;border-radius:10px;margin-bottom:8px;position:relative}
+.tile b{font-size:13px;font-weight:600;display:block}.tile span{font-size:11px;color:var(--dim)}
+.star{position:absolute;right:7px;top:5px;color:var(--acc);font-size:13px}
+.list div{display:grid;grid-template-columns:36px 1fr 120px 90px 20px;align-items:center;gap:12px;padding:7px 4px;border-bottom:1px solid var(--line);font-size:13px}
+.list .s{width:32px;height:32px;border-radius:6px}.list em{color:var(--dim);font-style:normal;font-size:12px}
+.search{margin-top:18px;background:#1b1b1f;border-radius:10px;padding:11px 14px;color:var(--dim);font-size:13px;display:flex;justify-content:space-between}
+.genres{display:flex;gap:10px;overflow:hidden}.g{min-width:150px;height:84px;border-radius:12px;padding:12px;font-weight:700;display:flex;flex-direction:column;justify-content:flex-end}
+.g span{font-size:11px;font-weight:400;opacity:.7}
+.row{display:grid;grid-template-columns:1fr 340px;gap:26px}
+.drawer{background:var(--panel);border-radius:14px;padding:18px;font-size:12px}
+.drawer .art{width:100%;height:150px;margin-bottom:12px}
+.btn{display:inline-block;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:600}.p{background:var(--acc);color:#000}.q{background:#26262b}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0;color:var(--dim)}.kv b{color:var(--txt);display:block;font-weight:500}
+</style></head><body>
+
+<!-- STATIONS -->
+<div class="win">
+ <div class="top"><div><h1>Radio</h1><small>25 stations · 9 favourites</small></div>
+  <div style="display:flex;gap:10px;align-items:center"><span class="chip">＋ Add</span><div class="seg"><span class="on">Stations</span><span>Explore</span><span>Heard</span></div></div></div>
+
+ <div class="hero"><div class="art"></div>
+  <div class="meta"><span class="live">● LIVE · 0:32</span><h2>FIP Groove</h2><p>Ice age — Don Karate</p>
+   <div style="margin-top:8px;display:flex;gap:8px"><span class="btn q">■ Stop</span><span class="btn q">☆ Favourite</span><span class="btn q" style="color:var(--dim)">◌ Listening 7s</span></div></div>
+  <div class="heard"><h4 style="margin-top:0">Recently heard</h4>
+   <div>We got to get it together <i>19:55</i><span class="dl">↓</span></div>
+   <div>New genesis <i>19:51</i><span class="dl">↓</span></div>
+   <div>Can't understand <i>19:47</i><span class="dl">↓</span></div></div></div>
+
+ <div class="chips"><span class="chip on">All</span><span class="chip">Favourites</span><span class="chip">Groove</span><span class="chip">Jazz</span><span class="chip">Eclectic</span><span class="chip">Hip-hop</span><span class="chip">Classics</span><span class="chip">+14 ▾</span>
+  <span style="margin-left:auto" class="chip">Recent ▾</span><span class="chip">▦ / ☰</span></div>
+
+ <h4>Favourites</h4>
+ <div class="grid">
+  <div class="tile"><div class="a" style="background:#c79a2a"><span class="star">★</span></div><b>Radio Krimi</b><span>Today 20:25</span></div>
+  <div class="tile"><div class="a" style="background:#3b5b8c"><span class="star">★</span></div><b>La Patate Douce</b><span>Today 20:16</span></div>
+  <div class="tile"><div class="a" style="background:linear-gradient(135deg,#e6007e,#1fb3c8);outline:2px solid var(--acc)"><span class="star">★</span></div><b>FIP Groove</b><span style="color:var(--acc)">Playing</span></div>
+  <div class="tile"><div class="a" style="background:#1fb3c8"><span class="star">★</span></div><b>FIP Monde</b><span>Today 17:39</span></div>
+  <div class="tile"><div class="a" style="background:#444"><span class="star">★</span></div><b>Comala Radio</b><span>Yesterday</span></div>
+  <div class="tile"><div class="a" style="background:#d8a020"><span class="star">★</span></div><b>KEXP Seattle</b><span>5 days ago</span></div>
+ </div>
+ <h4>All stations</h4>
+ <div class="list">
+  <div><span class="s" style="background:#c46b2a"></span>Ella Radio – Afro Jazz<em>Jazz</em><em>Today 17:52</em><em>☆</em></div>
+  <div><span class="s" style="background:#c8761c"></span>Uganda DJs<em>Hip-hop</em><em>Today 17:41</em><em>☆</em></div>
+  <div><span class="s" style="background:#555"></span>Radio Paradise World/Etc<em>Eclectic</em><em>Today 17:40</em><em>☆</em></div>
+ </div>
+</div>
+
+<!-- EXPLORE -->
+<div class="win">
+ <div class="top"><div><h1>Radio</h1><small>66,944 working stations · Radio Browser</small></div>
+  <div style="display:flex;gap:10px;align-items:center"><span class="chip">⚄ Surprise me</span><div class="seg"><span>Stations</span><span class="on">Explore</span><span>Heard</span></div></div></div>
+ <div class="search">⌕ Search stations, genres, countries, languages…<span>Country ▾ · Quality ▾ · ✓ Relay-ready</span></div>
+
+ <div class="row"><div>
+  <h4>Genres</h4>
+  <div class="genres">
+   <div class="g" style="background:linear-gradient(135deg,#5b4bd6,#3a2f99)">Jazz<span>1,131</span></div>
+   <div class="g" style="background:linear-gradient(135deg,#17907f,#0f5c55)">Electronic<span>942</span></div>
+   <div class="g" style="background:linear-gradient(135deg,#c2582a,#7e3418)">Indie<span>413</span></div>
+   <div class="g" style="background:linear-gradient(135deg,#a3245a,#651338)">World<span>80</span></div>
+   <div class="g" style="background:#222">More ›</div></div>
+  <h4>Countries</h4>
+  <div class="chips" style="margin:0;flex-wrap:wrap"><span class="chip">🇫🇷 France</span><span class="chip">🇺🇸 USA</span><span class="chip">🇩🇪 Germany</span><span class="chip">🇧🇷 Brazil</span><span class="chip">🇬🇧 UK</span><span class="chip">🇮🇹 Italy</span><span class="chip">All countries ›</span></div>
+  <h4>Trending worldwide</h4>
+  <div class="list">
+   <div style="background:#ffffff08;border-radius:8px"><span class="s" style="background:#a22"></span>Christmas FM Non-stop!<em>🇫🇮 AAC 128</em><em>▲ 45.5k</em><em>▶</em></div>
+   <div><span class="s" style="background:#d22"></span>RTL<em>🇫🇷 AAC 64</em><em>▲ 31.2k</em><em>▶</em></div>
+   <div><span class="s" style="background:#c90"></span>Radio Armisa<em>🇮🇹 MP3</em><em>▲ 22.0k</em><em>▶</em></div>
+   <div><span class="s" style="background:#333"></span>France Info<em>🇫🇷 AAC 192</em><em>▲ 19.8k</em><em>▶</em></div>
+  </div></div>
+
+  <div class="drawer"><div class="art" style="background:linear-gradient(135deg,#b31d1d,#2c6b2c)"></div>
+   <b style="font-size:16px">Christmas FM Non-stop!</b><div style="color:var(--dim);margin-top:2px">🇫🇮 Finland · Italian · <span style="color:#4ad07a">● Online</span></div>
+   <div class="kv"><div>Stream<b>AAC 128</b></div><div>Votes<b>45,566</b></div><div>Relay<b style="color:#4ad07a">Compatible</b></div><div>Home<b>armisa.it</b></div></div>
+   <div style="color:var(--dim)">advent · carols · christmas +3</div>
+   <div style="margin:14px 0;color:var(--dim)">☑ Librarian relay &nbsp; ☑ Tag #advent</div>
+   <span class="btn q">▶ Audition</span> <span class="btn p">＋ Add station</span></div>
+ </div>
+</div>
+</body></html>
