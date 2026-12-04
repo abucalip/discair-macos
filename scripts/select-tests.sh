@@ -27,10 +27,10 @@ while IFS= read -r f; do
     Tests/DiscairLibrarianTests/*)  add Librarian ;;
     Tests/DiscairAudioTests/*)      add Audio ;;
     Tests/DiscairUITests/*)         add UI ;;
-    scripts/select-tests.sh) config_changed=true ;;
+    scripts/select-tests.sh|.github/workflows/ci.yml|.GitHub/workflows/ci.yml) config_changed=true ;;
     DESIGN.md|README.md|AGENTS.md|CLAUDE.md|docs/*) ;;                               # documentation
     Packaging/*|scripts/bundle.sh|scripts/appcast.sh|scripts/make-signing-identity.sh) bundle=true ;;
-    *) all=true ;;   # Package.swift, Package.resolved, the workflow, contract fixtures, anything new
+    *) all=true ;;   # Package.swift, Package.resolved, contract fixtures, anything new
   esac
 done
 
