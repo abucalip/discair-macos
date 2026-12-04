@@ -161,6 +161,37 @@ struct CupertinoPagesRenderTests {
         }
     }
 
+    @Test(arguments: AppearanceMode.allCases)
+    func rendersStationsGridAndList(_ mode: AppearanceMode) throws {
+        let state = AppState(themeID: .cupertino, screen: .stations, output: FakeOutput())
+        let now = Date().timeIntervalSince1970
+        func st(_ id: String, _ name: String, _ tags: [String], fav: Bool = false, played: Double? = nil) -> RadioStation {
+            RadioStation(id: id, name: name, proxied: true, playableURL: "https://example.invalid/\(id)",
+                         favourite: fav, tags: tags, lastPlayedAt: played)
+        }
+        let stations = [
+            st("1", "Radio Krimi", ["groove"], fav: true, played: now - 300),
+            st("2", "La Patate Douce", ["eclectic"], fav: true, played: now - 900),
+            st("3", "FIP Groove", ["groove"], fav: true, played: now - 60),
+            st("4", "FIP Monde", ["world"], fav: true, played: now - 7_200),
+            st("5", "Comala Radio", ["indie"], fav: true, played: now - 86_400),
+            st("6", "KEXP Seattle", ["indie"], fav: true, played: now - 5 * 86_400),
+            st("7", "Ella Radio – Afro Jazz", ["jazz"], played: now - 5_400),
+            st("8", "Uganda DJs", ["hip-hop"], played: now - 6_100),
+            st("9", "Radio Paradise World/Etc", ["eclectic"], played: now - 6_200),
+        ]
+        state.stations.showForPreview(stations: stations)
+        state.player.live = LiveSession(stationID: "3", name: "FIP Groove", logoPath: "",
+                                        startedAt: Date().addingTimeInterval(-32), phase: .playing)
+        state.player.liveNow = RadioNow(state: .ok, artist: "Don Karate", title: "Ice age")
+        let suffix = mode == .night ? "night" : "day"
+        state.stations.layout = .grid
+        try render("stations-r4-grid-\(suffix)-1100", width: 1100, height: 820, CupertinoStations(state: state), mode: mode) { _ in }
+        try render("stations-r4-grid-\(suffix)-640", width: 640, height: 920, CupertinoStations(state: state), mode: mode) { _ in }
+        state.stations.layout = .list
+        try render("stations-r4-list-\(suffix)-1100", width: 1100, height: 820, CupertinoStations(state: state), mode: mode) { _ in }
+    }
+
     /// A station playing (S2-2 items 4 and 5): the page with the tinted row and the On Air hero, and the bar's live branch (mockup B1).
     @Test func rendersStationPlaying() throws {
         let state = AppState(themeID: .cupertino, screen: .stations, output: FakeOutput())

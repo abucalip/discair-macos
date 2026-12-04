@@ -36,6 +36,10 @@ public final class StationsModel {
         case recent = "Recent", name = "Name", mostPlayed = "Most played"
     }
     var sort: Sort = .recent
+    enum Layout: String, CaseIterable {
+        case grid = "Grid", list = "List"
+    }
+    var layout: Layout = .grid
     /// The server's sentence after a refused favourite or tag change; cleared by the next successful one.
     public private(set) var actionNote: String?
     public private(set) var loadedAt: Date?
@@ -133,6 +137,23 @@ public final class StationsModel {
             return first.name.localizedStandardCompare(second.name) == .orderedAscending
         }
     }
+    /// Visible stations partitioned into Favourites and All stations, preserving active filter and sort order.
+    struct Partition: Equatable {
+        let favourites: [RadioStation]
+        let others: [RadioStation]
+
+        var ordered: [RadioStation] { favourites + others }
+        var isEmpty: Bool { favourites.isEmpty && others.isEmpty }
+    }
+
+    var partitionedVisibleStations: Partition {
+        let shown = visibleStations
+        return Partition(
+            favourites: shown.filter(\.favourite),
+            others: shown.filter { !$0.favourite }
+        )
+    }
+
     /// "No stations yet": the list was read and is empty.
     public var isEmpty: Bool { phase == .loaded && stations.isEmpty }
     public var isLoading: Bool { phase == .loading }
@@ -140,6 +161,10 @@ public final class StationsModel {
 
     func status(for station: RadioStation) -> StationRules.Status {
         StationRules.status(for: station, now: nowByID[station.id], at: clock())
+    }
+
+    func shortLastPlayed(for station: RadioStation) -> String {
+        StationRules.shortPlayedText(station.lastPlayedAt, at: clock())
     }
 
     public func select(tag: String?) {

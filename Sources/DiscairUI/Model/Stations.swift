@@ -87,6 +87,30 @@ enum StationRules {
         }
     }
 
+    /// Compact form for artwork tiles and fixed-width columns: "Today 18:40", "Yesterday", "3 days ago", "Never played".
+    static func shortPlayedText(_ lastPlayedAt: Double?, at date: Date, calendar: Calendar = .current) -> String {
+        guard let lastPlayedAt else { return "Never played" }
+        let played = Date(timeIntervalSince1970: lastPlayedAt)
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: played), to: calendar.startOfDay(for: date)).day ?? 0
+        switch days {
+        case ..<1:
+            let c = calendar.dateComponents([.hour, .minute], from: played)
+            return "Today " + String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+        case 1: return "Yesterday"
+        default: return "\(days) days ago"
+        }
+    }
+
+    /// Title-cases a raw tag for display while leaving stored values untouched.
+    static func displayTag(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let tag = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !tag.isEmpty else { return nil }
+        return tag.split(whereSeparator: \.isWhitespace).map { word in
+            String(word.prefix(1)).localizedUppercase + String(word.dropFirst()).localizedLowercase
+        }.joined(separator: " ")
+    }
+
     // MARK: Tag chips
 
     /// One chip over the list: `tag` is nil for "All".
@@ -114,10 +138,7 @@ enum StationRules {
             count[a]! != count[b]! ? count[a]! > count[b]! : a.localizedStandardCompare(b) == .orderedAscending
         }
         return [.all] + tags.compactMap { key in
-            guard let tag = spelling[key] else { return nil }
-            let label = tag.split(whereSeparator: \.isWhitespace).map { word in
-                String(word.prefix(1)).localizedUppercase + String(word.dropFirst()).localizedLowercase
-            }.joined(separator: " ")
+            guard let tag = spelling[key], let label = displayTag(tag) else { return nil }
             return Chip(label: label, tag: tag)
         }
     }

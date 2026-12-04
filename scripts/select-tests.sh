@@ -63,7 +63,7 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
     *" RadioComponentsRenderTests "*) regex="$regex${regex:+|}RadioComponentsRenderTests" ;;
   esac
   case "$picked" in
-    *" RadioStations "*) regex="$regex${regex:+|}StationsModelTests|StationRulesTests|D59RadioOnAirAddStationTests|D4SidebarHeaderTests/compactSidebarShrinksTheRadioArtworkAndMovesThePlayerIntoTheFreedSpace|CupertinoPagesRenderTests/(rendersStationFilters|rendersStationPlaying|rendersHeard)|LiveSessionTests|LiveSongTests" ;;
+    *" RadioStations "*) regex="$regex${regex:+|}StationsModelTests|StationRulesTests|D59RadioOnAirAddStationTests|D4SidebarHeaderTests/compactSidebarShrinksTheRadioArtworkAndMovesThePlayerIntoTheFreedSpace|CupertinoPagesRenderTests/(rendersStationFilters|rendersStationsGridAndList|rendersStationPlaying|rendersHeard)|LiveSessionTests|LiveSongTests" ;;
   esac
   echo "tests=$regex"
 fi
