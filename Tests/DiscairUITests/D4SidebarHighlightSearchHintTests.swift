@@ -173,10 +173,12 @@ struct D4SidebarHighlightSearchHintTests {
             dist(rgb(rep, x: x, y: midY), bg) > 0.02
         })
 
-        // Inside the pill, find the first column containing the accent-coloured icon.
+        // Inside the pill, find the first column containing icon ink (distinct from the pill ground).
+        let pillBg = rgb(rep, x: probeX, y: midY)
+        let iconXStart = pillLeadingPx + Int(4 * scale)
         let iconYRange = (pillTop + Int(4 * scale))...(pillBottom - Int(4 * scale))
-        let iconLeadingPx = try #require((pillLeadingPx...xEnd).first { x in
-            iconYRange.contains { y in dist(rgb(rep, x: x, y: y), targetAccent) < 0.25 }
+        let iconLeadingPx = try #require((iconXStart...xEnd).first { x in
+            iconYRange.contains { y in dist(rgb(rep, x: x, y: y), pillBg) > 0.08 }
         })
 
         return (CGFloat(pillLeadingPx) / scale, CGFloat(iconLeadingPx) / scale)

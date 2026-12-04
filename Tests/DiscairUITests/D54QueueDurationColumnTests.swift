@@ -56,7 +56,7 @@ struct D54QueueDurationColumnTests {
     @Test(arguments: AppearanceMode.allCases)
     func fixtureQueueRowsAndHeaderShareDurationColumn(_ mode: AppearanceMode) throws {
         let state = AppState(themeID: .cupertino, screen: .home)
-        let rep = try renderInspector(mode, state: state, size: NSSize(width: CupertinoQueueInspector.width, height: 640))
+        let rep = try renderInspector(mode, state: state, size: NSSize(width: CupertinoQueueInspector.width, height: 900))
         let scale = CGFloat(rep.pixelsWide) / CupertinoQueueInspector.width
         let expectedTimeTrailingX = CupertinoQueueInspector.width - 16 - CupertinoQueueInspector.headerCountTrailingInset
 
