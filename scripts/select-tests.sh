@@ -62,7 +62,7 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
     case "$picked" in *" $t "*) regex="$regex${regex:+|}Discair${t}Tests" ;; esac
   done
   case "$picked" in
-    *" RadioComponentsRenderTests "*) regex="$regex${regex:+|}RadioComponentsRenderTests" ;;
+    *" RadioComponentsRenderTests "*|*" RadioExplore "*) regex="$regex${regex:+|}RadioComponentsRenderTests" ;;
   esac
   case "$picked" in
     *" RadioStations "*) regex="$regex${regex:+|}StationsModelTests|StationRulesTests|D59RadioOnAirAddStationTests|D4SidebarHeaderTests/compactSidebarShrinksTheRadioArtworkAndMovesThePlayerIntoTheFreedSpace|CupertinoPagesRenderTests/(rendersStationFilters|rendersStationsGridAndList|rendersStationPlaying|rendersHeard)|LiveSessionTests|LiveSongTests" ;;

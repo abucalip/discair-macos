@@ -13,6 +13,7 @@ struct CupertinoRadioExplore: View {
     @State private var relay = true
     @State private var autoTag = true
     @State private var genresExpanded = false
+    @State private var revealDetails = false
     @FocusState private var focusedStation: String?
     @FocusState private var searching: Bool
 
@@ -35,10 +36,19 @@ struct CupertinoRadioExplore: View {
                                 if model.filters.active, let id { proxy.scrollTo(id) }
                             }
                     }
-                    ScrollView { inspector }.frame(width: CupertinoStations.panelWidth)
+                    ScrollView { inspector }.frame(width: 340)
                 }
             } else {
-                ScrollView { VStack(alignment: .leading) { directory; inspector } }
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: CU.Space.m) {
+                            directory.id("directory")
+                            inspector.id("station-details")
+                        }
+                    }
+                    .onChange(of: revealDetails) { proxy.scrollTo("station-details") }
+                    .onChange(of: model.filters) { proxy.scrollTo("directory", anchor: .top) }
+                }
             }
         }
         .foregroundStyle(CU.text)
@@ -202,7 +212,7 @@ struct CupertinoRadioExplore: View {
                 if !hub.genres.isEmpty { genres(hub.genres) }
                 let countries = (model.facets?.countries ?? hub.countries).filter { !($0.countryCode ?? "").isEmpty }
                 if !countries.isEmpty { countriesSection(hub.countries, all: countries) }
-                shelf("Trending Worldwide", hub.trending, showsSort: true)
+                trending(hub.trending)
                 shelf("High Bitrate (≥ 192 kbps)", hub.highBitrate)
             } else if model.hubPhase == .failed { failure { model.loadHub() } }
             else if model.hubPhase == .loading { ProgressView("Loading radio directory…") }
@@ -315,12 +325,27 @@ struct CupertinoRadioExplore: View {
         }
     }
 
-    private func shelf(_ title: String, _ stations: [RadioExploreStation], showsSort: Bool = false) -> some View {
-        VStack(alignment: .leading) {
+    private func trending(_ stations: [RadioExploreStation]) -> some View {
+        VStack(alignment: .leading, spacing: CU.Space.s) {
             HStack {
-                heading(title)
-                if showsSort { Spacer(minLength: 0); sortMenu }
+                RadioSectionLabel("Trending worldwide")
+                Spacer(minLength: 0)
+                sortMenu
             }
+            LazyVStack(spacing: 0) {
+                ForEach(stations, id: \.stationUUID) { station in
+                    TrendingStationRow(station: station, librarian: librarian,
+                                       isSelected: model.selection?.stationUUID == station.stationUUID,
+                                       isAuditioning: isAuditioning(station),
+                                       select: { selectForDetails(station) }, audition: { audition(station) })
+                }
+            }
+        }
+    }
+
+    private func shelf(_ title: String, _ stations: [RadioExploreStation]) -> some View {
+        VStack(alignment: .leading) {
+            heading(title)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 2)) {
                 ForEach(stations, id: \.stationUUID) { card($0, row: false) }
             }
@@ -332,7 +357,7 @@ struct CupertinoRadioExplore: View {
         let shape = RoundedRectangle(cornerRadius: row ? 10 : 14)
         return VStack(alignment: .leading) {
             HStack {
-                Button { model.select(s) } label: {
+                Button { selectForDetails(s) } label: {
                     HStack {
                         ExploreLogo(station: s, librarian: librarian, size: row ? 36 : 40)
                         VStack(alignment: .leading) {
@@ -360,7 +385,7 @@ struct CupertinoRadioExplore: View {
                 .focused($focusedStation, equals: s.stationUUID)
                 if row {
                     VStack(alignment: .trailing) { Text(stream(s)).cuRole(CU.Font.caption); Text(relayStatus(s)).cuRole(CU.Font.caption) }
-                    actions(s, compact: true)
+                    auditionButton(s, compact: true)
                 }
             }
             if !row {
@@ -368,23 +393,29 @@ struct CupertinoRadioExplore: View {
                     Text(s.tags.prefix(2).joined(separator: " · ")).cuRole(CU.Font.caption)
                         .foregroundStyle(CU.textSecondary).lineLimit(1)
                     Spacer(minLength: 0)
-                    actions(s, compact: true)
+                    auditionButton(s, compact: true)
                 }
             }
-        }.padding(10).background(selected ? CU.accentTint : row ? CU.content : CU.bgPanel, in: shape)
-        .overlay(shape.stroke(selected && !row ? CU.accent : .clear, lineWidth: 1.5).allowsHitTesting(false))
+        }.padding(10).background(selected ? CU.bgFill : row ? CU.content : CU.bgPanel, in: shape)
     }
 
     static func flag(_ code: String?) -> String {
         guard let code, code.utf8.count == 2, code.utf8.allSatisfy({ (65...90).contains($0) }) else { return "" }
         return code.unicodeScalars.compactMap { UnicodeScalar(127397 + $0.value) }.map(String.init).joined()
     }
-    private func country(_ s: RadioExploreStation) -> String { [Self.flag(s.countryCode), s.country].compactMap { $0 }.joined(separator: " ") }
+    private func country(_ s: RadioExploreStation) -> String {
+        [Self.flag(s.countryCode), s.country ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+    }
     private func stream(_ s: RadioExploreStation) -> String { [s.codec, s.bitrate > 0 ? "\(s.bitrate) kbps" : nil].compactMap { $0 }.joined(separator: " · ") }
     private func relayStatus(_ s: RadioExploreStation) -> String { s.hls ? "HLS" : s.relayReady ? "Relay-ready" : "Direct only" }
 
     private func isAuditioning(_ station: RadioExploreStation) -> Bool {
         player.preview?.station.stationUUID == station.stationUUID && player.preview?.phase != .unreachable
+    }
+
+    private func selectForDetails(_ station: RadioExploreStation) {
+        model.select(station)
+        if !wide { revealDetails.toggle() }
     }
 
     private func audition(_ station: RadioExploreStation) {
@@ -393,62 +424,223 @@ struct CupertinoRadioExplore: View {
         player.togglePreview(station, librarian: librarian)
     }
 
-    @ViewBuilder private func actions(_ s: RadioExploreStation, compact: Bool) -> some View {
+    @ViewBuilder private func auditionButton(_ s: RadioExploreStation, compact: Bool) -> some View {
         let active = isAuditioning(s)
         let title = active ? "Stop Preview" : "Audition"
         let icon = active ? "stop.fill" : "play.fill"
-        Button { audition(s) } label: {
+        let button = Button { audition(s) } label: {
             if compact { Image(systemName: icon) } else { Label(title, systemImage: icon) }
         }
-        .buttonStyle(CapsuleButtonStyle(small: compact))
         .disabled(librarian == nil)
         .accessibilityLabel(title)
-        let added = model.alreadyAdded(s)
-        if added {
-            Text("✓ Added").capsulePill(size: compact ? .small : .regular, foreground: CU.success, fill: CU.successTint)
+        if compact {
+            button.buttonStyle(CapsuleButtonStyle(small: true))
         } else {
-            Button(compact ? "+ Add" : "+ Add Station") {
-                Task { await model.add(s, enableRelay: compact || relay, autoTag: compact || autoTag) }
-            }.buttonStyle(CapsuleButtonStyle(primary: true, small: compact))
+            button.buttonStyle(ExploreActionStyle())
         }
     }
 
     private var inspector: some View {
         VStack(alignment: .leading, spacing: CU.Space.m) {
-            HStack { heading("Station Details"); Spacer(); if model.selection != nil { Text("● Online").foregroundStyle(CU.success) } }
             if let s = model.selection {
-                HStack {
-                    ExploreLogo(station: s, librarian: librarian, size: 56)
-                    VStack(alignment: .leading) {
-                        Text(s.name).cuRole(CU.Font.title3)
-                        Text([country(s), s.language].compactMap { $0 }.joined(separator: " · ")).cuRole(CU.Font.callout)
+                VStack(alignment: .leading, spacing: CU.Space.xs) {
+                    ExploreLogo(station: s, librarian: librarian, size: 150, fillsWidth: true)
+                        .id(s.stationUUID)
+                        .accessibilityHidden(true)
+                        .padding(.bottom, CU.Space.s)
+                    Text(s.name).font(CU.Font.title3.font)
+                        .accessibilityAddTraits(.isHeader)
+                    HStack(spacing: CU.Space.xs) {
+                        let location = [country(s), s.language ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+                        if !location.isEmpty {
+                            Text(location).lineLimit(1).help(location)
+                            Text("·").accessibilityHidden(true)
+                        }
+                        HStack(spacing: CU.Space.xs) {
+                            Circle().fill(CU.success)
+                                .frame(width: 6, height: 6)
+                                .accessibilityHidden(true)
+                            Text("Online").foregroundStyle(CU.success)
+                        }
+                        .fixedSize()
+                    }
+                    .font(CU.Font.callout.font)
+                    .foregroundStyle(CU.textSecondary)
+                }
+                stationStats(s)
+                if !s.tags.isEmpty { stationTags(s.tags) }
+                stationOptions(s)
+                HStack(spacing: CU.Space.s) {
+                    auditionButton(s, compact: false)
+                    if model.alreadyAdded(s) {
+                        Label("Added", systemImage: "checkmark")
+                            .font(CU.Font.callout.weighted(.semibold))
+                            .foregroundStyle(CU.success)
+                    } else {
+                        Button { Task { await model.add(s, enableRelay: relay, autoTag: autoTag) } } label: {
+                            Label("Add station", systemImage: "plus")
+                        }
+                        .buttonStyle(ExploreActionStyle(primary: true))
                     }
                 }
-                FlowLayout(spacing: 5) {
-                    ForEach(s.tags, id: \.self) { tag in
-                        Button("#" + tag) { model.updateFilter(\.tag, to: tag) }.buttonStyle(CapsuleButtonStyle(small: true))
-                    }
-                }
-                Divider()
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 2), alignment: .leading) {
-                    VStack(alignment: .leading) { heading("Stream"); Text(stream(s)) }
-                    VStack(alignment: .leading) { heading("Community"); Text("▲ \(s.votes) (\(s.clickTrend.formatted(.number.sign(strategy: .always()))))") }
-                    VStack(alignment: .leading) { heading("Relay"); Text(s.relayReady ? "Compatible" : s.hls ? "HLS (direct only)" : "Direct only").foregroundStyle(s.relayReady ? CU.success : CU.textSecondary) }
-                    VStack(alignment: .leading) {
-                        heading("Homepage")
-                        if let raw = s.homepageURL, let url = URL(string: raw), ["https","http"].contains(url.scheme?.lowercased() ?? ""), let host = url.host {
-                            Link(host, destination: url).lineLimit(1)
-                        } else { Text("Unavailable") }
-                    }
-                }
-                Divider()
-                Toggle("Enable Librarian relay", isOn: s.hls ? .constant(false) : $relay).disabled(s.hls)
-                Text(s.hls ? "HLS streams support direct playback only." : "Song titles & Download when supported").cuRole(CU.Font.caption)
-                if let tag = s.tags.first { Toggle("Auto-tag as #" + tag, isOn: $autoTag) }
-                HStack { actions(s, compact: false) }
             } else { Text("Select a station to see its details.") }
             if let note = model.actionNote { Text(note).cuRole(CU.Font.callout) }
-        }.padding(CU.Space.m).background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 24))
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 14))
+        .environment(\.cuInPanel, true)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Station details")
+    }
+
+    private func stationStats(_ station: RadioExploreStation) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CU.Space.s, alignment: .leading), count: 2),
+                  alignment: .leading, spacing: CU.Space.s) {
+            let format = stream(station)
+            stat("Stream") { Text(format.isEmpty ? "Unavailable" : format).help(format) }
+            stat("Votes") {
+                Text(station.votes.formatted())
+                    .help("Trending change: \(station.clickTrend.formatted(.number.sign(strategy: .always())))")
+            }
+            stat("Relay") {
+                Text(station.relayReady ? "Compatible" : station.hls ? "HLS (direct only)" : "Direct only")
+                    .foregroundStyle(station.relayReady ? CU.success : CU.textSecondary)
+            }
+            stat("Home") {
+                if let raw = station.homepageURL, let url = URL(string: raw),
+                   ["https", "http"].contains(url.scheme?.lowercased() ?? ""), let host = url.host {
+                    Link(host, destination: url).foregroundStyle(CU.text).help(host)
+                } else { Text("Unavailable") }
+            }
+        }
+    }
+
+    private func stat<Value: View>(_ title: String, @ViewBuilder value: () -> Value) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).foregroundStyle(CU.textSecondary)
+            value().font(CU.Font.callout.weighted(.medium)).lineLimit(1)
+        }
+        .font(CU.Font.callout.font)
+    }
+
+    private func stationTags(_ tags: [String]) -> some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach((0...min(tags.count, 3)).reversed(), id: \.self) { visible in
+                tagLine(tags, visible: visible)
+            }
+        }
+        .font(CU.Font.callout.font)
+        .foregroundStyle(CU.textSecondary)
+    }
+
+    private func tagLine(_ tags: [String], visible: Int) -> some View {
+        HStack(spacing: CU.Space.xs) {
+            ForEach(Array(tags.prefix(visible).enumerated()), id: \.offset) { index, tag in
+                if index > 0 { Text("·").accessibilityHidden(true) }
+                Button(tag) { model.updateFilter(\.tag, to: tag) }
+                    .buttonStyle(.plain)
+                    .help("Browse stations tagged \(tag)")
+            }
+            if tags.count > visible {
+                Menu {
+                    ForEach(Array(tags.dropFirst(visible).enumerated()), id: \.offset) { _, tag in
+                        Button(tag) { model.updateFilter(\.tag, to: tag) }
+                    }
+                } label: {
+                    Text("+\(tags.count - visible)")
+                }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+                .accessibilityLabel("\(tags.count - visible) more tags")
+            }
+        }
+        .lineLimit(1)
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func stationOptions(_ station: RadioExploreStation) -> some View {
+        let relayHelp = station.hls ? "HLS streams support direct playback only." : "Song titles & Download when supported"
+        let relayOption = Toggle("Librarian relay", isOn: station.hls ? .constant(false) : $relay)
+            .disabled(station.hls)
+            .help(relayHelp)
+            .accessibilityHint(relayHelp)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: CU.Space.m) {
+                relayOption
+                if let tag = station.tags.first { autoTagOption(tag) }
+            }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: CU.Space.xs) {
+                relayOption
+                if let tag = station.tags.first { autoTagOption(tag) }
+            }
+        }
+        .font(CU.Font.callout.font)
+        .foregroundStyle(CU.textSecondary)
+        .toggleStyle(.checkbox)
+    }
+
+    private func autoTagOption(_ tag: String) -> some View {
+        Toggle("Tag #" + tag, isOn: $autoTag)
+            .lineLimit(1)
+            .help("Auto-tag as #" + tag)
+            .accessibilityLabel("Auto-tag as #" + tag)
+    }
+}
+
+private struct ExploreActionStyle: ButtonStyle {
+    var primary = false
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.cuInPanel) private var inPanel
+
+    func makeBody(configuration: Configuration) -> some View {
+        let active = primary && isEnabled
+        let neutral = inPanel ? CU.bgFillOnPanel : CU.bgFill
+        let fill = active ? (configuration.isPressed ? CU.accentStrong : CU.accent) : neutral
+        configuration.label
+            .font(CU.Font.callout.weighted(.semibold))
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .foregroundStyle(isEnabled ? (active ? CU.onAccent : CU.text) : CU.textTertiary)
+            .background(fill, in: RoundedRectangle(cornerRadius: 8))
+            .opacity(configuration.isPressed && !active ? 0.8 : 1)
+    }
+}
+
+private struct TrendingStationRow: View {
+    let station: RadioExploreStation
+    let librarian: LibrarianClient?
+    let isSelected: Bool
+    let isAuditioning: Bool
+    let select: () -> Void
+    let audition: () -> Void
+    @State private var hovered = false
+    @FocusState private var auditionFocused: Bool
+
+    var body: some View {
+        let stream = [CupertinoRadioExplore.flag(station.countryCode), station.codec ?? "",
+                      station.bitrate > 0 ? "\(station.bitrate)" : ""].filter { !$0.isEmpty }.joined(separator: " ")
+        let votes = station.votes.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)))
+        let action = isAuditioning ? "Stop Preview" : "Audition"
+        RadioCompactStationRow(name: station.name, detail: stream, trailingDetail: "▲ \(votes)",
+                               isPlaying: isAuditioning, isSelected: isSelected, select: select) {
+            ExploreLogo(station: station, librarian: librarian, size: 32)
+        } accessory: {
+            Button(action: audition) {
+                Image(systemName: isAuditioning ? "stop.fill" : "play.fill")
+                    .font(CU.Icon.small(.semibold))
+                    .foregroundStyle(isAuditioning ? CU.accentStrong : CU.textSecondary)
+                    .opacity(hovered || auditionFocused || isAuditioning ? 1 : 0)
+                    .frame(width: 20, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(librarian == nil)
+            .focused($auditionFocused)
+            .accessibilityLabel(action)
+            .help(action)
+        }
+        .onHover { hovered = $0 }
     }
 }
 
@@ -456,18 +648,29 @@ struct ExploreLogo: View {
     let station: RadioExploreStation
     let librarian: LibrarianClient?
     let size: CGFloat
+    var fillsWidth = false
     @State private var image: NSImage?
     var body: some View {
-        ZStack {
-            CU.bgFillOnPanel
-            if let image { Image(nsImage: image).resizable().scaledToFill() }
-            else { Text(station.name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined()).bold() }
-        }.frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: size * 0.22))
-        .task(id: station.stationUUID) {
-            image = nil
-            if let payload = try? await librarian?.radioExploreLogo(stationUUID: station.stationUUID), !Task.isCancelled {
-                image = NSImage(data: payload.data)
+        CU.bgFillOnPanel
+            .frame(width: fillsWidth ? nil : size, height: size)
+            .overlay {
+                if let image {
+                    GeometryReader { geometry in
+                        Image(nsImage: image).resizable()
+                            .aspectRatio(contentMode: fillsWidth ? .fit : .fill)
+                            .frame(width: geometry.size.width, height: geometry.size.height)
+                    }
+                } else {
+                    Text(station.name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined())
+                        .font(fillsWidth ? CU.Font.metric.font : CU.Font.body.weighted(.bold))
+                }
             }
-        }
+            .clipShape(RoundedRectangle(cornerRadius: fillsWidth ? 10 : size * 0.22))
+            .task(id: station.stationUUID) {
+                image = nil
+                if let payload = try? await librarian?.radioExploreLogo(stationUUID: station.stationUUID), !Task.isCancelled {
+                    image = NSImage(data: payload.data)
+                }
+            }
     }
 }
