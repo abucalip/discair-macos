@@ -144,13 +144,26 @@ struct D4SidebarHighlightSearchHintTests {
         let bg = rgb(rep, x: Int(30 * scale), y: Int(580 * scale))
 
         // Find the y-band of the selected row by looking for the accent-tinted pill around x = 180 pt.
+        // Exclude solid accent badges (e.g. Downloads count) and take the longest contiguous vertical run.
         let probeX = Int(180 * scale)
         let pillYs = (0..<rep.pixelsHigh).filter { y in
             let c = rgb(rep, x: probeX, y: y)
-            return dist(c, targetTint) < dist(c, bg) && dist(c, bg) > 0.02
+            return dist(c, targetTint) < dist(c, bg)
+                && dist(c, targetTint) < dist(c, targetAccent)
+                && dist(c, bg) > 0.02
         }
-        let pillTop = try #require(pillYs.first)
-        let pillBottom = try #require(pillYs.last)
+        var bestStart = 0, bestEnd = -1
+        var runStart: Int?
+        var prevY = -2
+        for y in pillYs {
+            if y != prevY + 1 { runStart = y }
+            if let s = runStart, y - s > bestEnd - bestStart {
+                bestStart = s; bestEnd = y
+            }
+            prevY = y
+        }
+        let pillTop = try #require(bestEnd >= bestStart ? bestStart : nil)
+        let pillBottom = bestEnd
         let midY = (pillTop + pillBottom) / 2
 
         // Scan horizontally from x = 12 pt (inside sidebar inset) to 120 pt to find the pill's leading edge.

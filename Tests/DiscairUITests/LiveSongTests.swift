@@ -78,6 +78,7 @@ private func make(proxied: Bool = true) -> (PlayerModel, FakeNowSource, RadioSta
     p.liveBase = URL(string: "http://librarian.example.invalid:8689")
     // The timer never fires in tests; a test calls `pollLiveNow()` itself.
     p.liveNowPause = { _ in try? await Task.sleep(for: .seconds(3600)) }
+    p.reconnectPause = { _ in try? await Task.sleep(for: .seconds(3600)) }
     let source = FakeNowSource()
     p.liveNowSource = source
     let station = RadioStation(id: "7", name: "FIP", proxied: proxied, playableURL: "/radio/stream/tok7")

@@ -133,7 +133,7 @@ import DiscairLibrarian
 
     @Test func artistPathsHaveFiveTabsWithAndroidWording() {
         let m = PathsSheetModel(artistName: "Miles Davis") { "mbid" }
-        #expect(m.tabLabels.map(\.label) == ["Follow the Musician", "Sideman", "Label", "Composition", "Scene"])
+        #expect(m.tabLabels.map(\.label) == ["Follow the Musician", "Sideman", "Label", "Composition", "Scene", "Influences"])
         #expect(m.summary == "Songs, not in your library, by musicians who also played with Miles Davis.")
         #expect(PathKind.sidemanToLeader.summary(artist: "X", startType: "group") == "Artists whose records X appeared on as guests.")
         #expect(PathKind.sidemanToLeader.summary(artist: "X", startType: "person") == "Artists whose records X played on as a sideman.")
