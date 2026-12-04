@@ -8,11 +8,17 @@ import Testing
 @MainActor struct RadioExploreUITests {
     @Test func rendersDirectoryAndResults() async throws {
         let state = AppState(themeID: .cupertino, screen: .stations, output: FakeOutput())
+        let countries = [
+            ("FR", "France"), ("US", "United States Of America"), ("DE", "Germany"), ("BR", "Brazil"),
+            ("GB", "United Kingdom Of Great Britain And Northern Ireland"), ("IT", "Italy"), ("CA", "Canada"),
+        ]
         let client = try LibrarianClient(baseURL: URL(string: "https://lib.example")!,
-            credential: Credential(username: "owner", password: "test"), transport: DirectoryTransport())
+            credential: Credential(username: "owner", password: "test"),
+            transport: DirectoryTransport(browseCountries: countries))
         state.radioExplore.configure(librarian: client)
         state.stations.pane = .explore
         await state.radioExplore.loadHub()?.value
+        for night in [false, true] { try render(state, filtered: false, night: night, width: 540) }
         for filtered in [false, true] {
             if filtered { await state.radioExplore.setFilters(.init(tag: "ambient"))?.value }
             _ = try #require(state.radioExplore.selection)
@@ -23,7 +29,7 @@ import Testing
         for night in [false, true] { try render(state, filtered: true, night: night, width: 540) }
     }
 
-    private func render(_ state: AppState, filtered: Bool, night: Bool, width: CGFloat = 1040) throws {
+    private func render(_ state: AppState, filtered: Bool, night: Bool, width: CGFloat = 1210) throws {
         let previous = CUPalette.current
         CUPalette.current = night ? .night : .day
         defer { CUPalette.current = previous }
