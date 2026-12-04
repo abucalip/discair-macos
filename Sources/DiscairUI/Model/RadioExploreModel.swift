@@ -96,6 +96,13 @@ final class RadioExploreModel {
     private var firstHubStation: RadioExploreStation? { hub?.trending.first ?? hub?.highBitrate.first }
 
     @discardableResult
+    func updateFilter<Value>(_ keyPath: WritableKeyPath<Filters, Value>, to value: Value) -> Task<Void, Never>? {
+        var updated = filters
+        updated[keyPath: keyPath] = value
+        return setFilters(updated)
+    }
+
+    @discardableResult
     func setFilters(_ newValue: Filters) -> Task<Void, Never>? {
         let previous = filters
         filters = newValue

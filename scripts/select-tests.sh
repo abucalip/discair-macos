@@ -21,6 +21,8 @@ while IFS= read -r f; do
       add RadioComponentsRenderTests ;;
     Sources/DiscairUI/Model/Stations.swift|Sources/DiscairUI/Model/StationsModel.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoStations.swift|Tests/DiscairUITests/D59RadioOnAirAddStationTests.swift|Tests/DiscairUITests/StationsModelTests.swift|Tests/DiscairUITests/D4SidebarHeaderTests.swift)
       add RadioStations ;;
+    Sources/DiscairUI/Model/RadioExploreModel.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoRadioExplore.swift|Tests/DiscairUITests/RadioExplore*Tests.swift)
+      add RadioExplore ;;
     Sources/DiscairUI/Model/AppState.swift|Tests/DiscairUITests/CupertinoPagesRenderTests.swift)
       radio_shared_changed=true ;;
     Sources/DiscairUI/*)         add UI ;;
@@ -48,7 +50,7 @@ fi
 # Keep the full-suite fallback for CI configuration edits outside the focused radio slices.
 if $config_changed; then
   case "$picked" in
-    " RadioComponentsRenderTests "|" RadioStations ") ;;
+    " RadioComponentsRenderTests "|" RadioStations "|" RadioExplore "|" RadioExplore RadioStations "|" RadioStations RadioExplore ") ;;
     *) all=true ;;
   esac
 fi
@@ -64,6 +66,9 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
   esac
   case "$picked" in
     *" RadioStations "*) regex="$regex${regex:+|}StationsModelTests|StationRulesTests|D59RadioOnAirAddStationTests|D4SidebarHeaderTests/compactSidebarShrinksTheRadioArtworkAndMovesThePlayerIntoTheFreedSpace|CupertinoPagesRenderTests/(rendersStationFilters|rendersStationsGridAndList|rendersStationPlaying|rendersHeard)|LiveSessionTests|LiveSongTests" ;;
+  esac
+  case "$picked" in
+    *" RadioExplore "*) regex="$regex${regex:+|}RadioExploreModelTests|RadioExploreUITests|RadioExplorePlaybackTests" ;;
   esac
   echo "tests=$regex"
 fi

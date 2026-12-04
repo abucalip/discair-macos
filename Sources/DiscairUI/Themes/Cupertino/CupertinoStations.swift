@@ -74,24 +74,52 @@ struct CupertinoStations: View {
     // MARK: Header and chips
 
     private var header: some View {
-        HStack(alignment: .top, spacing: CU.Space.m) {
-            VStack(alignment: .leading, spacing: CU.Space.xs) {
-                Text("Radio").cuRole(CU.Font.largeTitle).foregroundStyle(CU.text).accessibilityAddTraits(.isHeader)
-                if let summary { Text(summary).cuRole(CU.Font.body).foregroundStyle(CU.textSecondary) }
-            }
-            Spacer(minLength: 0)
-            HStack(spacing: CU.Space.s) {
-                if model.pane == .stations { addStationButton }
-                if model.pane == .explore {
-                    Button("Surprise me", systemImage: "dice") { state.radioExplore.surpriseMe() }
-                        .buttonStyle(CapsuleButtonStyle(small: true, outlined: true))
+        Group {
+            if model.pane == .explore {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .bottom, spacing: CU.Space.m) {
+                        headerTitle.fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 0)
+                        headerActions.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: CU.Space.s) {
+                        headerTitle
+                        headerActions.fixedSize().frame(maxWidth: .infinity, alignment: .trailing)
+                    }
                 }
-                CUSegmented(StationsModel.Pane.allCases.map { (value: $0, label: $0.rawValue) },
-                            selection: Binding(get: { model.pane }, set: { model.pane = $0 }), accessibilityName: "Radio view")
+            } else {
+                HStack(alignment: .top, spacing: CU.Space.m) {
+                    headerTitle
+                    Spacer(minLength: 0)
+                    headerActions.padding(.top, CU.Space.s)
+                }
             }
-            .padding(.top, CU.Space.s)
         }
         .padding(.top, CU.Space.xs)
+    }
+
+    private var headerTitle: some View {
+        VStack(alignment: .leading, spacing: CU.Space.xs) {
+            Text("Radio").cuRole(CU.Font.largeTitle).foregroundStyle(CU.text).accessibilityAddTraits(.isHeader)
+            if let summary {
+                Text(summary).cuRole(model.pane == .explore ? CU.Font.callout : CU.Font.body)
+                    .foregroundStyle(CU.textSecondary)
+            }
+        }
+    }
+
+    private var headerActions: some View {
+        HStack(spacing: CU.Space.s) {
+            if model.pane == .stations { addStationButton }
+            if model.pane == .explore {
+                Button { state.radioExplore.surpriseMe() } label: {
+                    RadioQuietChip { Label("Surprise me", systemImage: "die.face.5") }
+                }
+                .buttonStyle(.plain)
+            }
+            CUSegmented(StationsModel.Pane.allCases.map { (value: $0, label: $0.rawValue) },
+                        selection: Binding(get: { model.pane }, set: { model.pane = $0 }), accessibilityName: "Radio view")
+        }
     }
 
     private var addStationButton: some View {
@@ -107,8 +135,9 @@ struct CupertinoStations: View {
 
     private var summary: String? {
         if model.pane == .explore {
-            guard state.radioExplore.hubPhase == .loaded, let hub = state.radioExplore.hub else { return nil }
-            return "Explore \(hub.stats.stations.formatted())+ working stations · Radio Browser"
+            guard let count = state.radioExplore.hub?.stats.stations else { return "Radio Browser" }
+            let stations = count == 1 ? "1 working station" : "\(count.formatted()) working stations"
+            return "\(stations) · Radio Browser"
         }
         if model.pane == .heard { let n = state.radioPlays.count; return n == 0 ? nil : (n == 1 ? "1 song heard" : "\(n) songs heard") }
         guard model.phase == .loaded, !model.isEmpty else { return nil }
