@@ -12,8 +12,13 @@ struct CupertinoRadioExplore: View {
     let wide: Bool
     @State private var relay = true
     @State private var autoTag = true
+    @State private var genresExpanded = false
     @FocusState private var focusedStation: String?
     @FocusState private var searching: Bool
+
+    private static let genreCardWidth: CGFloat = 150
+    private static let genreCardHeight: CGFloat = 84
+    private static let previewGenreCount = 4
 
     private func filterBinding<Value>(_ keyPath: WritableKeyPath<RadioExploreModel.Filters, Value>) -> Binding<Value> {
         Binding(get: { model.filters[keyPath: keyPath] }, set: { model.updateFilter(keyPath, to: $0) })
@@ -90,20 +95,30 @@ struct CupertinoRadioExplore: View {
 
     private var countryMenu: some View {
         let code = model.filters.countryCode
-        let countries = model.facets?.countries ?? []
-        let country = countries.first { $0.countryCode == code }?.name ?? code
+        let country = code.map { code in
+            let name = model.facets?.countries.first { $0.countryCode == code }?.name ?? code
+            return RadioExploreModel.countryDisplayName(name, code: code)
+        }
         return menu(country ?? "Country", name: "Country", value: country ?? "All countries", active: code != nil) {
             Picker("Country", selection: filterBinding(\.countryCode)) {
                 Text("All countries").tag(String?.none)
-                ForEach(countries, id: \.name) { country in
-                    if let code = country.countryCode {
-                        Text("\(Self.flag(code)) \(country.name)").tag(Optional(code))
+                ForEach(model.facets?.countries ?? [], id: \.countryCode) { country in
+                    if let code = country.countryCode, !code.isEmpty {
+                        Text(countryLabel(country)).tag(Optional(code))
                     }
                 }
             }
             .pickerStyle(.inline)
         }
         .help(country ?? "Filter by country")
+    }
+
+    private func countryLabel(_ country: RadioExploreFacet) -> String {
+        "\(Self.flag(country.countryCode)) \(countryName(country))"
+    }
+
+    private func countryName(_ country: RadioExploreFacet) -> String {
+        RadioExploreModel.countryDisplayName(country.name, code: country.countryCode)
     }
 
     private var qualityMenu: some View {
@@ -184,32 +199,113 @@ struct CupertinoRadioExplore: View {
                     if model.hasMore { Button("Load more") { model.loadResults() }.buttonStyle(CapsuleButtonStyle(outlined: true)) }
                 }
             } else if let hub = model.hub {
-                heading("Browse by Genre")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
-                    ForEach(Array(hub.genres.enumerated()), id: \.element.name) { index, genre in
-                        Button { model.updateFilter(\.tag, to: genre.name.lowercased()) } label: {
-                            VStack(alignment: .leading) {
-                                Text(genre.name).cuRole(CU.Font.title3)
-                                Text("\(genre.stationCount) stations").cuRole(CU.Font.caption)
-                            }.padding(.horizontal).frame(maxWidth: .infinity, alignment: .leading).frame(height: 64)
-                            .foregroundStyle(CU.onMedia).background(CU.genreColors[index % CU.genreColors.count].gradient,
-                                                                   in: RoundedRectangle(cornerRadius: 12))
-                        }.buttonStyle(.plain)
-                    }
-                }
-                heading("Browse by Country")
-                FlowLayout(spacing: 6) {
-                    ForEach(hub.countries, id: \.name) { c in
-                        Button("\(Self.flag(c.countryCode)) \(c.name) · \(c.stationCount)") { model.updateFilter(\.countryCode, to: c.countryCode) }
-                            .buttonStyle(CapsuleButtonStyle(small: true))
-                    }
-                }
+                if !hub.genres.isEmpty { genres(hub.genres) }
+                let countries = (model.facets?.countries ?? hub.countries).filter { !($0.countryCode ?? "").isEmpty }
+                if !countries.isEmpty { countriesSection(hub.countries, all: countries) }
                 shelf("Trending Worldwide", hub.trending, showsSort: true)
                 shelf("High Bitrate (≥ 192 kbps)", hub.highBitrate)
             } else if model.hubPhase == .failed { failure { model.loadHub() } }
             else if model.hubPhase == .loading { ProgressView("Loading radio directory…") }
             else { Text("Connect to Librarian to explore stations.") }
         }
+    }
+
+    private func genres(_ genres: [RadioExploreFacet]) -> some View {
+        let hasMore = genres.count > Self.previewGenreCount
+        return VStack(alignment: .leading, spacing: CU.Space.s) {
+            RadioSectionLabel("Genres")
+            if genresExpanded && hasMore {
+                let columns = [GridItem(.adaptive(minimum: Self.genreCardWidth, maximum: Self.genreCardWidth),
+                                        spacing: CU.Space.s)]
+                LazyVGrid(columns: columns, alignment: .leading, spacing: CU.Space.s) {
+                    genreCards(genres)
+                    genreDisclosure(expanded: true)
+                }
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(spacing: CU.Space.s) {
+                        genreCards(Array(genres.prefix(Self.previewGenreCount)))
+                        if hasMore { genreDisclosure(expanded: false) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func genreCards(_ genres: [RadioExploreFacet]) -> some View {
+        ForEach(Array(genres.enumerated()), id: \.element.name) { index, genre in
+            Button { model.updateFilter(\.tag, to: genre.name.lowercased()) } label: {
+                genreTile(fill: CU.genreColors[index % CU.genreColors.count].gradient) {
+                    VStack(alignment: .leading, spacing: CU.Space.xs) {
+                        Text(genre.name).font(CU.Font.body.weighted(.bold)).lineLimit(1)
+                        Text(genre.stationCount.formatted()).cuRole(CU.Font.caption).foregroundStyle(CU.onMedia.opacity(0.85))
+                    }
+                    .foregroundStyle(CU.onMedia)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(genre.name)
+            .accessibilityValue(stationCount(genre))
+        }
+    }
+
+    private func genreDisclosure(expanded: Bool) -> some View {
+        Button { genresExpanded = !expanded } label: {
+            genreTile(fill: CU.bgFill) {
+                HStack(spacing: CU.Space.xs) {
+                    Text(expanded ? "Show fewer" : "More").font(CU.Font.body.weighted(.bold))
+                    Image(systemName: expanded ? "chevron.up" : "chevron.right").font(CU.Icon.small(.semibold))
+                }
+                .foregroundStyle(CU.text)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(expanded ? "Show fewer genres" : "More genres")
+    }
+
+    private func genreTile<Fill: ShapeStyle, Content: View>(fill: Fill, @ViewBuilder content: () -> Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12)
+        return content()
+            .padding(12)
+            .frame(width: Self.genreCardWidth, height: Self.genreCardHeight, alignment: .bottomLeading)
+            .background(fill, in: shape)
+            .contentShape(shape)
+    }
+
+    private func countriesSection(_ featured: [RadioExploreFacet], all countries: [RadioExploreFacet]) -> some View {
+        VStack(alignment: .leading, spacing: CU.Space.s) {
+            RadioSectionLabel("Countries")
+            FlowLayout(spacing: 6) {
+                ForEach(Array(featured.filter { !($0.countryCode ?? "").isEmpty }.prefix(6)), id: \.countryCode) { country in
+                    Button { model.updateFilter(\.countryCode, to: country.countryCode) } label: {
+                        RadioQuietChip { Text(countryLabel(country)) }
+                    }
+                    .buttonStyle(.plain)
+                    .help(stationCount(country))
+                    .accessibilityLabel(countryName(country))
+                    .accessibilityValue(stationCount(country))
+                }
+                Menu {
+                    ForEach(countries, id: \.countryCode) { country in
+                        Button(countryLabel(country)) { model.updateFilter(\.countryCode, to: country.countryCode) }
+                            .accessibilityLabel(countryName(country))
+                    }
+                } label: {
+                    RadioQuietChip {
+                        HStack(spacing: CU.Space.xs) {
+                            Text("All countries")
+                            Image(systemName: "chevron.right").font(CU.Icon.small(.semibold))
+                        }
+                    }
+                }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+                .accessibilityLabel("All countries")
+            }
+        }
+    }
+
+    private func stationCount(_ facet: RadioExploreFacet) -> String {
+        facet.stationCount == 1 ? "1 station" : "\(facet.stationCount.formatted()) stations"
     }
 
     private func failure(_ retry: @escaping () -> Void) -> some View {

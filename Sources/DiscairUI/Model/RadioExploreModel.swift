@@ -95,6 +95,29 @@ final class RadioExploreModel {
 
     private var firstHubStation: RadioExploreStation? { hub?.trending.first ?? hub?.highBitrate.first }
 
+    private static let shortCountryNames = [
+        "BO": "Bolivia",
+        "CD": "DR Congo",
+        "CZ": "Czechia",
+        "GB": "UK",
+        "IR": "Iran",
+        "KP": "North Korea",
+        "KR": "South Korea",
+        "MD": "Moldova",
+        "RU": "Russia",
+        "SY": "Syria",
+        "TW": "Taiwan",
+        "TZ": "Tanzania",
+        "US": "USA",
+        "VE": "Venezuela",
+        "VN": "Vietnam",
+    ]
+
+    static func countryDisplayName(_ name: String, code: String?) -> String {
+        guard let code else { return name }
+        return shortCountryNames[code.uppercased()] ?? name
+    }
+
     @discardableResult
     func updateFilter<Value>(_ keyPath: WritableKeyPath<Filters, Value>, to value: Value) -> Task<Void, Never>? {
         var updated = filters

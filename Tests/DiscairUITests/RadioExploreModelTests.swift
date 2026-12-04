@@ -6,11 +6,16 @@ import Testing
 
 /// Can hold a response past cancellation to simulate a late server reply.
 actor DirectoryTransport: HTTPTransport {
+    private let browseCountries: [(code: String, name: String)]
     var requests: [URLRequest] = []
     private var heldRoute: String?
     private var held: CheckedContinuation<Void, Never>?
     private var arrival: CheckedContinuation<Void, Never>?
     private var failure: String?
+
+    init(browseCountries: [(code: String, name: String)] = []) {
+        self.browseCountries = browseCountries
+    }
 
     func hold(_ route: String) { heldRoute = route }
     func waitForRequest() async {
@@ -42,6 +47,12 @@ actor DirectoryTransport: HTTPTransport {
         var body = try #require(response["body"] as? [String: Any])
         if route == "search", url.query?.contains("offset=0") == true {
             body["has_more"] = true
+        }
+        if !browseCountries.isEmpty, route == "hub" || route == "facets" {
+            body["countries"] = browseCountries.enumerated().map { index, country in
+                ["name": country.name, "iso_3166_1": country.code,
+                 "stationcount": 6_000 - index * 500] as [String: Any]
+            }
         }
         return (try JSONSerialization.data(withJSONObject: body),
                 HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
@@ -121,6 +132,26 @@ actor DirectoryTransport: HTTPTransport {
         let query = try #require(URLComponents(url: requestURL, resolvingAgainstBaseURL: false)?.queryItems)
         #expect(Dictionary(uniqueKeysWithValues: query.map { ($0.name, $0.value) }) == [
             "q": "ambient", "bitrate_min": "192", "relay_ready": "false", "sort": "votes", "offset": "0", "limit": "30"])
+    }
+
+    @Test(arguments: [
+        ("United Kingdom Of Great Britain And Northern Ireland", "GB", "UK"),
+        ("United States Of America", "US", "USA"),
+        ("Korea, Republic Of", "kr", "South Korea"),
+        ("France", "FR", "France"),
+        ("Unknown", nil, "Unknown"),
+    ] as [(String, String?, String)])
+    func countryDisplayNames(name: String, code: String?, expected: String) {
+        #expect(RadioExploreModel.countryDisplayName(name, code: code) == expected)
+    }
+
+    @Test func browseFiltersSendOriginalCountryCodeAndGenreTag() async throws {
+        await model.updateFilter(\.countryCode, to: "GB")?.value
+        await model.updateFilter(\.tag, to: "hip-hop")?.value
+        let requestURL = try #require(await transport.requests.last?.url)
+        let query = try #require(URLComponents(url: requestURL, resolvingAgainstBaseURL: false)?.queryItems)
+        #expect(query.contains(URLQueryItem(name: "country_code", value: "GB")))
+        #expect(query.contains(URLQueryItem(name: "tag", value: "hip-hop")))
     }
 
     @Test func optimisticAddRollsBackThenSyncsOwnedList() async throws {
