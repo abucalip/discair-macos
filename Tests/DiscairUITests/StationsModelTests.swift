@@ -294,4 +294,67 @@ final class TestClock: @unchecked Sendable {
         state.screen = .home
         #expect(!state.stations.pageVisible)
     }
+
+    @Test func favouritePartitionPreservesOrderAcrossFiltersSortsAndToggles() async {
+        let (m, _, clock) = make([
+            station("a", fav: true, tags: ["jazz"]).replacing(lastPlayedAt: 1_800_000_000 - 300),
+            station("b", fav: false, tags: ["jazz"]).replacing(lastPlayedAt: 1_800_000_000 - 100),
+            station("c", fav: true, tags: ["groove"]).replacing(lastPlayedAt: 1_800_000_000 - 50),
+            station("d", fav: false, tags: ["groove"]),
+        ])
+        await m.reload()
+
+        #expect(m.layout == .grid)
+        m.layout = .list
+        #expect(m.layout == .list)
+        m.layout = .grid
+
+        let recent = m.partitionedVisibleStations
+        #expect(recent.favourites.map(\.id) == ["c", "a"])
+        #expect(recent.others.map(\.id) == ["b", "d"])
+        #expect(recent.ordered.map(\.id) == ["c", "a", "b", "d"])
+
+        m.sort = .name
+        let byName = m.partitionedVisibleStations
+        #expect(byName.favourites.map(\.id) == ["a", "c"])
+        #expect(byName.others.map(\.id) == ["b", "d"])
+
+        m.select(tag: "jazz")
+        let jazz = m.partitionedVisibleStations
+        #expect(jazz.favourites.map(\.id) == ["a"])
+        #expect(jazz.others.map(\.id) == ["b"])
+
+        m.selectFavourites()
+        let favsOnly = m.partitionedVisibleStations
+        #expect(favsOnly.favourites.map(\.id) == ["a", "c"])
+        #expect(favsOnly.others.isEmpty)
+
+        m.select(tag: nil)
+        await m.setFavourite(m.stations[1], on: true)
+        #expect(m.partitionedVisibleStations.favourites.map(\.id) == ["a", "b", "c"])
+        #expect(m.partitionedVisibleStations.others.map(\.id) == ["d"])
+
+        let shortNever = m.shortLastPlayed(for: m.stations[3])
+        #expect(shortNever == "Never played")
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        let shortToday = StationRules.shortPlayedText(clock.now.timeIntervalSince1970, at: clock.now, calendar: utc)
+        #expect(shortToday == "Today 08:00")
+        let shortYesterday = StationRules.shortPlayedText(clock.now.timeIntervalSince1970 - 86_400, at: clock.now, calendar: utc)
+        #expect(shortYesterday == "Yesterday")
+        let shortDays = StationRules.shortPlayedText(clock.now.timeIntervalSince1970 - 5 * 86_400, at: clock.now, calendar: utc)
+        #expect(shortDays == "5 days ago")
+    }
+
+    @Test func favouritePartitionHandlesNoFavouritesAndAllFavourites() async {
+        let (none, _, _) = make([station("1"), station("2")])
+        await none.reload()
+        #expect(none.partitionedVisibleStations.favourites.isEmpty)
+        #expect(none.partitionedVisibleStations.others.map(\.id) == ["1", "2"])
+
+        let (all, _, _) = make([station("1", fav: true), station("2", fav: true)])
+        await all.reload()
+        #expect(all.partitionedVisibleStations.favourites.map(\.id) == ["1", "2"])
+        #expect(all.partitionedVisibleStations.others.isEmpty)
+    }
 }

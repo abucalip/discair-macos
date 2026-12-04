@@ -113,7 +113,11 @@ struct CupertinoStations: View {
         if model.pane == .heard { let n = state.radioPlays.count; return n == 0 ? nil : (n == 1 ? "1 song heard" : "\(n) songs heard") }
         guard model.phase == .loaded, !model.isEmpty else { return nil }
         let n = model.stations.count
-        return n == 1 ? "1 station" : "\(n) stations"
+        let favs = model.favourites.count
+        let stationsPart = n == 1 ? "1 station" : "\(n) stations"
+        guard favs > 0 else { return stationsPart }
+        let favPart = favs == 1 ? "1 favourite" : "\(favs) favourites"
+        return "\(stationsPart) · \(favPart)"
     }
 
     private var filterBar: some View {
@@ -127,6 +131,7 @@ struct CupertinoStations: View {
             }
             Spacer(minLength: 0)
             sortMenu
+            layoutToggle
         }
     }
 
@@ -198,6 +203,34 @@ struct CupertinoStations: View {
         .accessibilityValue(model.sort.rawValue)
     }
 
+    private var layoutToggle: some View {
+        HStack(spacing: 2) {
+            layoutButton(.grid, icon: "square.grid.2x2", label: "Grid view")
+            layoutButton(.list, icon: "list.bullet", label: "List view")
+        }
+        .padding(2)
+        .background(CU.bgFill, in: Capsule())
+        .fixedSize()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Station layout")
+    }
+
+    private func layoutButton(_ layout: StationsModel.Layout, icon: String, label: String) -> some View {
+        let selected = model.layout == layout
+        return Button { model.layout = layout } label: {
+            Image(systemName: icon)
+                .font(CU.Icon.small(.semibold))
+                .foregroundStyle(selected ? CU.content : CU.textSecondary)
+                .frame(width: 24, height: 20)
+                .background(selected ? CU.text : .clear, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .help(label)
+    }
+
     private func menuChip(_ title: String, selected: Bool = false) -> some View {
         RadioQuietChip(selected: selected) {
             HStack(spacing: CU.Space.xs) {
@@ -258,41 +291,56 @@ struct CupertinoStations: View {
             }
             .padding(.top, CU.Space.s)
         case .loaded where model.isEmpty:
-            Text("No stations yet. Add one in Navidrome and it appears here.")
-                .cuRole(CU.Font.body).foregroundStyle(CU.textSecondary).padding(.top, CU.Space.s)
+            VStack(alignment: .leading, spacing: CU.Space.s) {
+                Text("No stations yet. Add one in Navidrome and it appears here.")
+                    .cuRole(CU.Font.body).foregroundStyle(CU.textSecondary)
+                Button("Explore stations") { model.pane = .explore }
+                    .buttonStyle(CapsuleButtonStyle(small: true, outlined: true))
+            }
+            .padding(.top, CU.Space.s)
         case .loaded:
-            list
+            stationsSections
         }
     }
 
-    private var list: some View {
-        let shown = model.visibleStations
-        return LazyVStack(spacing: 0) {
-            if shown.isEmpty, model.favouritesOnly {
+    private var stationsSections: some View {
+        let partition = model.partitionedVisibleStations
+        let ordered = partition.ordered
+        return VStack(alignment: .leading, spacing: CU.Space.l) {
+            if partition.isEmpty, model.favouritesOnly {
                 Text("No favourite stations yet.")
                     .cuRole(CU.Font.body).foregroundStyle(CU.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, CU.Space.s)
             }
-            ForEach(Array(shown.enumerated()), id: \.element.id) { i, station in
-                let playing = player.live?.stationID == station.id
-                let selected = station.id == selectedID || playing
-                let previousSelected = i > 0 && (shown[i - 1].id == selectedID || player.live?.stationID == shown[i - 1].id)
-                StationRow(station: station, status: model.status(for: station), selected: selected, playing: playing, isPlaying: player.live?.phase == .playing,
-                           showsRule: i > 0 && !selected && !previousSelected,
-                           select: { selectedID = station.id; if !playing { player.playStation(station) } },
-                           toggleFavourite: { Task { await model.setFavourite(station, on: !station.favourite) } },
-                           editTags: { editingTags = station },
-                           edit: { editingStation = station },
-                           delete: deleteBusy ? nil : { deletingStation = station })
+            if !partition.favourites.isEmpty {
+                VStack(alignment: .leading, spacing: CU.Space.s) {
+                    RadioSectionLabel("Favourites")
+                    if model.layout == .grid {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 18)], spacing: 18) {
+                            ForEach(partition.favourites) { station in
+                                stationTile(station)
+                            }
+                        }
+                    } else {
+                        compactStationList(partition.favourites)
+                    }
+                }
+            }
+            if !partition.others.isEmpty {
+                VStack(alignment: .leading, spacing: CU.Space.s) {
+                    RadioSectionLabel("All stations")
+                    compactStationList(partition.others)
+                }
             }
         }
+        .padding(.top, CU.Space.xs)
         .focusable()
         .focusEffectDisabled()
-        .onKeyPress(.downArrow) { move(by: 1, in: shown) }
-        .onKeyPress(.upArrow) { move(by: -1, in: shown) }
+        .onKeyPress(.downArrow) { move(by: 1, in: ordered) }
+        .onKeyPress(.upArrow) { move(by: -1, in: ordered) }
         .onKeyPress(.return) {
-            guard let station = shown.first(where: { $0.id == selectedID }) else { return .ignored }
+            guard let station = ordered.first(where: { $0.id == selectedID }) else { return .ignored }
             if player.live?.stationID != station.id { player.playStation(station) }
             return .handled
         }
@@ -301,83 +349,87 @@ struct CupertinoStations: View {
         }
     }
 
+    private func compactStationList(_ stations: [RadioStation]) -> some View {
+        LazyVStack(spacing: 0) {
+            ForEach(stations) { station in
+                stationCompactRow(station)
+            }
+        }
+    }
+
+    private func stationTile(_ station: RadioStation) -> some View {
+        let playing = player.live?.stationID == station.id
+        return RadioArtworkTile(
+            station: station,
+            lastPlayed: model.shortLastPlayed(for: station),
+            isPlaying: playing
+        ) {
+            selectedID = station.id
+            if !playing { player.playStation(station) }
+        }
+        .contextMenu { stationMenu(for: station) }
+        .accessibilityAction(named: "Edit Station") { editingStation = station }
+        .accessibilityAction(named: "Edit Tags") { editingTags = station }
+        .accessibilityAction(named: station.favourite ? "Remove from Favourites" : "Add to Favourites") {
+            Task { await model.setFavourite(station, on: !station.favourite) }
+        }
+        .accessibilityAction(named: "Delete Station") { if !deleteBusy { deletingStation = station } }
+    }
+
+    private func stationCompactRow(_ station: RadioStation) -> some View {
+        let playing = player.live?.stationID == station.id
+        let selected = station.id == selectedID && !playing
+        let tag = StationRules.displayTag(station.tags.first) ?? ""
+        return RadioCompactStationRow(
+            name: station.name,
+            detail: tag,
+            trailingDetail: model.shortLastPlayed(for: station),
+            isPlaying: playing,
+            isSelected: selected,
+            select: {
+                selectedID = station.id
+                if !playing { player.playStation(station) }
+            }
+        ) {
+            StationLogo(station: station, size: 32, radiusFraction: 6.0 / 32)
+        } accessory: {
+            Button {
+                Task { await model.setFavourite(station, on: !station.favourite) }
+            } label: {
+                Image(systemName: station.favourite ? "star.fill" : "star")
+                    .font(CU.Icon.small(.semibold))
+                    .foregroundStyle(station.favourite ? CU.textSecondary : CU.textTertiary)
+                    .frame(width: 20, height: 20)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(station.favourite ? "Remove \(station.name) from Favourites" : "Add \(station.name) to Favourites")
+        }
+        .contextMenu { stationMenu(for: station) }
+        .accessibilityAction(named: "Edit Station") { editingStation = station }
+        .accessibilityAction(named: "Edit Tags") { editingTags = station }
+        .accessibilityAction(named: station.favourite ? "Remove from Favourites" : "Add to Favourites") {
+            Task { await model.setFavourite(station, on: !station.favourite) }
+        }
+        .accessibilityAction(named: "Delete Station") { if !deleteBusy { deletingStation = station } }
+    }
+
+    @ViewBuilder private func stationMenu(for station: RadioStation) -> some View {
+        Button("Edit Station…") { editingStation = station }
+        Button("Edit Tags…") { editingTags = station }
+        Button(station.favourite ? "Remove from Favourites" : "Add to Favourites") {
+            Task { await model.setFavourite(station, on: !station.favourite) }
+        }
+        Divider()
+        Button("Delete Station…", role: .destructive) { deletingStation = station }.disabled(deleteBusy)
+    }
+
     private func move(by step: Int, in shown: [RadioStation]) -> KeyPress.Result {
         guard !shown.isEmpty else { return .ignored }
         let current = shown.firstIndex { $0.id == selectedID }
         let next = min(max((current ?? (step > 0 ? -1 : shown.count)) + step, 0), shown.count - 1)
         selectedID = shown[next].id
         return .handled
-    }
-}
-
-/// One station: logo 34 pt, name over a sentence, the first tag, the star. The playing (here: selected) row has the accent tint.
-private struct StationRow: View {
-    let station: RadioStation
-    let status: StationRules.Status
-    let selected: Bool
-    let playing: Bool
-    /// Whether the audio is running (not paused): the bars move only then.
-    var isPlaying = true
-    let showsRule: Bool
-    let select: () -> Void
-    let toggleFavourite: () -> Void
-    let editTags: () -> Void
-    let edit: () -> Void
-    let delete: (() -> Void)?
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Button(action: select) {
-                HStack(spacing: 10) {
-                    StationLogo(station: station, size: 34)
-                    VStack(alignment: .leading, spacing: 0) {
-                        HStack(spacing: 6) {
-                            Text(station.name).cuRole(CU.Font.headline).foregroundStyle(CU.text).lineLimit(1)
-                            if playing { PlayingBars(active: isPlaying, color: CU.accent, pointSize: CU.Font.callout.size) }
-                        }
-                        Text(status.text).cuRole(CU.Font.callout)
-                            .foregroundStyle(statusColour).fontWeight(status.isLiveTitle ? .semibold : .regular).lineLimit(1)
-                    }
-                    Spacer(minLength: CU.Space.s)
-                    if let tag = station.tags.first {
-                        Text(tag).cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary).lineLimit(1)
-                            .padding(.horizontal, 11).padding(.vertical, 3)
-                            .background(CU.bgFill, in: Capsule())
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(station.name), \(playing ? "playing, " : "")\(status.text)")
-            .accessibilityHint(playing ? "" : "Plays the station")
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            Button(action: toggleFavourite) {
-                Image(systemName: station.favourite ? "star.fill" : "star").font(.system(size: 15))
-                    .foregroundStyle(station.favourite ? CU.accent : CU.textTertiary).frame(width: 24, height: 24)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(station.favourite ? "Favourite, on" : "Favourite, off")
-        }
-        .padding(.horizontal, CU.Space.s).padding(.vertical, 6)
-        .background(selected ? CU.accentTint : .clear, in: RoundedRectangle(cornerRadius: CU.Shell.rowRadius, style: .continuous))
-        .overlay(alignment: .top) { if showsRule { Rectangle().fill(CU.separator).frame(height: 1) } }
-        .contextMenu {
-            Button("Edit Station…", action: edit)
-            Button("Edit Tags…", action: editTags)
-            Button(station.favourite ? "Remove from Favourites" : "Add to Favourites", action: toggleFavourite)
-            Divider()
-            Button("Delete Station…", role: .destructive) { delete?() }.disabled(delete == nil)
-        }
-        .accessibilityAction(named: "Edit Station", edit)
-        .accessibilityAction(named: "Edit Tags", editTags)
-        .accessibilityAction(named: "Delete Station") { delete?() }
-    }
-
-    private var statusColour: Color {
-        if status.isLiveTitle { return CU.accent }
-        if status.text == "Station unreachable" { return CU.danger }
-        return CU.textSecondary
     }
 }
 
