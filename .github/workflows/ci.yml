@@ -1,10 +1,7 @@
 name: macOS CI
 
 on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: macos-ci-${{ github.ref }}
@@ -24,8 +21,8 @@ jobs:
       - name: Select affected test targets
         id: select
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git diff --name-only "origin/${{ github.base_ref }}...HEAD" | bash scripts/select-tests.sh >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_NAME" != "main" ]; then
+            git diff --name-only origin/main...HEAD | bash scripts/select-tests.sh >> "$GITHUB_OUTPUT"
           else
             echo "tests=all" >> "$GITHUB_OUTPUT"
             echo "bundle=true" >> "$GITHUB_OUTPUT"

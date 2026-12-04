@@ -19,6 +19,7 @@ Paths are relative to the repository root.
 | --- | --- |
 | Root shell and render modes | `Sources/DiscairUI/RootView.swift`, `Sources/DiscairUI/RenderMode.swift` |
 | Window chrome, navigation, and player bar | `Sources/DiscairUI/Chrome/` |
+| Shared Cupertino radio components | `Sources/DiscairUI/Themes/Cupertino/RadioComponents.swift`; focused tests: `RadioComponentsRenderTests` |
 | Radio Explore directory and station adds | `Sources/DiscairUI/Model/RadioExploreModel.swift`, `Sources/DiscairLibrarian/RadioExplore.swift`; focused tests: `RadioExploreModelTests`, `RadioExploreClientTests` |
 | Radio Gems and playlist actions | `Sources/DiscairUI/Model/PlaylistsModel.swift`, `Sources/DiscairUI/Themes/Cupertino/CupertinoRadioGems.swift`; focused tests: `PlaylistsModelTests` |
 | Artist Radio and Discovery Mix | `Sources/DiscairLibrarian/RadioMix.swift`, `Sources/DiscairUI/Model/RadioMixModel.swift`, `Sources/DiscairUI/Themes/Cupertino/CupertinoRadioMix.swift`; focused tests: `RadioMixTests` |
