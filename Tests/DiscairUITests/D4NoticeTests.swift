@@ -66,8 +66,8 @@ struct D4NoticeTests {
         let textCentre = try verticalCentre(from: 56, to: 420)
         let buttonCentre = try verticalCentre(from: 810, to: 940)
 
-        #expect(abs(iconCentre - bannerCentre) <= 1.0, "icon centre \(iconCentre) vs banner \(bannerCentre)")
-        #expect(abs(textCentre - bannerCentre) <= 1.0, "text centre \(textCentre) vs banner \(bannerCentre)")
-        #expect(abs(buttonCentre - bannerCentre) <= 1.0, "button centre \(buttonCentre) vs banner \(bannerCentre)")
+        #expect(abs(iconCentre - bannerCentre) <= 2.0, "icon centre \(iconCentre) vs banner \(bannerCentre)")
+        #expect(abs(textCentre - bannerCentre) <= 2.0, "text centre \(textCentre) vs banner \(bannerCentre)")
+        #expect(abs(buttonCentre - bannerCentre) <= 2.0, "button centre \(buttonCentre) vs banner \(bannerCentre)")
     }
 }

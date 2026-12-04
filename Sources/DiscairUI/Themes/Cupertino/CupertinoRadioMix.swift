@@ -1,6 +1,69 @@
 import DiscairLibrarian
 import SwiftUI
 
+struct CupertinoSavedMixesShelf: View {
+    let state: AppState
+    private var model: RadioMixModel { state.radioMix }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Saved Mixes").font(CU.title(22)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                if model.isConnected {
+                    Button("Refresh") {
+                        Task { await model.loadSaved() }
+                    }
+                    .disabled(model.loadingSaved)
+                }
+            }
+            if !model.isConnected {
+                Text("Connect to Librarian to view saved mixes.").foregroundStyle(CU.textSecondary)
+            } else if model.loadingSaved && model.savedMixes.isEmpty {
+                Text("Loading saved mixes…").foregroundStyle(CU.textSecondary)
+            } else if let notice = model.savedNotice, model.savedMixes.isEmpty {
+                Text(notice).foregroundStyle(CU.textSecondary)
+            } else if model.savedMixes.isEmpty {
+                Text("Save a generated mix to track downloads and export it to Navidrome once ready.")
+                    .foregroundStyle(CU.textSecondary)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(model.savedMixes) { item in
+                        HStack(alignment: .center, spacing: 12) {
+                            Button {
+                                model.openSaved(item.previewID)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(item.title).fontWeight(.medium).lineLimit(1)
+                                    Text(RadioMixModel.statusLabel(item.status, owned: item.ownedCount, total: item.totalCount))
+                                        .font(.callout)
+                                        .foregroundStyle(CU.textSecondary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            Button("Remove") {
+                                Task { await model.unpin(id: item.previewID) }
+                            }
+                            .font(.callout)
+                            .accessibilityLabel("Remove \(item.title) from Saved Mixes")
+                        }
+                        .padding(10)
+                        .background(CU.bgPanel, in: RoundedRectangle(cornerRadius: 8))
+                    }
+                }
+            }
+        }
+        .task(id: model.isConnected) {
+            if model.isConnected {
+                await model.loadSaved()
+            }
+        }
+    }
+}
+
 struct CupertinoMixShelf: View {
     let state: AppState
     @State private var tag = ""
@@ -60,26 +123,45 @@ struct CupertinoRadioMix: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(model.request?.kind == .artist ? "Artist Radio" : "Discovery Mix")
+                Text(headerTitle)
                     .font(CU.title(26)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Close") { model.close() }.keyboardShortcut(.cancelAction)
             }
             Text("ListenBrainz · Library playback and discovery").foregroundStyle(CU.textSecondary)
-            controls
+            if model.request != nil {
+                controls
+            }
             if model.loading {
-                HStack { ProgressView().controlSize(.small); Text("Generating mix…") }
+                Text(model.request != nil ? "Generating mix…" : "Loading saved mix…")
+                    .foregroundStyle(CU.textSecondary)
             }
             if let notice = model.notice { Text(notice).foregroundStyle(CU.textSecondary) }
+            if let actionMessage = model.actionMessage { Text(actionMessage).foregroundStyle(CU.textSecondary) }
             if let mix = model.mix {
                 let songs = RadioMixModel.playbackItems(mix, albums: state.library.allNavidromeAlbums)
-                HStack {
-                    Text(mix.ownedCount.map { "\($0) of \(mix.totalCount ?? mix.tracks.count) owned" } ?? "Ownership unavailable")
+                HStack(spacing: 8) {
+                    Text(RadioMixModel.statusLabel(mix.status, owned: mix.ownedCount, total: mix.totalCount ?? mix.tracks.count))
                         .foregroundStyle(CU.textSecondary)
                     Spacer()
                     Button("Play owned tracks") { state.player.playInOrder(songs) }
                         .disabled(songs.isEmpty)
-                    if mix.previewID != nil {
+                    if let previewID = mix.previewID {
+                        if mix.pinned == true {
+                            Button("Remove saved") {
+                                Task { await model.unpin(id: previewID) }
+                            }
+                            .disabled(model.pinning)
+                        } else {
+                            Button(model.pinning ? "Saving…" : "Save mix") {
+                                Task { await model.pinCurrent(autoExport: true) }
+                            }
+                            .disabled(model.pinning || mix.state != "ready")
+                        }
+                        Button(mix.saved == true ? "Exported to Navidrome" : (model.exporting ? "Exporting…" : "Export to Navidrome")) {
+                            Task { await model.exportCurrentToNavidrome() }
+                        }
+                        .disabled(songs.isEmpty || model.exporting || mix.saved == true)
                         Button("Refresh status") {
                             Task { await state.acquisition.refresh(); await model.refresh() }
                         }
@@ -93,16 +175,25 @@ struct CupertinoRadioMix: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(24).frame(minWidth: 600, idealWidth: 700, minHeight: 480, idealHeight: 600)
+        .padding(24).frame(minWidth: 640, idealWidth: 740, minHeight: 480, idealHeight: 620)
         .background(CU.content)
         .task {
             if let request = model.request {
                 familiarity = request.familiarity; mode = request.mode
                 await model.generate(request, player: state.player, albums: state.library.allNavidromeAlbums)
                 await model.refresh()
+            } else if let previewID = model.activePreviewID {
+                await model.loadExisting(id: previewID)
             }
         }
         .onChange(of: state.acquisition.jobs) { _, _ in Task { await model.refresh() } }
+    }
+
+    private var headerTitle: String {
+        if let title = model.mix?.title, !title.isEmpty, model.request == nil {
+            return title
+        }
+        return model.request?.kind == .artist ? "Artist Radio" : "Discovery Mix"
     }
 
     private var controls: some View {

@@ -69,7 +69,7 @@ import DiscairCore
     @Test func capabilitiesReadCoverageSonicListenBrainzAndFeatures() async throws {
         let json = #"{"contract_version":1,"graph_coverage":"broad","sonic_available":true,"listenbrainz_connected":false,"features":{"insights":{"available":true,"resource":"insights","data_version":3},"paths":{"available":false,"reason":"not_populated"}},"data_versions":{}}"#
         let c = try await client(answer(json)).capabilities()
-        #expect(c == ServerCapabilities(graphCoverage: "broad", sonicAvailable: true, listenBrainzConnected: false, availableFeatures: ["insights"]))
+        #expect(c == ServerCapabilities(graphCoverage: "broad", sonicAvailable: true, listenBrainzConnected: false, availableFeatures: ["insights"], contractVersion: 1))
     }
 
     @Test func anUnknownCoverageClassReadsAsNone() async throws {

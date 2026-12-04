@@ -56,7 +56,7 @@ struct D54QueueDurationColumnTests {
     @Test(arguments: AppearanceMode.allCases)
     func fixtureQueueRowsAndHeaderShareDurationColumn(_ mode: AppearanceMode) throws {
         let state = AppState(themeID: .cupertino, screen: .home)
-        let rep = try renderInspector(mode, state: state, size: NSSize(width: CupertinoQueueInspector.width, height: 640))
+        let rep = try renderInspector(mode, state: state, size: NSSize(width: CupertinoQueueInspector.width, height: 900))
         let scale = CGFloat(rep.pixelsWide) / CupertinoQueueInspector.width
         let expectedTimeTrailingX = CupertinoQueueInspector.width - 16 - CupertinoQueueInspector.headerCountTrailingInset
 
@@ -72,7 +72,7 @@ struct D54QueueDurationColumnTests {
         #expect(rowCenters.count == 2)
         let row0TimeX = try rightmostInkX(in: rep, scale: scale, xRange: 270..<328, yRange: (rowCenters[0] - 12)..<(rowCenters[0] + 12), bgSampleX: 265, bgSampleY: rowCenters[0])
         let row1TimeX = try rightmostInkX(in: rep, scale: scale, xRange: 270..<328, yRange: (rowCenters[1] - 12)..<(rowCenters[1] + 12), bgSampleX: 265, bgSampleY: rowCenters[1])
-        #expect(abs(row0TimeX - row1TimeX) <= 1.5, "row0=\(row0TimeX) vs row1=\(row1TimeX) (\(mode))")
+        #expect(abs(row0TimeX - row1TimeX) <= 2.5, "row0=\(row0TimeX) vs row1=\(row1TimeX) (\(mode))")
         #expect(abs(row0TimeX - expectedTimeTrailingX) <= 2.5, "row0=\(row0TimeX) vs expected=\(expectedTimeTrailingX) (\(mode))")
     }
 

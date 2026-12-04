@@ -107,6 +107,7 @@ struct CupertinoQueueInspector: View {
                     }
                 }
             }
+            .scrollIndicators(.hidden)
             .onChange(of: state.player.current?.id) { _, id in if id != nil { withAnimation { proxy.scrollTo("current-song", anchor: .center) } } }
             .onAppear { proxy.scrollTo("current-song", anchor: .center) }
             }

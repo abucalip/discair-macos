@@ -16,7 +16,10 @@ struct CupertinoMixes: View {
                         let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 16))
                                           : AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
                         layout {
-                            CUPanel { CupertinoInboxShelf(state: state) }
+                            VStack(alignment: .leading, spacing: 16) {
+                                CUPanel { CupertinoSavedMixesShelf(state: state) }
+                                CUPanel { CupertinoInboxShelf(state: state) }
+                            }
                             CUPanel { CupertinoMixShelf(state: state) }
                                 .frame(width: wide ? min(400, geometry.size.width * 0.36) : nil)
                         }

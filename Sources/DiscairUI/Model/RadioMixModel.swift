@@ -9,10 +9,17 @@ import Observation
 final class RadioMixModel {
     private(set) var isPresented = false
     private(set) var request: RadioMixRequest?
+    private(set) var activePreviewID: String?
     private(set) var mix: RadioMix?
     private(set) var loading = false
     private(set) var notice: String?
     private(set) var downloads: [Int: GetState] = [:]
+    private(set) var savedMixes: [SavedRadioMix] = []
+    private(set) var loadingSaved = false
+    private(set) var savedNotice: String?
+    private(set) var pinning = false
+    private(set) var exporting = false
+    private(set) var actionMessage: String?
     private var keys: [Int: PlaylistInboxAcquisitionKey] = [:]
     private var librarian: LibrarianClient?
     private var scope = UUID()
@@ -21,6 +28,7 @@ final class RadioMixModel {
 
     func configure(librarian: LibrarianClient?) {
         self.librarian = librarian
+        savedMixes = []; loadingSaved = false; savedNotice = nil
         close()
     }
 
@@ -30,10 +38,35 @@ final class RadioMixModel {
         isPresented = true
     }
 
+    func openSaved(_ previewID: String) {
+        close()
+        activePreviewID = previewID
+        isPresented = true
+    }
+
     func close() {
         scope = UUID(); refreshID = UUID()
-        isPresented = false; request = nil; mix = nil; loading = false; notice = nil
+        isPresented = false; request = nil; activePreviewID = nil; mix = nil
+        loading = false; notice = nil; pinning = false; exporting = false; actionMessage = nil
         downloads = [:]; keys = [:]
+    }
+
+    func loadSaved() async {
+        guard let librarian else {
+            savedMixes = []; savedNotice = nil
+            return
+        }
+        loadingSaved = true; savedNotice = nil
+        do {
+            let list = try await librarian.listSavedRadioMixes()
+            guard !Task.isCancelled else { return }
+            savedMixes = list.items
+            loadingSaved = false
+        } catch {
+            guard !Task.isCancelled else { return }
+            loadingSaved = false
+            savedNotice = ErrorMapping.map(error).summary
+        }
     }
 
     func generate(_ request: RadioMixRequest, player: PlayerModel? = nil, albums: [NavidromeAlbum] = []) async {
@@ -41,11 +74,13 @@ final class RadioMixModel {
         scope = UUID(); refreshID = UUID()
         let scope = scope
         self.request = request
-        mix = nil; downloads = [:]; keys = [:]; notice = nil; loading = true
+        activePreviewID = nil
+        mix = nil; downloads = [:]; keys = [:]; notice = nil; actionMessage = nil; loading = true
         do {
             let result = try await librarian.previewRadioMix(request)
             guard self.scope == scope, !Task.isCancelled else { return }
             mix = result
+            activePreviewID = result.previewID
             loading = false
             notice = Self.explanation(result)
             if request.kind == .artist { player?.playInOrder(Self.playbackItems(result, albums: albums)) }
@@ -56,8 +91,27 @@ final class RadioMixModel {
         }
     }
 
+    func loadExisting(id: String) async {
+        guard let librarian, isPresented else { return }
+        scope = UUID(); refreshID = UUID()
+        let scope = scope
+        activePreviewID = id
+        mix = nil; downloads = [:]; keys = [:]; notice = nil; actionMessage = nil; loading = true
+        do {
+            let result = try await librarian.radioMix(id: id)
+            guard self.scope == scope, !Task.isCancelled else { return }
+            mix = result
+            loading = false
+            notice = Self.explanation(result)
+        } catch {
+            guard self.scope == scope, !Task.isCancelled else { return }
+            loading = false
+            notice = ErrorMapping.map(error).summary
+        }
+    }
+
     func refresh() async {
-        guard let librarian, let id = mix?.previewID, !loading else { return }
+        guard let librarian, let id = mix?.previewID ?? activePreviewID, !loading else { return }
         let scope = scope, refresh = UUID()
         refreshID = refresh
         do {
@@ -68,6 +122,66 @@ final class RadioMixModel {
         } catch {
             guard self.scope == scope, refreshID == refresh, !Task.isCancelled else { return }
             notice = ErrorMapping.map(error).summary
+        }
+    }
+
+    func pinCurrent(title: String? = nil, autoExport: Bool = true) async {
+        guard let librarian, let id = mix?.previewID, !pinning else { return }
+        let scope = scope
+        pinning = true; actionMessage = nil
+        do {
+            let summary = try await librarian.pinRadioMix(id: id, title: title, autoExport: autoExport)
+            guard self.scope == scope, !Task.isCancelled else { return }
+            pinning = false
+            actionMessage = summary.status == "exported"
+                ? "Saved · already in Navidrome."
+                : summary.autoExport
+                    ? "Saved to Mixes · exports to Navidrome when all tracks are owned."
+                    : "Saved to Mixes."
+            await refresh()
+            await loadSaved()
+        } catch {
+            guard self.scope == scope, !Task.isCancelled else { return }
+            pinning = false
+            actionMessage = ErrorMapping.map(error).summary
+        }
+    }
+
+    func unpin(id: String) async {
+        guard let librarian else { return }
+        do {
+            _ = try await librarian.unpinRadioMix(id: id)
+            guard !Task.isCancelled else { return }
+            savedMixes.removeAll { $0.previewID == id }
+            if mix?.previewID == id {
+                actionMessage = "Removed from Saved Mixes."
+                await refresh()
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            if mix?.previewID == id {
+                actionMessage = ErrorMapping.map(error).summary
+            } else {
+                savedNotice = ErrorMapping.map(error).summary
+            }
+        }
+    }
+
+    func exportCurrentToNavidrome() async {
+        guard let librarian, let id = mix?.previewID, !exporting else { return }
+        let scope = scope
+        exporting = true; actionMessage = nil
+        do {
+            let result = try await librarian.exportRadioMix(id: id)
+            guard self.scope == scope, !Task.isCancelled else { return }
+            exporting = false
+            actionMessage = "Exported \(result.savedCount) owned tracks to a private Navidrome playlist."
+            await refresh()
+            await loadSaved()
+        } catch {
+            guard self.scope == scope, !Task.isCancelled else { return }
+            exporting = false
+            actionMessage = ErrorMapping.map(error).summary
         }
     }
 
@@ -120,6 +234,20 @@ final class RadioMixModel {
         } catch {
             guard self.scope == scope, !Task.isCancelled else { return }
             downloads[position] = .failed(ErrorMapping.map(error).summary)
+        }
+    }
+
+    static func statusLabel(_ status: String?, owned: Int?, total: Int) -> String {
+        switch status {
+        case "exported":
+            return "Exported to Navidrome"
+        case "ready":
+            return "Ready · \(owned ?? total) of \(total) owned"
+        default:
+            if let owned {
+                return "Collecting · \(owned) of \(total) owned"
+            }
+            return "Collecting · \(total) tracks"
         }
     }
 

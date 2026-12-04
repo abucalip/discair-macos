@@ -26,14 +26,16 @@ import DiscairLibrarian
         m.configureFeedback(box)
         let card = try #require(m.cards("hidden_canon").first)
 
+        let before = Date().timeIntervalSince1970
         m.dismiss(card, librarian: nil)
 
         let queued = await pendingEvents(box)
+        let after = Date().timeIntervalSince1970
         #expect(queued.count == 1)
         let event = try #require(queued.first)
         #expect(event.kind == .dismiss && event.subjectKind == .card && event.subjectID == card.subject.key)
         #expect(event.client == "macos" && event.mbid == nil && event.playedSeconds == nil)
-        #expect(abs(event.occurredAt - Date().timeIntervalSince1970) < 60)
+        #expect(event.occurredAt >= before - 5 && event.occurredAt <= after + 5)
     }
 
     @Test func aCardWithoutAKeyQueuesNothing() async throws {

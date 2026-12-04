@@ -52,7 +52,33 @@ private actor MixTransport: HTTPTransport {
             code = status
             if status != 200 { body = Data(#"{"detail":"Mix temporarily unavailable."}"#.utf8) }
             else if url.path.hasSuffix("/download") { body = Data(downloadResult.utf8) }
-            else { body = try JSONSerialization.data(withJSONObject: payload) }
+            else if url.path == "/api/radio-mixes" && request.httpMethod == "GET" {
+                let item: [String: Any] = [
+                    "preview_id": payload["preview_id"] ?? "0123456789abcdef0123456789abcdef",
+                    "kind": payload["kind"] ?? "discovery",
+                    "title": payload["title"] ?? "Saved Mix",
+                    "pinned": true, "auto_export": true, "saved": false,
+                    "status": "collecting", "total_count": 3, "owned_count": 2, "missing_count": 1,
+                ]
+                body = try JSONSerialization.data(withJSONObject: ["items": [item], "index_state": "fresh"])
+            } else if url.path.hasSuffix("/pin") {
+                payload["pinned"] = true; payload["auto_export"] = true; payload["status"] = "collecting"
+                let item: [String: Any] = [
+                    "preview_id": payload["preview_id"] ?? "0123456789abcdef0123456789abcdef",
+                    "kind": payload["kind"] ?? "discovery",
+                    "title": payload["title"] ?? "Saved Mix",
+                    "pinned": true, "auto_export": true, "saved": false,
+                    "status": "collecting", "total_count": 3, "owned_count": 2, "missing_count": 1,
+                ]
+                body = try JSONSerialization.data(withJSONObject: item)
+            } else if url.path.hasSuffix("/save") {
+                payload["saved"] = true; payload["playlist_id"] = "pl-9"; payload["status"] = "exported"
+                body = Data(#"{"state":"saved","playlist_id":"pl-9","saved_count":2}"#.utf8)
+            } else if request.httpMethod == "DELETE" {
+                payload["pinned"] = false; payload["auto_export"] = false
+                let id = payload["preview_id"] as? String ?? "0123456789abcdef0123456789abcdef"
+                body = Data(#"{"deleted":true,"preview_id":""#.utf8 + Data(id.utf8) + Data(#""}"#.utf8))
+            } else { body = try JSONSerialization.data(withJSONObject: payload) }
             if hold {
                 hold = false; waiting = true
                 await withCheckedContinuation { continuation in
@@ -361,5 +387,26 @@ private actor MixTransport: HTTPTransport {
 
         let withoutLibrary = RadioMixModel.playbackItems(mix)
         #expect(withoutLibrary.map(\.coverArt) == ["mf-song-a", "mf-song-b", "mf-song-c"])
+    }
+
+    @Test func savedMixesPinExportAndUnpin() async throws {
+        let transport = try MixTransport()
+        let model = try await loaded(transport)
+        await model.pinCurrent(autoExport: true)
+        #expect(model.mix?.pinned == true)
+        #expect(model.savedMixes.count == 1)
+        #expect(model.savedMixes[0].status == "collecting")
+
+        await model.exportCurrentToNavidrome()
+        #expect(model.mix?.saved == true)
+        #expect(model.mix?.playlistID == "pl-9")
+        #expect(model.actionMessage?.contains("Exported 2") == true)
+
+        let id = try #require(model.mix?.previewID)
+        await model.unpin(id: id)
+        #expect(model.savedMixes.isEmpty)
+        #expect(RadioMixModel.statusLabel("collecting", owned: 2, total: 3) == "Collecting · 2 of 3 owned")
+        #expect(RadioMixModel.statusLabel("ready", owned: 3, total: 3) == "Ready · 3 of 3 owned")
+        #expect(RadioMixModel.statusLabel("exported", owned: 3, total: 3) == "Exported to Navidrome")
     }
 }

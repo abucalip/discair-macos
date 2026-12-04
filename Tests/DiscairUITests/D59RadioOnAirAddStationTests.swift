@@ -100,7 +100,7 @@ struct D59RadioOnAirAddStationTests {
         state.stations.showForPreview(stations: [])
 
         let size = NSSize(width: 1100, height: 640)
-        func hasAddStationInHeader() throws -> Bool {
+        func headerRightClusterLeadingX() throws -> CGFloat {
             let host = NSHostingView(
                 rootView: CupertinoStations(state: state)
                     .frame(width: size.width, height: size.height)
@@ -123,20 +123,21 @@ struct D59RadioOnAirAddStationTests {
             }
             let bg = rgb(2, 2)
             let headerYRange = Int(8 * scale)..<Int(56 * scale)
-            let addButtonXRange = Int(780 * scale)..<Int(905 * scale)
-            return headerYRange.contains { y in
-                addButtonXRange.contains { x in
+            let rightClusterXRange = Int(500 * scale)..<Int(1068 * scale)
+            let firstX = try #require(rightClusterXRange.first { x in
+                headerYRange.contains { y in
                     let c = rgb(x, y)
                     return abs(c.0 - bg.0) + abs(c.1 - bg.1) + abs(c.2 - bg.2) > 0.03
                 }
-            }
+            })
+            return CGFloat(firstX) / scale
         }
 
-        #expect(try hasAddStationInHeader(),
-                "Add station should still be available in header when stations list is empty")
-
+        let stationsLeadingX = try headerRightClusterLeadingX()
         state.stations.pane = .heard
-        #expect(try !hasAddStationInHeader(),
-                "Add station should not appear on the Heard tab")
+        let heardLeadingX = try headerRightClusterLeadingX()
+
+        #expect(heardLeadingX - stationsLeadingX > 60,
+                "Add station capsule should appear left of the segmented control on Stations (x=\(stationsLeadingX)) and disappear on Heard (x=\(heardLeadingX))")
     }
 }
