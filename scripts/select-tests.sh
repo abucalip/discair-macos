@@ -19,7 +19,7 @@ while IFS= read -r f; do
     Sources/DiscairAudio/*)      add Audio UI ;;
     Sources/DiscairUI/Themes/Cupertino/RadioComponents.swift|Tests/DiscairUITests/RadioComponentsRenderTests.swift)
       add RadioComponentsRenderTests ;;
-    Sources/DiscairUI/Model/Stations.swift|Sources/DiscairUI/Model/StationsModel.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoStations.swift|Tests/DiscairUITests/StationsModelTests.swift|Tests/DiscairUITests/D4SidebarHeaderTests.swift)
+    Sources/DiscairUI/Model/Stations.swift|Sources/DiscairUI/Model/StationsModel.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoStations.swift|Tests/DiscairUITests/D59RadioOnAirAddStationTests.swift|Tests/DiscairUITests/StationsModelTests.swift|Tests/DiscairUITests/D4SidebarHeaderTests.swift)
       add RadioStations ;;
     Sources/DiscairUI/Model/AppState.swift|Tests/DiscairUITests/CupertinoPagesRenderTests.swift)
       radio_shared_changed=true ;;
@@ -63,7 +63,7 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
     *" RadioComponentsRenderTests "*) regex="$regex${regex:+|}RadioComponentsRenderTests" ;;
   esac
   case "$picked" in
-    *" RadioStations "*) regex="$regex${regex:+|}StationsModelTests|StationRulesTests|D4SidebarHeaderTests/compactSidebarShrinksTheRadioArtworkAndMovesThePlayerIntoTheFreedSpace|CupertinoPagesRenderTests/rendersStationFilters|LiveSessionTests" ;;
+    *" RadioStations "*) regex="$regex${regex:+|}StationsModelTests|StationRulesTests|D59RadioOnAirAddStationTests|D4SidebarHeaderTests/compactSidebarShrinksTheRadioArtworkAndMovesThePlayerIntoTheFreedSpace|CupertinoPagesRenderTests/(rendersStationFilters|rendersStationPlaying|rendersHeard)|LiveSessionTests|LiveSongTests" ;;
   esac
   echo "tests=$regex"
 fi

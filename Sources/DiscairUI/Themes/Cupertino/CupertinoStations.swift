@@ -1,12 +1,7 @@
 import DiscairLibrarian
 import SwiftUI
 
-/// The Radio page, mockup A2 "Tuner" (docs/design/macos-radio/mockups.html; docs/plans/RADIO_PLAYBACK_PROPOSAL.md S2-1 item 7):
-/// the title, the tag chips, the station list (logo, name, state in words, first tag, star) and the fixed On Air panel.
-/// A row click (or Return on the selected row) plays the station; the playing row has the accent tint and the On Air panel shows
-/// the station with the time since tuning in, the live song, Download and Stop (S2-2 item 4, S2-3), then the station's last three
-/// plays and "All heard songs ›", which switches the header's Stations | Heard control to every heard song (S2-3 item 4). Edit
-/// Tags opens from a row's right-click menu.
+/// The Radio header and its Stations, Explore and Heard panes.
 struct CupertinoStations: View {
     let state: AppState
     @State private var selectedID: String?
@@ -25,7 +20,7 @@ struct CupertinoStations: View {
     private var model: StationsModel { state.stations }
     private var player: PlayerModel { state.player }
 
-    /// Below this content width the On Air panel moves under the list (S2.7).
+    /// Below this content width the Heard sidebar moves under the list.
     static let sideBySideWidth: CGFloat = 880
     static let panelWidth: CGFloat = 330
 
@@ -34,13 +29,14 @@ struct CupertinoStations: View {
             let sideBySide = geo.size.width >= Self.sideBySideWidth
             VStack(alignment: .leading, spacing: CU.Space.m) {
                 header
-                if model.pane == .stations, model.phase == .loaded, !model.isEmpty { filterBar }
                 if let note = model.actionNote { noteLine(note) }
                 if let deleteProblem { noteLine(deleteProblem) }
                 if model.pane == .explore {
                     CupertinoRadioExplore(player: state.player, model: state.radioExplore, librarian: state.session?.librarian, wide: sideBySide)
+                } else if model.pane == .heard {
+                    heardContent(sideBySide: sideBySide)
                 } else {
-                    content(sideBySide: sideBySide)
+                    stationsPage(wide: sideBySide)
                 }
             }
             .padding(.horizontal, CU.Space.xl)
@@ -217,30 +213,41 @@ struct CupertinoStations: View {
 
     // MARK: Body
 
-    /// The main part and the On Air panel: side by side when there is room, else the panel under it.
-    @ViewBuilder private func withPanel(sideBySide: Bool, @ViewBuilder main: () -> some View) -> some View {
+    @ViewBuilder private func heardContent(sideBySide: Bool) -> some View {
         if sideBySide {
             HStack(alignment: .top, spacing: CU.Space.l) {
-                ScrollView { main() }.scrollEdgeEffectStyle(.hard, for: .top)
+                ScrollView { HeardList(state: state) }.scrollEdgeEffectStyle(.hard, for: .top)
                 ScrollView { OnAirPanel(state: state) }.frame(width: Self.panelWidth).scrollEdgeEffectStyle(.hard, for: .top)
             }
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: CU.Space.m) { main(); OnAirPanel(state: state) }
+                VStack(alignment: .leading, spacing: CU.Space.m) {
+                    HeardList(state: state)
+                    OnAirPanel(state: state)
+                }
             }
             .scrollEdgeEffectStyle(.hard, for: .top)
         }
     }
 
-    @ViewBuilder private func content(sideBySide: Bool) -> some View {
-        if model.pane == .heard {
-            withPanel(sideBySide: sideBySide) { HeardList(state: state) }
-        } else {
-            stationsContent(sideBySide: sideBySide)
+    private func stationsPage(wide: Bool) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CU.Space.m) {
+                if let live = player.live {
+                    StationsNowPlayingHero(state: state, live: live, wide: wide)
+                        .id(live.stationID)
+                } else if let notice = player.notice {
+                    noteLine(notice)
+                }
+                if model.phase == .loaded, !model.isEmpty { filterBar }
+                stationsContent
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .scrollEdgeEffectStyle(.hard, for: .top)
     }
 
-    @ViewBuilder private func stationsContent(sideBySide: Bool) -> some View {
+    @ViewBuilder private var stationsContent: some View {
         switch model.phase {
         case .idle, .loading:
             Text("Reading the stations…").cuRole(CU.Font.body).foregroundStyle(CU.textSecondary).padding(.top, CU.Space.s)
@@ -254,7 +261,7 @@ struct CupertinoStations: View {
             Text("No stations yet. Add one in Navidrome and it appears here.")
                 .cuRole(CU.Font.body).foregroundStyle(CU.textSecondary).padding(.top, CU.Space.s)
         case .loaded:
-            withPanel(sideBySide: sideBySide) { list }
+            list
         }
     }
 
@@ -374,8 +381,290 @@ private struct StationRow: View {
     }
 }
 
-/// The fixed panel on the right (mockup A2, "On Air"). Nothing playing: a sentence. A station playing: the hero from the mockup, the
-/// logo, LIVE, the station and the time since tuning in, the live song with Download, and Stop; under it the station's Heard box.
+/// The Stations page's full-width playback card. The Heard pane keeps its own On Air sidebar.
+struct StationsNowPlayingHero: View {
+    let state: AppState
+    let live: LiveSession
+    let wide: Bool
+
+    private struct Artwork {
+        let image: NSImage
+        let tint: ArtworkTint?
+        let isCover: Bool
+
+        init(_ image: NSImage, isCover: Bool) {
+            self.image = image
+            tint = ArtworkTint.from(image)
+            self.isCover = isCover
+        }
+    }
+
+    @Environment(\.stationLogos) private var logos
+    @State private var artwork: Artwork?
+
+    private var player: PlayerModel { state.player }
+    private var downloads: RadioDownloads { state.radioDownloads }
+    private var station: RadioStation? { state.stations.stations.first { $0.id == live.stationID } }
+    private var coverPath: String { player.liveNow?.coverPath?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
+
+    private var cachedArtwork: Artwork? {
+        if !coverPath.isEmpty, let cover = logos?.cachedCover(path: coverPath) {
+            return Artwork(cover, isCover: true)
+        }
+        return logos?.cached(station: live.stationID, size: .large).map { Artwork($0, isCover: false) }
+    }
+
+    var body: some View {
+        let shown = artwork ?? cachedArtwork
+        let shape = RoundedRectangle(cornerRadius: 14)
+        Group {
+            if wide {
+                HStack(alignment: .top, spacing: 22) {
+                    nowPlaying(shown)
+                    recentlyHeard
+                        .padding(.leading, 20)
+                        .frame(width: 330)
+                        .overlay(alignment: .leading) { Rectangle().fill(CU.separator).frame(width: 1) }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: CU.Space.m) {
+                    nowPlaying(shown)
+                    Divider().overlay(CU.separator)
+                    recentlyHeard
+                }
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            shape.fill(CU.bgPanel)
+            if let tint = shown?.tint {
+                shape.fill(LinearGradient(stops: [
+                    .init(color: tint.color.opacity(0.28), location: 0),
+                    .init(color: CU.bgPanel, location: 0.72),
+                ], startPoint: .topLeading, endPoint: .trailing))
+            }
+        }
+        .overlay { shape.strokeBorder(CU.separator, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true) }
+        .environment(\.cuInPanel, true)
+        .task(id: "\(live.stationID)|\(coverPath)|\(logos?.generation ?? 0)") { await loadArtwork() }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func loadArtwork() async {
+        guard let logos else { return }
+        let path = coverPath
+        if !path.isEmpty, let cover = logos.cachedCover(path: path) {
+            artwork = Artwork(cover, isCover: true)
+            return
+        }
+
+        artwork = cachedArtwork
+        if !path.isEmpty, let cover = await logos.cover(path: path) {
+            if !Task.isCancelled { artwork = Artwork(cover, isCover: true) }
+            return
+        }
+        guard !Task.isCancelled, artwork == nil else { return }
+        let logo = await logos.logo(station: live.stationID, size: .large)
+        if !Task.isCancelled { artwork = logo.map { Artwork($0, isCover: false) } }
+    }
+
+    private func nowPlaying(_ artwork: Artwork?) -> some View {
+        HStack(spacing: 22) {
+            RoundedRectangle(cornerRadius: 10)
+                .fill(CU.bgFillOnPanel)
+                .overlay {
+                    if let artwork {
+                        Image(nsImage: artwork.image)
+                            .resizable()
+                            .aspectRatio(contentMode: artwork.isCover ? .fill : .fit)
+                            .padding(artwork.isCover ? 0 : StationLogo.logoPadding(for: artwork.image.size))
+                    }
+                }
+                .frame(width: 120, height: 120)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: CU.Space.xs) {
+                if live.phase == .playing { liveIndicator }
+                Text(live.name).cuRole(CU.Font.title1).foregroundStyle(CU.text).lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
+                songLine
+                actions.padding(.top, CU.Space.xs)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: 120)
+    }
+
+    private var liveIndicator: some View {
+        SwiftUI.TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            let elapsed = live.elapsedText(at: timeline.date)
+            HStack(spacing: CU.Space.xs) {
+                Circle().fill(CU.accentStrong).frame(width: 6, height: 6)
+                Text("LIVE · \(elapsed)").font(CU.Font.caption.weighted(.bold)).tracking(0.8).monospacedDigit()
+            }
+            .foregroundStyle(CU.accentStrong)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("On air for \(elapsed)")
+        }
+    }
+
+    @ViewBuilder private var songLine: some View {
+        let line = player.liveLine
+        Group {
+            if live.phase != .playing {
+                LivePhaseText(live: live)
+            } else if line.hasSong, let title = line.title {
+                HStack(spacing: CU.Space.xs) {
+                    Text(title).layoutPriority(1)
+                    if let artist = line.artist {
+                        Text("—").accessibilityHidden(true)
+                        LiveArtistLink(artist: artist, open: state.openArtist(named:))
+                    }
+                }
+                .help([title, line.artist].compactMap { $0 }.joined(separator: " — "))
+            } else {
+                if let raw = line.title { Text(raw) }
+                if let sentence = line.sentence { Text(sentence) }
+            }
+        }
+        .font(CU.Font.body.font)
+        .foregroundStyle(CU.textSecondary)
+        .lineLimit(1)
+    }
+
+    private var actions: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: CU.Space.s) {
+                transport
+                liveDownload
+            }
+            .fixedSize()
+            VStack(alignment: .leading, spacing: CU.Space.s) {
+                transport
+                liveDownload
+            }
+        }
+    }
+
+    private var transport: some View {
+        HStack(spacing: CU.Space.s) {
+            if live.phase == .unreachable {
+                heroButton("Retry", icon: "arrow.clockwise", action: player.retryStation)
+                    .accessibilityLabel("Retry \(live.name)")
+            }
+            heroButton("Stop", icon: "stop.fill", action: player.stopStation)
+                .accessibilityLabel("Stop \(live.name)")
+            if let station {
+                heroButton("Favourite", icon: station.favourite ? "star.fill" : "star") {
+                    Task { await state.stations.setFavourite(station, on: !station.favourite) }
+                }
+                .accessibilityLabel("Favourite \(station.name)")
+                .accessibilityValue(station.favourite ? "On" : "Off")
+            }
+        }
+    }
+
+    private func heroButton(_ title: LocalizedStringKey, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(CU.Font.callout.weighted(.semibold))
+                .foregroundStyle(CU.text)
+                .padding(.horizontal, 12)
+                .frame(height: 28)
+                .background(CU.bgFillOnPanel, in: RoundedRectangle(cornerRadius: 8))
+                .contentShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+    }
+
+    @ViewBuilder private var liveDownload: some View {
+        if live.phase == .playing {
+            let download = downloads.state(now: player.liveNow)
+            if download == .waiting {
+                SwiftUI.TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                    let seconds = player.liveSongSince.map { DownloadState.listeningSeconds(since: $0, now: timeline.date) }
+                    Label(download.label(listeningSeconds: seconds) ?? "Listening", systemImage: "circle.dotted")
+                        .font(CU.Font.callout.font).foregroundStyle(CU.textSecondary).monospacedDigit()
+                        .help(HeardRules.thresholdNote)
+                }
+            } else if download != .none, let playID = player.liveNow?.playID {
+                downloadGlyph(download, playID: playID, title: player.liveLine.title ?? live.name)
+            }
+        }
+    }
+
+    private var recentlyHeard: some View {
+        let plays = HeardRules.latest(on: live.name, in: state.radioPlays, excluding: player.liveNow?.playID)
+        return VStack(alignment: .leading, spacing: CU.Space.xs) {
+            RadioSectionLabel("Recently heard")
+            if plays.isEmpty {
+                Text("Nothing heard yet on this station.").cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
+                    .padding(.vertical, CU.Space.xs)
+            }
+            VStack(spacing: 0) {
+                ForEach(plays) { play in
+                    HStack(spacing: CU.Space.s) {
+                        Text(play.title).foregroundStyle(CU.text).lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .help(HeardRules.spoken(play, showStation: false))
+                        Text(HeardRules.timeText(play)).foregroundStyle(CU.textSecondary).monospacedDigit()
+                            .fixedSize()
+                        downloadGlyph(state.downloadState(playID: play.id), playID: play.id, title: play.title)
+                    }
+                    .font(CU.Font.callout.font)
+                    Rectangle().fill(CU.separator).frame(height: 1).accessibilityHidden(true)
+                }
+            }
+            Button { state.stations.pane = .heard } label: {
+                HStack(spacing: CU.Space.xs) {
+                    Text("All heard songs").font(CU.Font.callout.weighted(.semibold))
+                    Image(systemName: "chevron.right").font(CU.Font.caption.weighted(.semibold)).accessibilityHidden(true)
+                }
+                .foregroundStyle(CU.textSecondary)
+                .padding(.vertical, CU.Space.xs)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func downloadGlyph(_ download: DownloadState, playID: Int, title: String) -> some View {
+        if let status = Self.downloadGlyph(for: download) {
+            let sentence = downloads.sentence(for: playID)
+            let label = "\(status.label): \(title)"
+            let icon = Image(systemName: status.icon)
+                .font(CU.Icon.small(.semibold))
+                .foregroundStyle(download == .failed ? CU.danger : CU.textSecondary)
+                .frame(width: 24, height: 26)
+                .contentShape(Rectangle())
+            if download.isEnabled {
+                Button { Task { await downloads.get(playID: playID) } } label: { icon }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(label)
+                    .accessibilityHint(sentence ?? "")
+                    .help(sentence.map { "\(status.label) · \($0)" } ?? status.label)
+            } else {
+                icon.accessibilityLabel(label).accessibilityHint(sentence ?? "").help(sentence ?? status.label)
+            }
+        }
+    }
+
+    static func downloadGlyph(for state: DownloadState) -> (icon: String, label: String)? {
+        switch state {
+        case .ready: ("arrow.down", "Download")
+        case .working: ("clock", "Queuing download")
+        case .done: ("checkmark", "Download requested")
+        case .owned: ("checkmark.circle", "Already in your library")
+        case .failed: ("arrow.clockwise", "Retry download")
+        case .waiting, .none: nil
+        }
+    }
+}
+
+/// The Heard pane’s On Air sidebar.
 struct OnAirPanel: View {
     let state: AppState
     private var player: PlayerModel { state.player }

@@ -163,7 +163,7 @@ struct CupertinoPagesRenderTests {
 
     /// A station playing (S2-2 items 4 and 5): the page with the tinted row and the On Air hero, and the bar's live branch (mockup B1).
     @Test func rendersStationPlaying() throws {
-        let state = AppState(themeID: .cupertino, screen: .stations)
+        let state = AppState(themeID: .cupertino, screen: .stations, output: FakeOutput())
         func st(_ id: String, _ name: String, _ tags: [String], fav: Bool = false) -> RadioStation {
             RadioStation(id: id, name: name, proxied: true, playableURL: "https://example.invalid/\(id)", favourite: fav, tags: tags)
         }
@@ -197,7 +197,7 @@ struct CupertinoPagesRenderTests {
 
     /// Heard (S2-3 item 4): the On Air panel's Heard box, then the Heard tab with every state of the button, and the empty tab.
     @Test func rendersHeard() throws {
-        let state = AppState(themeID: .cupertino, screen: .stations)
+        let state = AppState(themeID: .cupertino, screen: .stations, output: FakeOutput())
         state.stations.showForPreview(stations: [RadioStation(id: "1", name: "FIP", proxied: true, playableURL: "https://example.invalid/1", favourite: true, tags: ["Eclectic"]),
                                                   RadioStation(id: "2", name: "KEXP", proxied: true, playableURL: "https://example.invalid/2", tags: ["Indie"])])
         let t = Date().timeIntervalSince1970
@@ -212,7 +212,7 @@ struct CupertinoPagesRenderTests {
         try render("stations-onair-heard", width: 1180, height: 760, CupertinoStations(state: state)) { _ in }
         state.stations.pane = .heard
         try render("stations-heard-tab", width: 1180, height: 640, CupertinoStations(state: state)) { _ in }
-        let empty = AppState(themeID: .cupertino, screen: .stations)
+        let empty = AppState(themeID: .cupertino, screen: .stations, output: FakeOutput())
         empty.stations.showForPreview(stations: [])
         empty.stations.pane = .heard
         try render("stations-heard-empty", width: 900, height: 300, CupertinoStations(state: empty)) { _ in }
