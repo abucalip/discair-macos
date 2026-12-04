@@ -37,7 +37,7 @@ public enum PathContext: Equatable, Sendable {
         switch self {
         case .album: ("album", "albums")
         case .artist(.followTheMusician): ("song", "songs")
-        case .artist(.sidemanToLeader), .artist(.scenePath): ("artist", "artists")
+        case .artist(.sidemanToLeader), .artist(.scenePath), .artist(.influencePath): ("artist", "artists")
         case .artist(.compositionPath): ("recording", "recordings")
         case .artist(.labelPath): ("album", "albums")
         }
@@ -157,6 +157,7 @@ public enum PathTrail {
         case .labelPath: return PathLink(name: name(via), kind: "same label")
         case .compositionPath: return PathLink(name: name(via), kind: isRelated(step.firstCode) ? "related work" : "same work")
         case .scenePath: return PathLink(name: name(via), kind: "same place")
+        case .influencePath: return PathLink(name: "", kind: step.firstCode == "influenced" ? "influenced" : "influenced by")
         }
     }
 
