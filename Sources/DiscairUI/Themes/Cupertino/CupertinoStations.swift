@@ -34,7 +34,7 @@ struct CupertinoStations: View {
             let sideBySide = geo.size.width >= Self.sideBySideWidth
             VStack(alignment: .leading, spacing: CU.Space.m) {
                 header
-                if model.pane == .stations, model.phase == .loaded, !model.isEmpty { chips }
+                if model.pane == .stations, model.phase == .loaded, !model.isEmpty { filterBar }
                 if let note = model.actionNote { noteLine(note) }
                 if let deleteProblem { noteLine(deleteProblem) }
                 if model.pane == .explore {
@@ -120,24 +120,94 @@ struct CupertinoStations: View {
         return n == 1 ? "1 station" : "\(n) stations"
     }
 
-    /// Filter chips are kept as a separate, documented style from `CUSegmented` (D4.1): a pill whose selection is inverted,
-    /// `text` ground with a `content` label when on, `bg.fill` with `text.secondary` when off. The roles are the segmented
-    /// control's, so the page has one selection language (`macos/DESIGN.md`, "Radio, S2-1 item 7").
-    private var chips: some View {
-        HStack(spacing: 6) {
-            ForEach(model.chips) { chip in
-                let on = (chip.tag?.lowercased()) == model.tagFilter?.lowercased()
-                Button { model.select(tag: chip.tag) } label: {
-                    Text(chip.label).cuRole(CU.Font.callout)
-                        .foregroundStyle(on ? CU.content : CU.textSecondary)
-                        .padding(.horizontal, 11).padding(.vertical, 3)
-                        .background(on ? CU.text : CU.bgFill, in: Capsule())
+    private var filterBar: some View {
+        let tags = model.tagChips
+        let limit = min(tags.count, StationsModel.maximumInlineTags)
+        return HStack(spacing: 6) {
+            ViewThatFits(in: .horizontal) {
+                ForEach((0...limit).reversed(), id: \.self) { count in
+                    filterChips(tags, limit: count)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(chip.tag == nil ? "All stations" : "Tag \(chip.label)")
-                .accessibilityAddTraits(on ? .isSelected : [])
             }
             Spacer(minLength: 0)
+            sortMenu
+        }
+    }
+
+    private func filterChips(_ tags: [StationRules.Chip], limit: Int) -> some View {
+        let (visible, overflow) = StationsModel.splitTags(tags, limit: limit)
+        return HStack(spacing: 6) {
+            filterChip("All", accessibilityName: "All stations",
+                       selected: model.tagFilter == nil && !model.favouritesOnly) { model.select(tag: nil) }
+            filterChip("Favourites", accessibilityName: "Favourite stations",
+                       selected: model.favouritesOnly) { model.selectFavourites() }
+            ForEach(visible) { chip in
+                filterChip(chip.label, accessibilityName: "Tag \(chip.label)", selected: isSelected(chip)) {
+                    model.select(tag: chip.tag)
+                }
+            }
+            if !overflow.isEmpty { overflowMenu(overflow) }
+        }
+        .fixedSize()
+    }
+
+    private func filterChip(_ title: String, accessibilityName: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            RadioQuietChip(selected: selected) { Text(title) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityName)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func isSelected(_ chip: StationRules.Chip) -> Bool {
+        chip.tag?.lowercased() == model.tagFilter?.lowercased()
+    }
+
+    private func overflowMenu(_ chips: ArraySlice<StationRules.Chip>) -> some View {
+        let selected = chips.first(where: isSelected)
+        return Menu {
+            ForEach(chips) { chip in
+                Button { model.select(tag: chip.tag) } label: {
+                    if isSelected(chip) {
+                        Label(chip.label, systemImage: "checkmark")
+                    } else {
+                        Text(chip.label)
+                    }
+                }
+                .accessibilityAddTraits(isSelected(chip) ? .isSelected : [])
+            }
+        } label: {
+            menuChip("+\(chips.count)", selected: selected != nil)
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+        .accessibilityLabel("More tags")
+        .accessibilityValue(selected?.label ?? "\(chips.count) more tags")
+        .help(selected.map { "Tag: \($0.label)" } ?? "More tags")
+    }
+
+    private var sortMenu: some View {
+        Menu {
+            Picker("Sort stations", selection: Binding(get: { model.sort }, set: { model.sort = $0 })) {
+                ForEach(StationsModel.Sort.allCases, id: \.self) { sort in
+                    Text(sort.rawValue).tag(sort)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            menuChip(model.sort.rawValue)
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .accessibilityLabel("Sort stations")
+        .accessibilityValue(model.sort.rawValue)
+    }
+
+    private func menuChip(_ title: String, selected: Bool = false) -> some View {
+        RadioQuietChip(selected: selected) {
+            HStack(spacing: CU.Space.xs) {
+                Text(title)
+                Image(systemName: "chevron.down").font(CU.Icon.small(.semibold)).accessibilityHidden(true)
+            }
         }
     }
 
@@ -191,6 +261,12 @@ struct CupertinoStations: View {
     private var list: some View {
         let shown = model.visibleStations
         return LazyVStack(spacing: 0) {
+            if shown.isEmpty, model.favouritesOnly {
+                Text("No favourite stations yet.")
+                    .cuRole(CU.Font.body).foregroundStyle(CU.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, CU.Space.s)
+            }
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, station in
                 let playing = player.live?.stationID == station.id
                 let selected = station.id == selectedID || playing

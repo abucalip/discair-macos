@@ -6,7 +6,7 @@
 # The dependency map mirrors Package.swift; update both together.
 set -euo pipefail
 
-all=false; bundle=false; config_changed=false
+all=false; bundle=false; config_changed=false; radio_shared_changed=false
 picked=" "     # bash 3.2 (macOS) has no associative arrays
 add() { for t in "$@"; do case "$picked" in *" $t "*) ;; *) picked="$picked$t " ;; esac; done; }
 
@@ -19,6 +19,10 @@ while IFS= read -r f; do
     Sources/DiscairAudio/*)      add Audio UI ;;
     Sources/DiscairUI/Themes/Cupertino/RadioComponents.swift|Tests/DiscairUITests/RadioComponentsRenderTests.swift)
       add RadioComponentsRenderTests ;;
+    Sources/DiscairUI/Model/Stations.swift|Sources/DiscairUI/Model/StationsModel.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoStations.swift|Tests/DiscairUITests/StationsModelTests.swift|Tests/DiscairUITests/D4SidebarHeaderTests.swift)
+      add RadioStations ;;
+    Sources/DiscairUI/Model/AppState.swift|Tests/DiscairUITests/CupertinoPagesRenderTests.swift)
+      radio_shared_changed=true ;;
     Sources/DiscairUI/*)         add UI ;;
     Sources/DiscairApp/*|Sources/DiscairWidget/*)        bundle=true ;;                 # no tests; the build step compiles it
     Sources/DiscairChecks/*|Sources/AudioSpike/*) ;;     # tools; the build step compiles them
@@ -34,8 +38,20 @@ while IFS= read -r f; do
   esac
 done
 
-# Keep the full-suite fallback for CI configuration edits outside the Radio component slice.
-if $config_changed && [ "$picked" != " RadioComponentsRenderTests " ]; then all=true; fi
+if $radio_shared_changed; then
+  case "$picked" in
+    *" RadioStations "*) ;;
+    *) add UI ;;
+  esac
+fi
+
+# Keep the full-suite fallback for CI configuration edits outside the focused radio slices.
+if $config_changed; then
+  case "$picked" in
+    " RadioComponentsRenderTests "|" RadioStations ") ;;
+    *) all=true ;;
+  esac
+fi
 
 if $all; then echo "tests=all"; echo "bundle=true"; exit 0; fi
 if [ "$picked" = " " ]; then echo "tests=none"; else
@@ -45,6 +61,9 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
   done
   case "$picked" in
     *" RadioComponentsRenderTests "*) regex="$regex${regex:+|}RadioComponentsRenderTests" ;;
+  esac
+  case "$picked" in
+    *" RadioStations "*) regex="$regex${regex:+|}StationsModelTests|StationRulesTests|D4SidebarHeaderTests/compactSidebarShrinksTheRadioArtworkAndMovesThePlayerIntoTheFreedSpace|CupertinoPagesRenderTests/rendersStationFilters|LiveSessionTests" ;;
   esac
   echo "tests=$regex"
 fi

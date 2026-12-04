@@ -97,7 +97,7 @@ enum StationRules {
         static let all = Chip(label: "All", tag: nil)
     }
 
-    /// All, then each tag once (case-insensitive; the first spelling met wins), most used first, ties by name.
+    /// All, then each tag once, most used first, ties by name. Display casing leaves the filter value intact.
     static func chips(for stations: [RadioStation]) -> [Chip] {
         var count: [String: Int] = [:], spelling: [String: String] = [:]
         for station in stations {
@@ -113,14 +113,24 @@ enum StationRules {
         let tags = count.keys.sorted { a, b in
             count[a]! != count[b]! ? count[a]! > count[b]! : a.localizedStandardCompare(b) == .orderedAscending
         }
-        return [.all] + tags.map { Chip(label: spelling[$0]!, tag: spelling[$0]!) }
+        return [.all] + tags.compactMap { key in
+            guard let tag = spelling[key] else { return nil }
+            let label = tag.split(whereSeparator: \.isWhitespace).map { word in
+                String(word.prefix(1)).localizedUppercase + String(word.dropFirst()).localizedLowercase
+            }.joined(separator: " ")
+            return Chip(label: label, tag: tag)
+        }
     }
 
     /// The stations under a chip, in the server's order. A nil tag is All.
     static func filter(_ stations: [RadioStation], tag: String?) -> [RadioStation] {
         guard let tag else { return stations }
         let key = tag.lowercased()
-        return stations.filter { $0.tags.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == key } }
+        return stations.filter { matchesTag($0, key: key) }
+    }
+
+    static func matchesTag(_ station: RadioStation, key: String) -> Bool {
+        station.tags.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == key }
     }
 
     // MARK: Station shortcuts (S2-4 item 4, E1)

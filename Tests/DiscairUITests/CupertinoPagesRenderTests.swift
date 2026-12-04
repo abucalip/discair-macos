@@ -29,9 +29,15 @@ struct CupertinoPagesRenderTests {
         return try raw.map { try JSONDecoder().decode(Acquisition.self, from: JSONSerialization.data(withJSONObject: ["title": $0["album"]!, "id": $0["album"]!].merging($0) { a, _ in a })) }
     }
 
-    func render(_ name: String, width: CGFloat, height: CGFloat, _ view: some View, setup: (AppState) -> Void) throws {
+    func render(_ name: String, width: CGFloat, height: CGFloat, _ view: some View,
+                mode: AppearanceMode = .day, setup: (AppState) -> Void) throws {
+        let previous = CUPalette.current
+        let night = mode == .night
+        CUPalette.current = night ? .night : .day
+        defer { CUPalette.current = previous }
         RenderMode.offscreenScreenshot = true
-        let host = NSHostingView(rootView: view.frame(width: width, height: height).background(Color.white).environment(\.colorScheme, .light))
+        let host = NSHostingView(rootView: view.frame(width: width, height: height)
+            .background(CU.content).environment(\.colorScheme, night ? .dark : .light))
         host.frame = NSRect(origin: .zero, size: NSSize(width: width, height: height))
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host
@@ -138,6 +144,21 @@ struct CupertinoPagesRenderTests {
             "8": RadioNow(state: .unavailable),
         ])
         try render("stations", width: 1180, height: 640, CupertinoStations(state: state, selected: "1")) { _ in }
+    }
+
+    @Test(arguments: AppearanceMode.allCases)
+    func rendersStationFilters(_ mode: AppearanceMode) throws {
+        let state = AppState(themeID: .cupertino, screen: .stations, output: FakeOutput())
+        let tags = ["groove", "jazz", "eclectic", "hip-hop", "classics", "world", "alternative and indie", "experimental"]
+        state.stations.showForPreview(stations: tags.enumerated().map { index, tag in
+            RadioStation(id: tag, name: "Station \(index + 1)", playableURL: "https://example.invalid/\(index)",
+                         favourite: index < 3, tags: [tag] + Array(tags.prefix(index)))
+        })
+        let suffix = mode == .night ? "night" : "day"
+        for width in [1100, 640] {
+            try render("station-filters-\(suffix)-\(width)", width: CGFloat(width), height: 640,
+                       CupertinoStations(state: state), mode: mode) { _ in }
+        }
     }
 
     /// A station playing (S2-2 items 4 and 5): the page with the tinted row and the On Air hero, and the bar's live branch (mockup B1).
