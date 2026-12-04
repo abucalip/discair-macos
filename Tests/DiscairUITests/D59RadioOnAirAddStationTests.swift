@@ -1,15 +1,15 @@
 import AppKit
-import DiscairLibrarian
+@testable import DiscairLibrarian
 import SwiftUI
 import Testing
 @testable import DiscairUI
 
-/// D5.9 (`docs/plans/MACOS_DESIGN_DETAILS.md`): the empty On Air panel shrinks to its content instead of keeping a 120 pt
-/// minimum height, and "Add station" sits in the Radio header toolbar row beside Stations | Heard.
+/// Radio header, Heard sidebar and Stations playback hero.
 @MainActor
 struct D59RadioOnAirAddStationTests {
-    @Test func emptyOnAirPanelShrinksToContent() {
-        let state = AppState(themeID: .cupertino, screen: .stations)
+    @Test func emptyHeardSidebarShrinksToContent() {
+        let state = AppState(themeID: .cupertino, screen: .stations, output: FakeOutput())
+        state.stations.pane = .heard
         let view = OnAirPanel(state: state)
             .frame(width: CupertinoStations.panelWidth)
             .fixedSize(horizontal: false, vertical: true)
@@ -20,13 +20,13 @@ struct D59RadioOnAirAddStationTests {
     }
 
     @Test(arguments: AppearanceMode.allCases)
-    func addStationSitsInHeaderToolbarRowAndEmptyOnAirIsCompact(_ mode: AppearanceMode) throws {
+    func addStationSitsInHeaderToolbarRow(_ mode: AppearanceMode) throws {
         RenderMode.offscreenScreenshot = true
         let saved = CUPalette.current
         CUPalette.current = mode == .night ? .night : .day
         defer { CUPalette.current = saved }
 
-        let state = AppState(themeID: .cupertino, screen: .stations)
+        let state = AppState(themeID: .cupertino, screen: .stations, output: FakeOutput())
         state.stations.showForPreview(stations: [
             RadioStation(id: "1", name: "FIP", proxied: true, playableURL: "https://example.invalid/1", tags: ["Eclectic"]),
             RadioStation(id: "2", name: "KEXP", proxied: true, playableURL: "https://example.invalid/2", tags: ["Indie"]),
@@ -60,8 +60,7 @@ struct D59RadioOnAirAddStationTests {
 
         let bg = rgb(2, 2)
 
-        // 1. "Add station" button sits in the top header toolbar row (y = 0..<60 pt) directly left of Stations | Heard,
-        //    aligned on the same vertical centre line, and NOT below the On Air panel.
+        // Add station and the segmented control share a vertical centre in the header.
         let headerYRange = Int(4 * scale)..<Int(64 * scale)
         let segmentedXRange = Int(920 * scale)..<Int(1068 * scale)
         let addButtonXRange = Int(780 * scale)..<Int(905 * scale)
@@ -77,17 +76,60 @@ struct D59RadioOnAirAddStationTests {
         #expect(addTopPt < 50, "Add station should be in the top header row, got top=\(addTopPt)")
         #expect(abs(addMidPt - segMidPt) <= 6,
                 "Add station midY=\(addMidPt) should align with Stations|Heard midY=\(segMidPt) (\(mode))")
+    }
 
-        // 2. Empty On Air panel in the right column is compact (< 90 pt tall) with no Add station button below it.
-        // Right panel column is inside x = 738..1068 pt; sample its horizontal midpoint (900 pt) below the header/chips (y >= 100 pt).
-        let panelMidX = Int(900 * scale)
-        let startY = Int(100 * scale)
-        let panelYs = (startY..<rep.pixelsHigh).filter { dist(rgb(panelMidX, $0), bg) > 0.02 }
-        let panelTop = try #require(panelYs.first)
-        let panelBottom = try #require(panelYs.last)
-        let panelHeightPt = CGFloat(panelBottom - panelTop + 1) / scale
-        #expect(panelHeightPt > 40 && panelHeightPt < 90,
-                "Rendered empty On Air panel should be compact (< 90 pt), got \(panelHeightPt) pt (\(mode))")
+    @Test func heroUsesDistinctDownloadGlyphsAndLabels() {
+        let states: [DownloadState] = [.ready, .working, .done, .owned, .failed]
+        let glyphs = states.compactMap { StationsNowPlayingHero.downloadGlyph(for: $0) }
+        #expect(glyphs.map(\.icon) == ["arrow.down", "clock", "checkmark", "checkmark.circle", "arrow.clockwise"])
+        #expect(Set(glyphs.map(\.label)).count == states.count)
+        #expect(StationsNowPlayingHero.downloadGlyph(for: .none) == nil)
+        #expect(StationsNowPlayingHero.downloadGlyph(for: .waiting) == nil)
+    }
+
+    @Test(arguments: AppearanceMode.allCases)
+    func rendersStationsHero(_ mode: AppearanceMode) async throws {
+        let state = AppState(themeID: .cupertino, screen: .stations, output: FakeOutput())
+        let now = Date()
+        let station = RadioStation(id: "1", name: "FIP Groove", proxied: true,
+                                   playableURL: "https://example.invalid/1", favourite: true, tags: ["Groove"])
+        state.stations.showForPreview(stations: [
+            station,
+            RadioStation(id: "2", name: "Radio Krimi", playableURL: "https://example.invalid/2", tags: ["Jazz"]),
+            RadioStation(id: "3", name: "La Patate Douce", playableURL: "https://example.invalid/3", tags: ["Eclectic"]),
+            RadioStation(id: "4", name: "KEXP Seattle", playableURL: "https://example.invalid/4", tags: ["Indie"]),
+        ])
+        state.player.live = LiveSession(stationID: station.id, name: station.name, logoPath: "",
+                                        startedAt: now.addingTimeInterval(-32), phase: .playing)
+        state.player.liveNow = RadioNow(state: .ok, artist: "Don Karate", title: "Ice age")
+        state.player.liveSongSince = now.addingTimeInterval(-7)
+        state.showHomeFeeds(radio: [
+            RadioPlay(id: 1, stationName: station.name, artist: "Kool & The Gang", title: "We Got to Get It Together",
+                      heardAt: now.timeIntervalSince1970 - 60),
+            RadioPlay(id: 2, stationName: station.name, artist: "Ado", title: "New Genesis",
+                      heardAt: now.timeIntervalSince1970 - 300, grabbed: true),
+            RadioPlay(id: 3, stationName: station.name, artist: nil, title: "Can't Understand",
+                      heardAt: now.timeIntervalSince1970 - 540, inLibrary: true),
+        ])
+
+        let image = NSImage(size: NSSize(width: 120, height: 120), flipped: false) { rect in
+            NSGradient(starting: .systemPink, ending: .systemTeal)?.draw(in: rect, angle: -45)
+            let disc = NSBezierPath(ovalIn: rect.insetBy(dx: 27, dy: 27))
+            NSColor.white.withAlphaComponent(0.9).setStroke()
+            disc.lineWidth = 3
+            disc.stroke()
+            NSBezierPath(ovalIn: rect.insetBy(dx: 52, dy: 52)).stroke()
+            return true
+        }
+        let data = try #require(image.tiffRepresentation)
+        state.stationLogos.configure(source: HeroLogo(data: data))
+        _ = await state.stationLogos.logo(station: station.id, size: .large)
+        let suffix = mode == .night ? "night" : "day"
+        for width in [1100, 640] {
+            try CupertinoPagesRenderTests().render("stations-hero-\(suffix)-\(width)", width: CGFloat(width), height: 640,
+                                                   CupertinoStations(state: state).environment(\.stationLogos, state.stationLogos),
+                                                   mode: mode) { _ in }
+        }
     }
 
     @Test func addStationHiddenOnHeardTabAndVisibleWhenStationsEmpty() throws {
@@ -96,7 +138,7 @@ struct D59RadioOnAirAddStationTests {
         CUPalette.current = .day
         defer { CUPalette.current = saved }
 
-        let state = AppState(themeID: .cupertino, screen: .stations)
+        let state = AppState(themeID: .cupertino, screen: .stations, output: FakeOutput())
         state.stations.showForPreview(stations: [])
 
         let size = NSSize(width: 1100, height: 640)
@@ -139,5 +181,14 @@ struct D59RadioOnAirAddStationTests {
 
         #expect(heardLeadingX - stationsLeadingX > 60,
                 "Add station capsule should appear left of the segmented control on Stations (x=\(stationsLeadingX)) and disappear on Heard (x=\(heardLeadingX))")
+    }
+}
+
+private struct HeroLogo: StationLogoSource {
+    let data: Data
+
+    func radioLogo(station: String, size: RadioLogoSize) async throws -> ArtworkImageData {
+        guard station == "1" else { throw URLError(.resourceUnavailable) }
+        return ArtworkImageData(data: data, contentType: "image/tiff")
     }
 }
