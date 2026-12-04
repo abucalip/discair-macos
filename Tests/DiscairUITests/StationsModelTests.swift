@@ -69,7 +69,7 @@ final class TestClock: @unchecked Sendable {
         let model = StationsModel(defaults: defaults, clock: { clock.now })
         model.configure(source: source, historyScope: "first-profile")
         await model.reload()
-        model.recordPlayback(stationID: "id")
+        model.recordPlayback(stationID: "id", startedAt: clock.now)
         #expect(model.stations.first?.lastPlayedAt == clock.now.timeIntervalSince1970)
         #expect(model.stations.first.map { model.status(for: $0).text.hasPrefix("Played today") } == true)
 
@@ -120,6 +120,75 @@ final class TestClock: @unchecked Sendable {
         s.stations = [station("1", tags: ["Jazz"])]
         await m.reload()
         #expect(m.tagFilter == nil)
+    }
+
+    @Test func stationTagsAreRankedByStationCountAndSplitIntoInlineAndOverflow() async {
+        let (m, _, _) = make([
+            station("1", tags: ["  GROOVE ", "Groove", "eclectic", "jazz", "classics", "HIP-HOP", "world music", " "]),
+            station("2", tags: ["groove", "jazz", "eclectic"]),
+            station("3", tags: ["groove", "jazz"]),
+        ])
+        await m.reload()
+        let tags = m.tagChips
+        let (visible, overflow) = StationsModel.splitTags(tags, limit: StationsModel.maximumInlineTags)
+        #expect(visible.map(\.label) == ["Groove", "Jazz", "Eclectic", "Classics", "Hip-hop"])
+        #expect(overflow.map(\.label) == ["World Music"])
+        #expect(StationsModel.splitTags(tags, limit: 2).overflow.map(\.label) == ["Eclectic", "Classics", "Hip-hop", "World Music"])
+        m.select(tag: overflow.first?.tag)
+        #expect(m.visibleStations.map(\.id) == ["1"])
+        #expect(m.stations[0].tags.first == "  GROOVE ")
+    }
+
+    @Test func allFavouritesAndTagsAreExclusiveFilters() async {
+        let (m, _, _) = make([station("a", fav: true), station("b", tags: ["jazz"])])
+        await m.reload()
+        m.select(tag: "jazz")
+        m.selectFavourites()
+        #expect(m.favouritesOnly && m.tagFilter == nil && m.visibleStations.map(\.id) == ["a"])
+        m.select(tag: "JAZZ")
+        #expect(!m.favouritesOnly && m.visibleStations.map(\.id) == ["b"])
+        m.select(tag: nil)
+        #expect(m.visibleStations.map(\.id) == ["a", "b"])
+        m.selectFavourites()
+        await m.setFavourite(m.stations[0], on: false)
+        #expect(m.favouritesOnly && m.visibleStations.isEmpty)
+    }
+
+    @Test func sortingUsesRecencyNameAndLocalPlayCount() async throws {
+        let source = FakeStationsSource()
+        let clock = TestClock()
+        let defaults = try #require(UserDefaults(suiteName: "discair-station-sort-\(UUID())"))
+        let model = StationsModel(defaults: defaults, clock: { clock.now })
+        // Older installations only stored the last-played timestamp.
+        defaults.set(["b": clock.now.timeIntervalSince1970 - 2], forKey: "discair.radio.stationPlayback.profile")
+        source.stations = [station("b", fav: true), station("a"), station("c").replacing(lastPlayedAt: clock.now.timeIntervalSince1970 - 1)]
+        model.configure(source: source, historyScope: "profile")
+        await model.reload()
+        #expect(model.visibleStations.map(\.id) == ["c", "b", "a"])
+        model.sort = .name
+        #expect(model.visibleStations.map(\.id) == ["a", "b", "c"])
+
+        let firstStart = clock.now
+        model.recordPlayback(stationID: "a", startedAt: firstStart)
+        clock.advance(1)
+        model.recordPlayback(stationID: "a", startedAt: clock.now)
+        clock.advance(1)
+        let bStart = clock.now
+        model.recordPlayback(stationID: "b", startedAt: bStart)
+        clock.advance(1)
+        model.recordPlayback(stationID: "b", startedAt: bStart) // recovered stream, same play
+        model.sort = .mostPlayed
+        #expect(model.visibleStations.map(\.id) == ["a", "b", "c"])
+        #expect(model.stations.map(\.id) == ["b", "a", "c"])
+
+        let relaunched = StationsModel(defaults: defaults, clock: { clock.now })
+        relaunched.configure(source: source, historyScope: "profile")
+        await relaunched.reload()
+        relaunched.sort = .mostPlayed
+        #expect(relaunched.visibleStations.map(\.id) == ["a", "b", "c"])
+        relaunched.configure(source: source, historyScope: "other-profile")
+        await relaunched.reload()
+        #expect(relaunched.visibleStations.map(\.id) == ["c", "a", "b"])
     }
 
     // favourite and tags
@@ -218,7 +287,7 @@ final class TestClock: @unchecked Sendable {
     }
 
     @Test func aNavigationToTheRadioPageTurnsPollingOnAndLeavingTurnsItOff() {
-        let state = AppState()
+        let state = AppState(output: FakeOutput())
         #expect(!state.stations.pageVisible)
         state.screen = .stations
         #expect(state.stations.pageVisible && AppState.title(of: .stations) == "Radio")

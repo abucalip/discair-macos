@@ -12,8 +12,7 @@ public protocol StationsSource: Sendable {
 }
 extension LibrarianClient: StationsSource {}
 
-/// The station list, the live titles and the tag filter behind the Radio page (S2-1 item 5).
-/// The server owns the order (favourites, then last played, then name); nothing here re-sorts it.
+/// The station list, live titles and presentation filters behind the Radio page.
 @MainActor
 @Observable
 public final class StationsModel {
@@ -30,8 +29,13 @@ public final class StationsModel {
     /// The page's two views (S2-3 item 4): the station list, or every heard song.
     public enum Pane: String, CaseIterable, Sendable { case stations = "Stations", explore = "Explore", heard = "Heard" }
     public var pane: Pane = .stations
-    /// The chip chosen over the list; nil is All.
+    /// The chosen tag, if any. All and Favourites clear it.
     public private(set) var tagFilter: String?
+    private(set) var favouritesOnly = false
+    enum Sort: String, CaseIterable {
+        case recent = "Recent", name = "Name", mostPlayed = "Most played"
+    }
+    var sort: Sort = .recent
     /// The server's sentence after a refused favourite or tag change; cleared by the next successful one.
     public private(set) var actionNote: String?
     public private(set) var loadedAt: Date?
@@ -47,6 +51,9 @@ public final class StationsModel {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var historyKey: String?
     @ObservationIgnored private var localPlayback: [String: Double] = [:]
+    @ObservationIgnored private var playCountKey: String?
+    @ObservationIgnored private var lastCountedPlayback: (id: String, startedAt: Date)?
+    private var playCounts: [String: Int] = [:]
     @ObservationIgnored private var listGeneration = UUID()
     @ObservationIgnored private let clock: @Sendable () -> Date
     @ObservationIgnored private let pause: @Sendable (TimeInterval) async -> Void
@@ -74,13 +81,21 @@ public final class StationsModel {
             nowBusy = false
             historyKey = key
             localPlayback = key.flatMap { defaults.dictionary(forKey: $0) as? [String: Double] } ?? [:]
+            playCountKey = historyScope.map { "discair.radio.stationPlayCounts.\($0)" }
+            playCounts = playCountKey.flatMap { defaults.dictionary(forKey: $0) as? [String: Int] } ?? [:]
+            lastCountedPlayback = nil
             stations = []; nowByID = [:]; phase = .idle; loadedAt = nil
         }
         if pageVisible { startPolling() }
     }
 
     /// A station can be heard even when the server has no song to log for it.
-    func recordPlayback(stationID: String) {
+    func recordPlayback(stationID: String, startedAt: Date) {
+        if lastCountedPlayback?.id != stationID || lastCountedPlayback?.startedAt != startedAt {
+            lastCountedPlayback = (stationID, startedAt)
+            playCounts[stationID, default: 0] += 1
+            if let playCountKey { defaults.set(playCounts, forKey: playCountKey) }
+        }
         let timestamp = clock().timeIntervalSince1970
         guard localPlayback[stationID].map({ $0 < timestamp }) ?? true else { return }
         localPlayback[stationID] = timestamp
@@ -95,8 +110,29 @@ public final class StationsModel {
 
     // MARK: What the page reads
 
-    var chips: [StationRules.Chip] { StationRules.chips(for: stations) }
-    public var visibleStations: [RadioStation] { StationRules.filter(stations, tag: tagFilter) }
+    static let maximumInlineTags = 5
+    var tagChips: [StationRules.Chip] { Array(StationRules.chips(for: stations).dropFirst()) }
+
+    static func splitTags(_ tags: [StationRules.Chip], limit: Int)
+        -> (visible: ArraySlice<StationRules.Chip>, overflow: ArraySlice<StationRules.Chip>) {
+        (tags.prefix(limit), tags.dropFirst(limit))
+    }
+
+    public var visibleStations: [RadioStation] {
+        let filtered = favouritesOnly ? favourites : StationRules.filter(stations, tag: tagFilter)
+        return filtered.sorted { first, second in
+            if sort == .mostPlayed {
+                let firstCount = playCounts[first.id, default: 0]
+                let secondCount = playCounts[second.id, default: 0]
+                if firstCount != secondCount { return firstCount > secondCount }
+            }
+            if sort != .name, first.lastPlayedAt != second.lastPlayedAt {
+                guard let firstPlayed = first.lastPlayedAt else { return false }
+                return second.lastPlayedAt.map { firstPlayed > $0 } ?? true
+            }
+            return first.name.localizedStandardCompare(second.name) == .orderedAscending
+        }
+    }
     /// "No stations yet": the list was read and is empty.
     public var isEmpty: Bool { phase == .loaded && stations.isEmpty }
     public var isLoading: Bool { phase == .loading }
@@ -107,8 +143,18 @@ public final class StationsModel {
     }
 
     public func select(tag: String?) {
+        favouritesOnly = false
         guard let tag else { tagFilter = nil; return }
-        tagFilter = chips.contains { $0.tag?.lowercased() == tag.lowercased() } ? tag : nil
+        tagFilter = hasTag(tag) ? tag : nil
+    }
+
+    func selectFavourites() {
+        tagFilter = nil
+        favouritesOnly = true
+    }
+
+    private func hasTag(_ tag: String) -> Bool {
+        stations.contains { StationRules.matchesTag($0, key: tag.lowercased()) }
     }
 
     // MARK: Visibility and polling
@@ -166,7 +212,7 @@ public final class StationsModel {
             stations = applyPending(to: list).map(includingLocalPlayback)
             loadedAt = clock()
             phase = .loaded
-            if let tagFilter, !chips.contains(where: { $0.tag?.lowercased() == tagFilter.lowercased() }) { self.tagFilter = nil }
+            if let tagFilter, !hasTag(tagFilter) { self.tagFilter = nil }
         } catch {
             guard listRequest == request else { return }
             phase = .failed(message: Self.message(error), retryable: Self.retryable(error))
@@ -236,7 +282,7 @@ public final class StationsModel {
         guard let i = stations.firstIndex(where: { $0.id == id }) else { return }
         stations[i] = change(stations[i])
         // Dropping a tag can empty the chip that is chosen.
-        if let tagFilter, !chips.contains(where: { $0.tag?.lowercased() == tagFilter.lowercased() }) { self.tagFilter = nil }
+        if let tagFilter, !hasTag(tagFilter) { self.tagFilter = nil }
     }
 
     private func applyPending(to list: [RadioStation]) -> [RadioStation] {

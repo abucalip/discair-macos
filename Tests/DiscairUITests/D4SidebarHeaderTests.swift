@@ -16,10 +16,10 @@ struct D4SidebarHeaderTests {
 
     @Test func compactSidebarShrinksTheRadioArtworkAndMovesThePlayerIntoTheFreedSpace() throws {
         RenderMode.offscreenScreenshot = true
-        let state = AppState(screen: .stations)
+        let state = AppState(screen: .stations, output: FakeOutput())
         let station = RadioStation(id: "demo", name: "Demo FM", proxied: true, playableURL: "https://example.invalid/radio")
         state.stations.showForPreview(stations: [station])
-        state.stations.recordPlayback(stationID: station.id)
+        state.stations.recordPlayback(stationID: station.id, startedAt: Date())
         state.player.live = LiveSession(stationID: station.id, name: station.name, logoPath: "", startedAt: Date(), phase: .playing)
         state.player.liveNow = RadioNow(state: .ok, artist: "Can", title: "Vitamin C")
 

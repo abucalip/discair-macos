@@ -283,9 +283,9 @@ public final class AppState {
         radioDownloads.onSuccess = { [weak self] in await self?.loadHeard() }
         player.onLivePlay = { [weak self] in Task { await self?.loadHeard() } }
         player.onStationPlayed = { [weak self] stationID in
-            guard let self, let session = self.session,
+            guard let self, let session = self.session, let startedAt = self.player.live?.startedAt,
                   session.activeProfile.map({ "\($0.id.uuidString)|\(session.navidromeUsername ?? "")" }) == stationHistoryScope else { return }
-            self.stations.recordPlayback(stationID: stationID)
+            self.stations.recordPlayback(stationID: stationID, startedAt: startedAt)
         }
         player.liveNowSource = session.librarian
         stationLogos.configure(source: session.librarian)
