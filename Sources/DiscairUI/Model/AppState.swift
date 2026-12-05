@@ -105,6 +105,8 @@ public final class AppState {
     let playlists: PlaylistsModel
     /// Settings › Radio: scrobbling, the app address and the logo overrides (S2-4 item 3).
     public let radioSettings = RadioSettingsModel()
+    /// Settings › Worker: read-only background worker diagnostics (`/api/diagnostics/runtime`).
+    public let workerDiagnostics = WorkerDiagnosticsModel()
     /// Settings › Blocklist and the album menu's More like this, Less like this and Block genre (Star Operation S2c).
     public let blocklist = BlocklistModel()
     /// Station logos, fetched once per station and size (S2.5).
@@ -292,6 +294,7 @@ public final class AppState {
         player.liveNowSource = session.librarian
         stationLogos.configure(source: session.librarian)
         radioSettings.configure(source: session.librarian)
+        workerDiagnostics.configure(source: session.librarian)
         blocklist.configure(source: session.librarian)
         blocklist.onNotice = { [weak self] text in self?.acquisition.report(text) }
         blocklist.onBlocked = { [weak self] in

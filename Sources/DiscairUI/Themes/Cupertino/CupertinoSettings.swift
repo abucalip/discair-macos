@@ -37,6 +37,8 @@ struct CupertinoSettings: View {
                     CupertinoRadioSettings(state: state)
                 } else if state.settingsTab == .blocklist {
                     CupertinoBlocklist(state: state)
+                } else if state.settingsTab == .worker {
+                    CupertinoWorkerDiagnostics(state: state)
                 } else if let s = state.session {
                     switch state.settingsTab {
                     case .playback: playback
@@ -46,7 +48,7 @@ struct CupertinoSettings: View {
                         profiles(s)
                         listenBrainz()
                         logins(s)
-                    case .services, .appearance, .radio, .blocklist: EmptyView()
+                    case .services, .appearance, .radio, .blocklist, .worker: EmptyView()
                     }
                     if let message { CUNotice(kind: .danger, lead: "Could not save.", message: message) }
                 } else {
