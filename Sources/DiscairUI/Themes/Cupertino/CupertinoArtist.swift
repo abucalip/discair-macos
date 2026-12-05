@@ -261,7 +261,6 @@ struct CupertinoArtist: View {
     let state: AppState
     var heroOffset: Binding<CGFloat> = .constant(0)
     var heroScroll: HeroScrollState? = nil
-    @Environment(\.pipelineDockClearance) private var pipelineDockClearance
     private let top: [(title: String, album: Int, sub: String, missing: Bool)] = [
         ("Life's What You Make It", 11, "The Colour of Spring", true), ("Such a Shame", 13, "Album", false),
         ("Myrrhman", 0, "Album", false), ("Talk Talk", 12, "Album", false),
@@ -302,8 +301,7 @@ struct CupertinoArtist: View {
                 }
             }
             .padding(.horizontal, CU.Space.xl)
-            // Keep the final row clear of the dock without shrinking the interactive scroll viewport.
-            .padding(.bottom, max(CU.Shell.contentBottomInset, pipelineDockClearance))
+            .pageBottomClearance()
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
         .reportsHeroOffset(heroOffset, scrollState: heroScroll)

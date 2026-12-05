@@ -25,7 +25,8 @@ struct CupertinoMixes: View {
                         }
                     }
                     .padding(.horizontal, CU.Space.xl)
-                    .padding(.vertical, 8)
+                    .padding(.top, 8)
+                    .pageBottomClearance()
                 }
             }
         }

@@ -23,6 +23,7 @@ struct CupertinoHistory: View {
                 ForEach(days.prefix(shownDays)) { day in section(day) }
             }
             .padding(.horizontal, CU.Space.xl)
+            .pageBottomClearance()
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
         .task { await state.loadHistory() }

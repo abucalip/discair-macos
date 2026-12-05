@@ -278,8 +278,8 @@ struct CupertinoStations: View {
     @ViewBuilder private func heardContent(sideBySide: Bool) -> some View {
         if sideBySide {
             HStack(alignment: .top, spacing: CU.Space.l) {
-                ScrollView { HeardList(state: state) }.scrollEdgeEffectStyle(.hard, for: .top)
-                ScrollView { OnAirPanel(state: state) }.frame(width: Self.panelWidth).scrollEdgeEffectStyle(.hard, for: .top)
+                ScrollView { HeardList(state: state).pageBottomClearance() }.scrollEdgeEffectStyle(.hard, for: .top)
+                ScrollView { OnAirPanel(state: state).pageBottomClearance() }.frame(width: Self.panelWidth).scrollEdgeEffectStyle(.hard, for: .top)
             }
         } else {
             ScrollView {
@@ -287,6 +287,7 @@ struct CupertinoStations: View {
                     HeardList(state: state)
                     OnAirPanel(state: state)
                 }
+                .pageBottomClearance()
             }
             .scrollEdgeEffectStyle(.hard, for: .top)
         }
@@ -305,6 +306,7 @@ struct CupertinoStations: View {
                 stationsContent
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .pageBottomClearance()
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
     }

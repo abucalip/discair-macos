@@ -57,6 +57,7 @@ struct CupertinoEQ: View {
                 }
             }
             .padding(.horizontal, CU.Space.xl)
+            .pageBottomClearance()
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
         .confirmationDialog("Reset the equalizer?", isPresented: $confirmReset, titleVisibility: .visible) {

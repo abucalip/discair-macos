@@ -32,6 +32,7 @@ struct CupertinoDiscover: View {
                 }
             }
             .padding(.horizontal, CU.Space.xl)
+            .pageBottomClearance()
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
         .task(id: request) {

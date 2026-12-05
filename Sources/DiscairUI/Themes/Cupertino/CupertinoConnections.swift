@@ -32,6 +32,7 @@ struct CupertinoConnections: View {
                 }
             }
             .padding(.horizontal, CU.Space.xl)
+            .pageBottomClearance()
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
         .onChange(of: graph.depth) { _, _ in Task { await graph.reload(librarian: librarian) } }

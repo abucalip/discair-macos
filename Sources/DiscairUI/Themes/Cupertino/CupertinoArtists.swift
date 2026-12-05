@@ -44,6 +44,7 @@ struct CupertinoArtistsIndex: View {
             }
             .font(CU.Font.body.weighted(.regular))
             .padding(.horizontal, CU.Space.xl)
+            .pageBottomClearance()
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
     }
