@@ -95,6 +95,7 @@ struct LiveSongBlock: View {
     let player: PlayerModel
     let downloads: RadioDownloads
     let openArtist: (String) -> Void
+    let download: () -> Void
 
     var body: some View {
         let line = player.liveLine
@@ -116,7 +117,7 @@ struct LiveSongBlock: View {
                 HStack(spacing: 8) {
                     SwiftUI.TimelineView(.periodic(from: .now, by: 1)) { tl in
                         DownloadButton(state: state, listeningSeconds: player.liveSongSince.map { DownloadState.listeningSeconds(since: $0, now: tl.date) }, minWidth: LiveButtonWidth.value) {
-                            if let id = player.liveNow?.playID { Task { await downloads.get(playID: id) } }
+                            download()
                         }
                     }
                     if let sentence = downloads.sentence(for: player.liveNow?.playID) {

@@ -671,7 +671,7 @@ struct StationsNowPlayingHero: View {
                         .help(HeardRules.thresholdNote)
                 }
             } else if download != .none, let playID = player.liveNow?.playID {
-                downloadGlyph(download, playID: playID, title: player.liveLine.title ?? live.name)
+                downloadGlyph(download, playID: playID, artist: player.liveNow?.artist, title: player.liveLine.title ?? live.name)
             }
         }
     }
@@ -692,7 +692,7 @@ struct StationsNowPlayingHero: View {
                             .help(HeardRules.spoken(play, showStation: false))
                         Text(HeardRules.timeText(play)).foregroundStyle(CU.textSecondary).monospacedDigit()
                             .fixedSize()
-                        downloadGlyph(state.downloadState(playID: play.id), playID: play.id, title: play.title)
+                        downloadGlyph(state.downloadState(playID: play.id), playID: play.id, artist: play.artist, title: play.title)
                     }
                     .font(CU.Font.callout.font)
                     Rectangle().fill(CU.separator).frame(height: 1).accessibilityHidden(true)
@@ -712,7 +712,7 @@ struct StationsNowPlayingHero: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder private func downloadGlyph(_ download: DownloadState, playID: Int, title: String) -> some View {
+    @ViewBuilder private func downloadGlyph(_ download: DownloadState, playID: Int, artist: String?, title: String) -> some View {
         if let status = Self.downloadGlyph(for: download) {
             let sentence = downloads.sentence(for: playID)
             let label = "\(status.label): \(title)"
@@ -722,7 +722,7 @@ struct StationsNowPlayingHero: View {
                 .frame(width: 24, height: 26)
                 .contentShape(Rectangle())
             if download.isEnabled {
-                Button { Task { await downloads.get(playID: playID) } } label: { icon }
+                Button { state.downloadRadio(playID: playID, artist: artist, title: title) } label: { icon }
                     .buttonStyle(.plain)
                     .accessibilityLabel(label)
                     .accessibilityHint(sentence ?? "")
@@ -786,7 +786,9 @@ struct OnAirPanel: View {
                     }
                 }
                 Text(live.name).cuRole(CU.Font.title2).foregroundStyle(CU.onMedia).lineLimit(2)
-                if live.phase == .playing { LiveSongBlock(player: player, downloads: downloads, openArtist: state.openArtist(named:)) }
+                if live.phase == .playing {
+                    LiveSongBlock(player: player, downloads: downloads, openArtist: state.openArtist(named:), download: state.downloadLiveRadio)
+                }
                 else if live.phaseSentence != nil { LivePhaseText(live: live, role: CU.Font.callout).foregroundStyle(CU.onMedia.opacity(0.85)) }
                 HStack(spacing: 8) {
                     if live.phase == .unreachable { RetryStationButton(player: player) }

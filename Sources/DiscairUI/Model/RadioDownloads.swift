@@ -25,6 +25,8 @@ public final class RadioDownloads {
 
     public init() {}
 
+    public var isConfigured: Bool { source != nil }
+
     public func configure(source: (any RadioGetSource)?) {
         connection = UUID()
         self.source = source

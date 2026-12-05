@@ -259,6 +259,21 @@ private func make(proxied: Bool = true) -> (PlayerModel, FakeNowSource, RadioSta
         #expect(accepted == 1)
     }
 
+    @Test func isConfiguredTracksWhetherASourceIsAttached() async {
+        let downloads = RadioDownloads(), source = FakeGetSource()
+        #expect(!downloads.isConfigured)
+        await downloads.get(playID: 4)
+        #expect(source.sent.isEmpty)
+
+        downloads.configure(source: source)
+        #expect(downloads.isConfigured)
+        await downloads.get(playID: 4)
+        #expect(source.sent == [4])
+
+        downloads.configure(source: nil)
+        #expect(!downloads.isConfigured)
+    }
+
     @Test func aNetworkFailureIsATryAgainWithWords() async {
         let d = RadioDownloads(), source = FakeGetSource()
         d.configure(source: source)
