@@ -23,6 +23,8 @@ while IFS= read -r f; do
       add RadioStations ;;
     Sources/DiscairUI/Model/RadioExploreModel.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoRadioExplore.swift|Tests/DiscairUITests/RadioExplore*Tests.swift)
       add RadioExplore ;;
+    Sources/DiscairLibrarian/ArtistEditionIdentity.swift|Sources/DiscairUI/Chrome/ArtistIdentityViews.swift|Sources/DiscairUI/Chrome/AlbumEditionViews.swift|Tests/DiscairLibrarianTests/ArtistEditionIdentityTests.swift|Tests/DiscairUITests/ArtistEditionIdentityUITests.swift)
+      add ArtistEditionIdentity ;;
     Sources/DiscairUI/Model/AppState.swift|Tests/DiscairUITests/CupertinoPagesRenderTests.swift)
       radio_shared_changed=true ;;
     Sources/DiscairUI/*)         add UI ;;
@@ -69,6 +71,9 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
   esac
   case "$picked" in
     *" RadioExplore "*) regex="$regex${regex:+|}RadioExploreModelTests|RadioExploreUITests|RadioExplorePlaybackTests|RadioExploreClientTests" ;;
+  esac
+  case "$picked" in
+    *" ArtistEditionIdentity "*) regex="$regex${regex:+|}ArtistEditionIdentityTests|ArtistEditionIdentityUITests" ;;
   esac
   echo "tests=$regex"
 fi

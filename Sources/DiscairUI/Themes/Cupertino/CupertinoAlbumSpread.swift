@@ -19,6 +19,8 @@ struct CupertinoAlbumSpread: View {
                     Text("Loading…").foregroundStyle(CU.textSecondary)
                 } else if let c = spread.content, !c.isEmpty {
                     if part == .notes { notes(c) } else { credits(c) }
+                } else if part == .notes, let edition = state.related.editionIdentity {
+                    AlbumEditionSection(edition: edition).frame(maxWidth: column, alignment: .leading)
                 } else {
                     Text("Navidrome has no notes, credits or links for this album.").foregroundStyle(CU.textSecondary)
                 }
@@ -66,6 +68,9 @@ struct CupertinoAlbumSpread: View {
                     .font(CU.Font.body.weighted(.regular)).padding(.top, 4)
                 }
             }
+        }
+        if let edition = state.related.editionIdentity {
+            AlbumEditionSection(edition: edition)
         }
     }
 

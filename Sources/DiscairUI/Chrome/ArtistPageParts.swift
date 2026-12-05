@@ -3,28 +3,88 @@ import DiscairLibrarian
 import SwiftUI
 
 /// The artist's biography from the Librarian, four lines until "Read more" (the web and Android pages do the same).
+/// Supports switching between cached localized biographies when the server returns multiple languages.
 struct ArtistBio: View {
     let state: AppState
     @State private var expanded = false
+    @State private var selectedLang: String?
+
+    private var availableLanguages: [String] {
+        let langs = Array((state.related.artistIdentity?.biographies ?? [:]).keys)
+        return Self.sortedLanguages(langs)
+    }
+
+    private var activeEntry: (text: String, source: String?, url: URL?, lang: String?)? {
+        let bios = state.related.artistIdentity?.biographies ?? [:]
+        if let lang = selectedLang, let localized = bios[lang], !localized.bio.isEmpty {
+            return (localized.bio, localized.source ?? "wikipedia", localized.url, lang)
+        }
+        if let firstLang = availableLanguages.first, let localized = bios[firstLang], !localized.bio.isEmpty, state.related.bio == nil {
+            return (localized.bio, localized.source ?? "wikipedia", localized.url, firstLang)
+        }
+        if let text = state.related.bio, !text.isEmpty {
+            let matchingLang = availableLanguages.first { bios[$0]?.bio == text }
+            let url = matchingLang.flatMap { bios[$0]?.url }
+            return (text, state.related.bioSource, url, matchingLang)
+        }
+        return nil
+    }
 
     var body: some View {
-        if let text = state.related.bio { cupertinoBody(text) }
+        if let entry = activeEntry {
+            cupertinoBody(entry.text, source: entry.source, url: entry.url, lang: entry.lang)
+                .onChange(of: state.selectedArtist.id) { _, _ in
+                    selectedLang = nil
+                    expanded = false
+                }
+        }
     }
 
     /// Cupertino: a left-aligned biography in the same leading column as the portrait and album grid.
-    private func cupertinoBody(_ text: String) -> some View {
+    private func cupertinoBody(_ text: String, source: String?, url: URL?, lang: String?) -> some View {
         let paragraphs = BioParagraphs.split(text)
+        let isRTL = Self.isRightToLeft(lang)
+        let langs = availableLanguages
         return VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array((expanded ? paragraphs : Array(paragraphs.prefix(1))).enumerated()), id: \.offset) { _, p in
-                JustifiedText(text: p, size: 14, lineLimit: expanded ? 0 : 4, alignment: .left)
+            if langs.count > 1 {
+                HStack(spacing: 6) {
+                    ForEach(langs, id: \.self) { code in
+                        let active = (lang ?? langs.first) == code
+                        Button {
+                            selectedLang = code
+                            expanded = false
+                        } label: {
+                            Text(Self.languageLabel(code))
+                                .font(.system(size: 11, weight: .semibold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(active ? CU.accent : CU.bgFill, in: Capsule())
+                                .foregroundStyle(active ? CU.onAccent : CU.textSecondary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Biography in \(Self.languageName(code))")
+                        .accessibilityAddTraits(active ? [.isButton, .isSelected] : .isButton)
+                    }
+                }
             }
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array((expanded ? paragraphs : Array(paragraphs.prefix(1))).enumerated()), id: \.offset) { _, p in
+                    JustifiedText(text: p, size: 14, lineLimit: expanded ? 0 : 4, alignment: isRTL ? .right : .left)
+                }
+            }
+            .environment(\.layoutDirection, isRTL ? .rightToLeft : .leftToRight)
             HStack(spacing: 12) {
                 if text.count > 280 {
                     Button(expanded ? "Show less" : "Read more") { expanded.toggle() }
                         .buttonStyle(.plain).font(.system(size: 12, weight: .semibold)).foregroundStyle(CU.accent)
                 }
-                if let s = state.related.bioSource, !s.isEmpty {
-                    Text(Self.formattedSource(s)).font(.system(size: 11)).foregroundStyle(CU.textSecondary)
+                if let s = source, !s.isEmpty {
+                    let label = Self.formattedSource(s)
+                    if let url {
+                        Link(label, destination: url).font(.system(size: 11)).foregroundStyle(CU.textSecondary)
+                    } else {
+                        Text(label).font(.system(size: 11)).foregroundStyle(CU.textSecondary)
+                    }
                 }
             }
         }
@@ -33,9 +93,39 @@ struct ArtistBio: View {
         .accessibilityElement(children: .contain)
     }
 
+    static func sortedLanguages(_ codes: [String]) -> [String] {
+        let priority = ["en": 0, "fr": 1, "ar": 2, "am": 3]
+        return codes.sorted { lhs, rhs in
+            let l = priority[lhs.lowercased()] ?? 99
+            let r = priority[rhs.lowercased()] ?? 99
+            return l != r ? l < r : lhs < rhs
+        }
+    }
+
+    static func isRightToLeft(_ lang: String?) -> Bool {
+        guard let code = lang?.lowercased() else { return false }
+        return code == "ar" || code.hasPrefix("ar-") || code == "he" || code == "fa" || code == "ur"
+    }
+
+    static func languageLabel(_ code: String) -> String {
+        code.uppercased()
+    }
+
+    static func languageName(_ code: String) -> String {
+        switch code.lowercased() {
+        case "en": "English"
+        case "fr": "French"
+        case "ar": "Arabic"
+        case "am": "Amharic"
+        default: code.uppercased()
+        }
+    }
+
     static func formattedSource(_ raw: String) -> String {
         switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "apple_music": "Apple Music"
+        case "wikidata", "wikipedia": "Wikipedia"
+        case "deezer": "Deezer"
         default: raw
         }
     }

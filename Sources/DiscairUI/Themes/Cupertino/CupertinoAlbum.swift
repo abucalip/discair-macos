@@ -63,6 +63,13 @@ struct CupertinoAlbumBanner: View {
                                 CUQualityBadge(text: q, surface: .onMedia)
                             }
                             CUQualityBadge(text: "\(owned) of \(tracks.count) owned", surface: .onMedia)
+                            if let edition = state.related.editionIdentity, edition.isConfirmed {
+                                if let orig = edition.fields.originalReleaseDate?.value, !orig.isEmpty, orig.prefix(4) != a.yearText.prefix(4) {
+                                    CUQualityBadge(text: "Original \(orig.prefix(4))", surface: .onMedia)
+                                } else {
+                                    CUQualityBadge(text: "Verified edition", surface: .onMedia)
+                                }
+                            }
                         }
                         .padding(.top, 8).padding(.bottom, 16)
                         HStack(spacing: 8) {
@@ -231,7 +238,21 @@ struct CupertinoAlbum: View {
                 else if on { PlayingBars(active: state.player.isPlaying, color: CU.onAccent, pointSize: CU.Font.body.size) }
                 else { Text("\(index + 1)").lineLimit(1).fixedSize() }
             }
-            cell(width: cols[1]) { Text(isHeader ? "Track" : track!.title).lineLimit(1) }
+            cell(width: cols[1]) {
+                if isHeader {
+                    Text("Track")
+                } else {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(track!.title).lineLimit(1)
+                        if let workLine = AlbumEditionFormatter.trackSubtitle(for: track!.songID, in: state.related.editionIdentity) {
+                            Text(workLine)
+                                .font(.system(size: 11))
+                                .foregroundStyle(on ? CU.onAccent.opacity(0.82) : CU.textSecondary)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+            }
             cell(width: cols[2]) { Text(isHeader ? "Duration" : track!.duration).lineLimit(1).fixedSize() }
             cell(width: cols[3]) {
                 if isHeader { Text("Quality") }

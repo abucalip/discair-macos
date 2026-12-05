@@ -25,6 +25,7 @@ Paths are relative to the repository root.
 | Artist Radio and Discovery Mix | `Sources/DiscairLibrarian/RadioMix.swift`, `Sources/DiscairUI/Model/RadioMixModel.swift`, `Sources/DiscairUI/Themes/Cupertino/CupertinoRadioMix.swift`; focused tests: `RadioMixTests` |
 | Fresh Releases | `Sources/DiscairLibrarian/FreshReleases.swift`, `Sources/DiscairUI/Model/DiscoveryModel.swift`, `Sources/DiscairUI/Themes/Cupertino/CupertinoDiscover.swift`; focused tests: `DiscoveryClientTests`, `FreshReleasesTests` |
 | Cover Color | `Sources/DiscairLibrarian/CoverColor.swift`, `Sources/DiscairUI/Model/DiscoveryModel.swift`, `Sources/DiscairUI/Themes/Cupertino/CupertinoCoverColor.swift`; focused tests: `DiscoveryClientTests`, `CoverColorTests` |
+| Multilingual artist & edition identity | `Sources/DiscairLibrarian/ArtistEditionIdentity.swift`, `Sources/DiscairUI/Chrome/ArtistIdentityViews.swift`, `Sources/DiscairUI/Chrome/AlbumEditionViews.swift`; focused tests: `ArtistEditionIdentityTests`, `ArtistEditionIdentityUITests` |
 | View models and state | `Sources/DiscairUI/Model/` |
 | Themes and Cupertino presentation | `Sources/DiscairUI/Themes/` |
 
