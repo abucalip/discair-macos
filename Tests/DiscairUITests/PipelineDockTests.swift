@@ -98,17 +98,16 @@ struct PipelineDockTests {
         #expect(PipelineDockPlacement.toastLeading(sidebarCompact: true) < PipelineDockPlacement.toastLeading(sidebarCompact: false))
     }
 
-    /// The shell leaves the shared bottom inset on the page scroll view, and more of it while the dock shows, so the last
-    /// row can scroll clear of the card (D3.1 and D3.2).
+    /// The shell leaves the shared bottom clearance inside the page scroll view, and more of it while the dock shows,
+    /// so the last row can scroll clear of the card without shrinking the interactive hit-test viewport (D3.1 and D3.2).
     @Test func pageScrollViewsLeaveRoomForTheDock() throws {
         RenderMode.offscreenScreenshot = true
-        let base = try pageBottomInset(jobsJSON: nil)
-        #expect(base == CU.Shell.contentBottomInset, "no dock: the shared inset only (\(base))")
+        let base = try pageContentHeight(jobsJSON: nil)
 
-        let failed = try pageBottomInset(jobsJSON: job("A", "Broken", "no_matches"))
-        #expect(failed > base, "a short dock widens the inset (\(failed))")
+        let failed = try pageContentHeight(jobsJSON: job("A", "Broken", "no_matches"))
+        #expect(failed > base, "a short dock widens the bottom clearance (\(failed) against \(base))")
 
-        let three = try pageBottomInset(jobsJSON: [
+        let three = try pageContentHeight(jobsJSON: [
             job("A", "One", "downloading", pct: 20), job("B", "Two", "downloading", pct: 40),
             job("C", "Three", "queued"),
         ].joined(separator: ","))
@@ -133,13 +132,15 @@ struct PipelineDockTests {
         try png.write(to: Self.outputDirectory.appendingPathComponent("pipeline-dock-home-end.png"))
     }
 
-    private func pageBottomInset(jobsJSON: String?) throws -> CGFloat {
+    private func pageContentHeight(jobsJSON: String?) throws -> CGFloat {
         let state = AppState(themeID: .cupertino, screen: .home)
         if let jobsJSON { state.acquisition.showJobs(jobs(jobsJSON)) }
         let host = Self.host(RootView(state: state), width: 1280, height: 800)
         RunLoop.current.run(until: Date().addingTimeInterval(0.6))
         let page = try #require(Self.scrollViews(host).max(by: { $0.frame.width < $1.frame.width }))
-        return page.contentInsets.bottom
+        #expect(page.contentInsets.bottom == 0, "bottom clearance must be content padding, not a hit-blocking scroll inset")
+        let document = try #require(page.documentView)
+        return document.frame.height
     }
 
     @MainActor private static func host(_ view: some View, width: CGFloat, height: CGFloat) -> NSHostingView<some View> {

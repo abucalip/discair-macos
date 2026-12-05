@@ -94,7 +94,8 @@ struct CupertinoInboxEdition: View {
                 }
             }
             .padding(.horizontal, CU.Space.xl)
-            .padding(.vertical, 4)
+            .padding(.top, 4)
+            .pageBottomClearance()
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
         .task(id: id) { await model.loadDetail(id: id) }

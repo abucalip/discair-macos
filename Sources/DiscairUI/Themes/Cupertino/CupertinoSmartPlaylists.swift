@@ -22,6 +22,7 @@ struct CupertinoSmartPlaylists: View {
                 if !smart.remote.isEmpty { remote }
             }
             .padding(.horizontal, CU.Space.xl)
+            .pageBottomClearance()
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
         .task { await state.loadSmartPlaylists() }

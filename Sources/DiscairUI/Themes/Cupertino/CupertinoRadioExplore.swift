@@ -31,12 +31,12 @@ struct CupertinoRadioExplore: View {
             if wide {
                 HStack(alignment: .top, spacing: CU.Space.l) {
                     ScrollViewReader { proxy in
-                        ScrollView { directory }
+                        ScrollView { directory.pageBottomClearance() }
                             .onChange(of: model.selection?.stationUUID) { _, id in
                                 if model.filters.active, let id { proxy.scrollTo(id) }
                             }
                     }
-                    ScrollView { inspector }.frame(width: 340)
+                    ScrollView { inspector.pageBottomClearance() }.frame(width: 340)
                 }
             } else {
                 ScrollViewReader { proxy in
@@ -45,6 +45,7 @@ struct CupertinoRadioExplore: View {
                             directory.id("directory")
                             inspector.id("station-details")
                         }
+                        .pageBottomClearance()
                     }
                     .onChange(of: revealDetails) { proxy.scrollTo("station-details") }
                     .onChange(of: model.filters) { proxy.scrollTo("directory", anchor: .top) }

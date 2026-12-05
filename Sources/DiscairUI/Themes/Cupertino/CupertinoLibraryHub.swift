@@ -121,6 +121,7 @@ struct CupertinoLibraryHub: View {
                     }
                 }
                 .padding(.leading, CU.Space.xl).padding(.trailing, 16)
+                .pageBottomClearance()
             }
             .scrollEdgeEffectStyle(.hard, for: .top)
             LibraryRecentlyPlayed(state: state)
@@ -223,6 +224,7 @@ private struct LibraryRecentlyPlayed: View {
                         .accessibilityLabel("\(s.title), \(s.artist)")
                     }
                 }
+                .pageBottomClearance()
             }
         }
         .font(CU.Font.body.weighted(.regular))

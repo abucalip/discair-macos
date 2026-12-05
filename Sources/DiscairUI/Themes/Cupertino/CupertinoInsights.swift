@@ -35,8 +35,9 @@ struct CupertinoInsights: View {
                         }
                     }
                 }
-                // The shell adds the shared bottom inset (D3.2); this extra room keeps the dismiss/undo bar clear of the last row.
+                // Keep the dismiss/undo bar clear of the last row above the shared page bottom clearance.
                 .padding(.horizontal, CU.Space.xl).padding(.bottom, CU.Space.l + CU.Space.xs)
+                .pageBottomClearance()
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width - CU.Space.xl * 2 } action: { width = $0 }
             .scrollEdgeEffectStyle(.hard, for: .top)

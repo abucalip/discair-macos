@@ -216,12 +216,26 @@ extension Text {
     func cuRole(_ role: CU.Font.Role) -> Text { font(role.font).tracking(role.tracking) }
 }
 
+/// Adds bottom room inside a page's `ScrollView` content for the player bar (D3.2) and Pipeline card (D3.1).
+/// Applied as content padding rather than `safeAreaInset` or `contentMargins` because macOS SwiftUI's `HostingScrollView`
+/// clips click hit-testing to the bottom inset region, making rows near the player bar unclickable.
+private struct PageBottomClearanceModifier: ViewModifier {
+    @Environment(\.pipelineDockClearance) private var pipelineDockClearance
+    func body(content: Content) -> some View {
+        content.padding(.bottom, max(CU.Shell.contentBottomInset, pipelineDockClearance))
+    }
+}
+
+extension View {
+    func pageBottomClearance() -> some View {
+        modifier(PageBottomClearanceModifier())
+    }
+}
+
 struct CupertinoWindow: View {
     let state: AppState
     /// How far the Album or Artist page has scrolled; isolated in an observable holder so scrolling only updates the banner (D1.4).
     @State private var heroScroll = HeroScrollState()
-    /// Room the Pipeline card needs above the player bar (D3.1); 0 when the card is hidden.
-    @Environment(\.pipelineDockClearance) private var pipelineDockClearance
 
     var body: some View {
         if state.screen == .nowPlaying {
@@ -244,12 +258,6 @@ struct CupertinoWindow: View {
                     .padding(.top, state.screen == .artist || state.screen == .album ? CupertinoArtistLayout.compactHeight : CU.Shell.contentTop)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .background(CU.content)
-                    // One bottom inset for every page's scroll views (D3.2), widened while the Pipeline card shows (D3.1).
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        if state.screen != .artist {
-                            Color.clear.frame(height: max(CU.Shell.contentBottomInset, pipelineDockClearance))
-                        }
-                    }
 
                 if state.screen == .artist { CupertinoArtistBanner(state: state, heroScroll: heroScroll) }
                 if state.screen == .album { CupertinoAlbumBanner(state: state, heroScroll: heroScroll) }   // under the sidebar and toolbar

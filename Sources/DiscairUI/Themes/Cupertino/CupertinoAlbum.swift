@@ -144,6 +144,7 @@ struct CupertinoAlbum: View {
                 }
             }
             .padding(.horizontal, CU.Space.xl)
+            .pageBottomClearance()
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
         .reportsHeroOffset(heroOffset, scrollState: heroScroll)

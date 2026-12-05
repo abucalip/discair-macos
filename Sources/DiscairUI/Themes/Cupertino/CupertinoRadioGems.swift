@@ -58,6 +58,7 @@ struct CupertinoRadioGems: View {
                 }
             }
             .padding(.horizontal, CU.Space.xl)
+            .pageBottomClearance()
             .padding(.vertical, CU.Space.m)
         }
         .task(id: LoadKey(id: playlistID, revision: playlists.contentRevision, retry: retry)) {

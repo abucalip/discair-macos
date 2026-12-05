@@ -99,6 +99,7 @@ struct CupertinoLibrary: View {
                 }
             }
             .padding(.horizontal, CU.Space.xl)
+            .pageBottomClearance()
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
         .onChange(of: sortKey) { _, _ in page = 0 }

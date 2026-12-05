@@ -23,6 +23,7 @@ struct CupertinoGapRadar: View {
                 }
             }
             .padding(.horizontal, CU.Space.xl)
+            .pageBottomClearance()
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
         .task { await state.loadGapRadar() }

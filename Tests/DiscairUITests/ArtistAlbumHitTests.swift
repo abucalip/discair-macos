@@ -1,5 +1,6 @@
 import AppKit
 import DiscairAudio
+import DiscairLibrarian
 import SwiftUI
 import Testing
 @testable import DiscairUI
@@ -37,6 +38,40 @@ struct ArtistAlbumHitTests {
                 context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
         }
         #expect(state.screen == .album)
+    }
+
+    @Test func stationNearPlayerBarRemainsClickableWithPipelineClearance() async throws {
+        let state = AppState(screen: .stations, actions: Actions(), output: FakeOutput())
+        state.stations.pane = .stations
+        // Populate enough stations so rows sit right above the player bar inside the bottom safeAreaInset clearance.
+        let source = FakeStationsSource()
+        source.stations = (0..<24).map { i in
+            RadioStation(id: "st-\(i)", name: "Station \(i)", proxied: true,
+                         playableURL: "https://relay.example/st-\(i)", favourite: false, tags: ["Jazz"])
+        }
+        state.stations.configure(source: source)
+        await state.stations.reload()
+        let view = CupertinoWindow(state: state)
+            .environment(\.pipelineDockClearance, 200)
+            .frame(width: 1368, height: 902)
+        let host = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(state.stations.phase == .loaded)
+        #expect(state.stations.stations.count == 24)
+        // Click in the "All stations" list just above the player bar (player bar is 92pt tall; y=130 is inside the 200pt clearance).
+        let point = CGPoint(x: 420, y: 130)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        #expect(state.player.live != nil, "notice=\(state.player.notice ?? "nil") hit=\(String(describing: host.hitTest(point)))")
     }
 
     @Test(arguments: [false, true])
