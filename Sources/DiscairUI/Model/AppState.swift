@@ -273,8 +273,10 @@ public final class AppState {
         radioMix.configure(librarian: session.librarian)
         let stationHistoryScope = session.activeProfile.map { "\($0.id.uuidString)|\(session.navidromeUsername ?? "")" }
         stations.configure(source: session.librarian, historyScope: stationHistoryScope)
+        if !radioDownloads.isConfigured, let librarian = session.librarian {
+            radioDownloads.configure(source: librarian)
+        }
         if !playlists.connected {
-            radioDownloads.configure(source: session.librarian)
             let playlistScope = session.activeProfile.map { "\($0.id)|\($0.navidromeURL.absoluteString)|\(session.navidromeUsername ?? "")" }
             playlists.configure(source: navidrome, scope: playlistScope, username: session.navidromeUsername)
         }

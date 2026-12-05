@@ -23,7 +23,9 @@ struct HeardRow: View {
                     Text(HeardRules.detail(play, showStation: showStation)).cuRole(CU.Font.callout).foregroundStyle(secondary).lineLimit(1)
                 }
                 Spacer(minLength: CU.Space.s)
-                DownloadButton(state: download, compact: surface == .media, surface: surface) { Task { await downloads.get(playID: play.id) } }
+                DownloadButton(state: download, compact: surface == .media, surface: surface) {
+                    state.downloadRadio(playID: play.id, artist: play.artist, title: play.title)
+                }
             }
             if let sentence = downloads.sentence(for: play.id) {
                 Text(sentence).cuRole(CU.Font.caption).foregroundStyle(download == .failed && surface == .page ? CU.danger : secondary).lineLimit(2)
