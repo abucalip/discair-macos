@@ -15,10 +15,14 @@ public final class RelatedModel {
     public private(set) var bio: String?
     public private(set) var bioSource: String?
     public private(set) var topSongs: [TopSongEntry] = []
+    /// Unified artist identity, credited spellings, localized bios, neighbors, portrait attribution, and archive/label links.
+    public private(set) var artistIdentity: ArtistIdentityMetadata?
     /// Tracks the server lists for an album the library lacks (used when the pick came with none).
     public private(set) var tracks: [RelatedTrack] = []
     /// The album's MusicBrainz release group (album pages), which keys its artwork index; nil until the page says.
     public private(set) var releaseGroupMBID: String?
+    /// Cached edition, recording, and musical work verification metadata for an owned album.
+    public private(set) var editionIdentity: EditionIdentity?
     /// The artist's owned albums that have a MusicBrainz release group, in the server's order: what the artist collage looks up.
     public private(set) var ownedGroups: [CollageSource] = []
     @ObservationIgnored private var loadedFor: String?
@@ -84,6 +88,7 @@ public final class RelatedModel {
             onTracks?(page.tracks)
         }
         if let rg = page.releaseGroupMBID { releaseGroupMBID = rg }
+        if let edition = page.editionIdentity { editionIdentity = edition }
     }
 
     public func loadArtist(name: String, remoteID: String?, librarian: LibrarianClient?) async {
@@ -105,6 +110,7 @@ public final class RelatedModel {
             if !page.similar.isEmpty { artists = Self.cleaned(page.similar) }
             if let b = page.bio { bio = b; bioSource = page.bioSource }
             if !page.topSongs.isEmpty { topSongs = page.topSongs }
+            if let idMeta = page.identity { artistIdentity = idMeta }
             // Albums the server does not mark as held: the whole list for an unowned artist, the missing ones for a partly owned one.
             let groups = page.albums.compactMap { a -> CollageSource? in
                 guard a.owned, let rg = a.releaseGroupMBID else { return nil }
@@ -131,7 +137,45 @@ public final class RelatedModel {
         catch { lastError = ((error as? DiscairError)?.summary) ?? "The Librarian did not answer."; return nil }
     }
 
-    public func clear() { releaseGroupMBID = nil; ownedGroups = []; artists = []; albums = []; tracks = []; bio = nil; bioSource = nil; topSongs = []; artistAlbums = []; incomplete = false; loadedFor = nil }
+    public func clear() { releaseGroupMBID = nil; editionIdentity = nil; artistIdentity = nil; ownedGroups = []; artists = []; albums = []; tracks = []; bio = nil; bioSource = nil; topSongs = []; artistAlbums = []; incomplete = false; loadedFor = nil }
+
+    /// Test and preview seam for setting artist identity or edition identity directly.
+    public func showIdentity(artist: ArtistIdentityMetadata? = nil, edition: EditionIdentity? = nil) {
+        if let artist { artistIdentity = artist }
+        if let edition { editionIdentity = edition }
+    }
+
+    /// Update an owner artist-identity decision (`same`, `different`, or `automatic`) and refresh the current artist page.
+    public func updateArtistIdentity(
+        artistID: String,
+        otherID: String,
+        action: ArtistIdentityDecisionAction,
+        canonicalID: String? = nil,
+        artistName: String,
+        librarian: LibrarianClient?
+    ) async throws -> ArtistIdentityDecisionResponse {
+        guard let librarian else { throw DiscairError.unauthorised(message: "Sign in to Librarian first.") }
+        let response = try await librarian.setArtistIdentity(
+            artistID: artistID, otherID: otherID, action: action, canonicalID: canonicalID
+        )
+        loadedFor = nil
+        await loadArtist(name: artistName, remoteID: response.canonicalID ?? artistID, librarian: librarian)
+        return response
+    }
+
+    /// Update or clear the owner's Discogs artist ID anchor and refresh the current artist page.
+    public func updateArtistDiscogsAnchor(
+        artistID: String,
+        discogsID: String?,
+        artistName: String,
+        librarian: LibrarianClient?
+    ) async throws -> ArtistDiscogsAnchorResponse {
+        guard let librarian else { throw DiscairError.unauthorised(message: "Sign in to Librarian first.") }
+        let response = try await librarian.setArtistDiscogsAnchor(artistID: artistID, discogsID: discogsID)
+        loadedFor = nil
+        await loadArtist(name: artistName, remoteID: artistID, librarian: librarian)
+        return response
+    }
 
     /// Entries with a name, once each.
     static func cleaned(_ list: [SimilarArtistEntry]) -> [SimilarArtistEntry] {

@@ -105,15 +105,19 @@ struct CupertinoArtistBanner: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var collage = ArtistCollageModel()
     @State private var pickingPhoto = false
+    @State private var showingIdentity = false
     @Environment(\.artwork) private var artwork
 
-    /// Three dots beside the name: Connections, Timeline, and Change photo of this artist. Small, round and centred on the name's line.
+    /// Three dots beside the name: Connections, Timeline, Change photo, and Identity & Sources of this artist.
     private var artistMenu: some View {
         Menu {
             Button { open(.connections) } label: { Label("Connections", systemImage: "point.3.connected.trianglepath.dotted") }
             Button { open(.timeline) } label: { Label("Timeline", systemImage: "clock") }
             Divider()
             Button { pickingPhoto = true } label: { Label("Change photo…", systemImage: "photo") }
+            if !state.selectedArtistIsUnowned {
+                Button { showingIdentity = true } label: { Label("Identity & Sources…", systemImage: "person.text.rectangle") }
+            }
         } label: {
             Image(systemName: "ellipsis").font(CU.Icon.row(.bold)).rotationEffect(.degrees(90))
                 .frame(width: 28, height: 28)
@@ -121,10 +125,13 @@ struct CupertinoArtistBanner: View {
                 .contentShape(Circle())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-        .help("Connections, Timeline, and photo for \(state.selectedArtist.name)")
+        .help("Connections, Timeline, photo, and identity for \(state.selectedArtist.name)")
         .accessibilityLabel("More about \(state.selectedArtist.name)")
         .sheet(isPresented: $pickingPhoto) {
             ArtistPhotoPickerSheet(artistName: state.selectedArtist.name)
+        }
+        .sheet(isPresented: $showingIdentity) {
+            ArtistIdentitySheet(state: state)
         }
     }
 
@@ -274,14 +281,20 @@ struct CupertinoArtist: View {
                 HStack(alignment: .top, spacing: 32) {
                     // One left-aligned column: the bio, the album grid and the similar artists share the portrait's leading edge.
                     VStack(alignment: .leading, spacing: 0) {
-                        if state.library.isLive { ArtistBio(state: state) }
+                        if state.library.isLive {
+                            ArtistBio(state: state)
+                            ArtistAlternateSpellingsRow(primaryName: state.selectedArtist.name, identity: state.related.artistIdentity)
+                        }
                         if state.library.isLive, state.related.loading || state.related.incomplete { relatedStatus }
                         Text("Albums").font(CU.title(20)).padding(.top, ArtistSpacing.beforeHeading).padding(.bottom, ArtistSpacing.afterHeading).accessibilityAddTraits(.isHeader)
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: ArtistSpacing.gap, alignment: .top), count: ArtistSpacing.columns),
                                   alignment: .leading, spacing: ArtistSpacing.gap) {
                             ForEach(state.shownArtistAlbums) { a in albumTile(a) }
                         }
-                        if state.library.isLive { ArtistSimilarRow(state: state) }
+                        if state.library.isLive {
+                            ArtistSimilarRow(state: state)
+                            ArtistContextLinksSection(links: state.related.artistIdentity?.contextLinks ?? [])
+                        }
                     }
                     .frame(maxWidth: ArtistSpacing.columnWidth, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)

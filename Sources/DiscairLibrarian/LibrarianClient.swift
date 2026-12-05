@@ -594,7 +594,7 @@ public struct LibrarianClient: Sendable {
     func failurePublic(_ http: HTTPURLResponse, _ data: Data) -> DiscairError? { failure(http, data) }
     func decodePublic<T: Decodable>(_ type: T.Type, _ data: Data, _ http: HTTPURLResponse) throws -> T { try decode(type, data, http) }
 
-    private func authedSend(_ method: String, _ path: String, body: Data?, contentType: String = "application/json") async throws -> (Data, HTTPURLResponse) {
+    func authedSend(_ method: String, _ path: String, body: Data?, contentType: String = "application/json") async throws -> (Data, HTTPURLResponse) {
         var (data, http) = try await send(method, path, body: body, contentType: contentType)
         if http.statusCode == 401 {
             try await login()
@@ -650,7 +650,7 @@ public struct LibrarianClient: Sendable {
         return ErrorMapping.map(status: http.statusCode, message: message)
     }
 
-    private func decode<T: Decodable>(_ type: T.Type, _ data: Data, _ http: HTTPURLResponse) throws -> T {
+    func decode<T: Decodable>(_ type: T.Type, _ data: Data, _ http: HTTPURLResponse) throws -> T {
         if let failure = failure(http, data) { throw failure }
         do { return try JSONDecoder().decode(T.self, from: data) }
         catch { throw DiscairError.server(status: http.statusCode, message: "That address did not answer like the Librarian.") }

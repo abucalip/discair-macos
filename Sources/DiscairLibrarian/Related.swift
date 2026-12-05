@@ -100,6 +100,8 @@ public struct AlbumPageRelated: Equatable, Sendable {
     public var tracks: [RelatedTrack] = []
     /// The album's MusicBrainz release group, which keys its artwork index. nil when the server did not say.
     public var releaseGroupMBID: String?
+    /// Cached edition, recording, and musical work verification metadata when the server has it.
+    public var editionIdentity: EditionIdentity?
 }
 
 struct Section<T: Decodable>: Decodable { let items: [T]? }
@@ -112,10 +114,15 @@ struct AlbumPageEnvelope: Decodable {
         struct AlbumBlock: Decodable {
             struct Info: Decodable {
                 let releaseGroupMBID: String?
-                enum CodingKeys: String, CodingKey { case releaseGroupMBID = "release_group_mbid" }
+                let editionIdentity: EditionIdentity?
+                enum CodingKeys: String, CodingKey {
+                    case releaseGroupMBID = "release_group_mbid"
+                    case editionIdentity = "edition_identity"
+                }
                 init(from decoder: Decoder) throws {
                     let c = try decoder.container(keyedBy: CodingKeys.self)
                     releaseGroupMBID = try? c.decodeIfPresent(String.self, forKey: .releaseGroupMBID)
+                    editionIdentity = try? c.decodeIfPresent(EditionIdentity.self, forKey: .editionIdentity)
                 }
             }
             let album: Info?
@@ -128,7 +135,8 @@ struct AlbumPageEnvelope: Decodable {
     var related: AlbumPageRelated {
         AlbumPageRelated(partial: done?.partial ?? false, similarArtists: sections.similarArtists?.items ?? [], similarAlbums: (sections.similarAlbums?.items ?? []).filter { !$0.owned && !$0.name.isEmpty },
                          tracks: sections.tracks?.items ?? [],
-                         releaseGroupMBID: sections.album?.album?.releaseGroupMBID.flatMap { $0.isEmpty ? nil : $0 })
+                         releaseGroupMBID: sections.album?.album?.releaseGroupMBID.flatMap { $0.isEmpty ? nil : $0 },
+                         editionIdentity: sections.album?.album?.editionIdentity)
     }
 }
 
@@ -139,9 +147,13 @@ extension AlbumPageRelated {
         guard let name = try? decoder.decode(SectionHeader.self, from: data).section else { return }
         switch name {
         case "album":
-            if let rg = (try? decoder.decode(AlbumPageEnvelope.Sections.AlbumBlock.self, from: data))?.album?.releaseGroupMBID,
-               !rg.isEmpty {
-                releaseGroupMBID = rg
+            if let info = (try? decoder.decode(AlbumPageEnvelope.Sections.AlbumBlock.self, from: data))?.album {
+                if let rg = info.releaseGroupMBID, !rg.isEmpty {
+                    releaseGroupMBID = rg
+                }
+                if let identity = info.editionIdentity {
+                    editionIdentity = identity
+                }
             }
         case "tracks":
             if let items = (try? decoder.decode(Section<RelatedTrack>.self, from: data))?.items, !items.isEmpty {
@@ -220,24 +232,30 @@ public struct ArtistPageRelated: Equatable, Sendable {
     public var bio: String?
     public var bioSource: String?
     public var topSongs: [TopSongEntry] = []
+    public var identity: ArtistIdentityMetadata?
 }
 
 struct ArtistPageEnvelope: Decodable {
+    struct ArtistSection: Decodable { let artist: ArtistIdentityMetadata? }
     struct Bio: Decodable { let text: String?; let source: String? }
     struct BioSection: Decodable { let bio: Bio? }
     struct Sections: Decodable {
+        let artist: ArtistSection?
         let similar: Section<SimilarArtistEntry>?
         let bio: BioSection?
         let topSongs: Section<TopSongEntry>?
         let albums: Section<ArtistAlbumEntry>?
-        enum CodingKeys: String, CodingKey { case similar, bio, albums, topSongs = "top_songs" }
+        enum CodingKeys: String, CodingKey { case artist, similar, bio, albums, topSongs = "top_songs" }
     }
     let sections: Sections
     let done: PageDone?
     var related: ArtistPageRelated {
         let text = sections.bio?.bio?.text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawIdentity = sections.artist?.artist
+        let identity = (rawIdentity?.isEmpty == false) ? rawIdentity : nil
         return ArtistPageRelated(partial: done?.partial ?? false, albums: (sections.albums?.items ?? []).filter { !$0.name.isEmpty }, similar: sections.similar?.items ?? [], bio: (text?.isEmpty == false) ? text : nil,
                                  bioSource: sections.bio?.bio?.source,
-                                 topSongs: (sections.topSongs?.items ?? []).filter { !$0.name.isEmpty }.sorted { $0.rank < $1.rank })
+                                 topSongs: (sections.topSongs?.items ?? []).filter { !$0.name.isEmpty }.sorted { $0.rank < $1.rank },
+                                 identity: identity)
     }
 }
