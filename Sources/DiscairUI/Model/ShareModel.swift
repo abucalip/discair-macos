@@ -119,18 +119,36 @@ public final class ShareModel {
     public func mountNow() async {
         guard settings.enabled else { status = .off; return }
         guard let url = try? ShareAddress.validate(settings.address) else { status = .needsAddress; return }
+        let localRoot = settings.localRoot
+        let checkFolder = folderExists
         // Already there (mounted by hand or earlier): nothing to do.
-        if folderExists(settings.localRoot) { status = .ready; return }
+        // Run stat() off the main thread so a stale or unreachable SMB mount never freezes the UI.
+        if await Self.checkFolderExists(localRoot, using: checkFolder) {
+            guard !Task.isCancelled else { return }
+            status = .ready
+            return
+        }
+        guard !Task.isCancelled else { return }
         status = .mounting
         let credential = (try? secrets.credential(for: .smb)) ?? nil
         let outcome = await mounter.mount(url, credential: credential)
         guard !Task.isCancelled else { return }
         switch outcome {
         case .mounted:
-            status = folderExists(settings.localRoot) ? .ready
-                : .unavailable("The share mounted, but \(settings.localRoot) is not on it. Check the folder path below.")
+            let exists = await Self.checkFolderExists(localRoot, using: checkFolder)
+            guard !Task.isCancelled else { return }
+            status = exists ? .ready
+                : .unavailable("The share mounted, but \(localRoot) is not on it. Check the folder path below.")
         case .failed(let failure):
             status = .unavailable(failure.summary)
+        }
+    }
+
+    private nonisolated static func checkFolderExists(_ path: String, using check: @escaping @Sendable (String) -> Bool) async -> Bool {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                continuation.resume(returning: check(path))
+            }
         }
     }
 
