@@ -5,7 +5,7 @@ import Observation
 
 /// The tabs of the Cupertino Settings page (`docs/plans/redesign.md` section 5.3 and 6.2).
 public enum SettingsTab: String, CaseIterable, Sendable {
-    case services = "Services", playback = "Playback", radio = "Radio", blocklist = "Blocklist", appearance = "Appearance", musicFolder = "Music folder", profiles = "Profiles"
+    case services = "Services", playback = "Playback", radio = "Radio", blocklist = "Blocklist", appearance = "Appearance", musicFolder = "Music folder", profiles = "Profiles", worker = "Worker"
 }
 
 /// One labelled field of the edit sheet.
