@@ -133,4 +133,29 @@ private final class Folder: @unchecked Sendable {
         try? await Task.sleep(for: .milliseconds(50))
         #expect(mounter.calls.isEmpty)
     }
+
+    @Test func folderExistsRunsOffMainThread() async {
+        final class Recorder: @unchecked Sendable {
+            private let lock = NSLock()
+            private var _flags: [Bool] = []
+            func record(_ isMain: Bool) { lock.withLock { _flags.append(isMain) } }
+            var flags: [Bool] { lock.withLock { _flags } }
+        }
+        let recorder = Recorder()
+        let folder = Folder()
+        let mounter = FakeMounter()
+        mounter.onMount = { folder.there = true }
+        let defaults = UserDefaults(suiteName: "share-test-\(UUID().uuidString)")!
+        let m = ShareModel(defaults: defaults, secrets: InMemorySecretStore(), mounter: mounter, folderExists: { _ in
+            recorder.record(Thread.isMainThread)
+            return folder.there
+        })
+        m.save(address: "smb://192.168.1.87/media", serverRoot: "/music", localRoot: "/Volumes/media/library/music")
+        m.setEnabledWithoutMounting()
+        await m.mountNow()
+        #expect(m.status == .ready)
+        let flags = recorder.flags
+        #expect(flags.count == 2)
+        #expect(flags.allSatisfy { !$0 })
+    }
 }
