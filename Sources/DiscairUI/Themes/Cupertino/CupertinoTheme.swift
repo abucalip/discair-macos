@@ -575,13 +575,24 @@ struct CupertinoArtworkSlot: View {
 
     var body: some View {
         if let station = liveStation {
-            // A station is on air: its logo takes the square.
-            StationLogo(station: station, size: side, radiusFraction: radiusFraction)
-                .shadow(color: CU.shadowInk.opacity(0.28), radius: 10, y: 4)
-                .padding(.leading, CU.Shell.inset).padding(.bottom, CU.Shell.inset)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(station.name) logo")
-                .accessibilityAddTraits(.isImage)
+            let line = state.player.liveLine
+            let downloadState = state.radioDownloads.state(now: state.player.liveNow)
+            RadioLiveArtworkCard(
+                station: station,
+                coverPath: state.player.liveNow?.coverPath,
+                streamQuality: state.player.live?.streamInfo?.displayLabel,
+                compact: compact,
+                side: side,
+                radiusFraction: radiusFraction,
+                downloadState: downloadState,
+                artistName: line.artist,
+                hasSong: line.hasSong,
+                onDownload: { state.downloadLiveRadio() },
+                onOpenArtist: { if let artist = line.artist { state.openArtist(named: artist) } },
+                onOpenAlbum: { state.openLiveAlbum() }
+            )
+            .shadow(color: CU.shadowInk.opacity(0.28), radius: 10, y: 4)
+            .padding(.leading, CU.Shell.inset).padding(.bottom, CU.Shell.inset)
         } else if let c = state.player.current {
             // The large cover turns over on hover and opens the album's booklet on click (Now Playing when it has none).
             PlayerBarCover(artist: c.artist, album: c.album, disc: c.disc, spinning: false, side: side, cornerRadius: side * radiusFraction,

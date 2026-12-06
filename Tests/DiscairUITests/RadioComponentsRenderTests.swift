@@ -1,4 +1,5 @@
 import AppKit
+import DiscairAudio
 import DiscairLibrarian
 import SwiftUI
 import Testing
@@ -30,6 +31,56 @@ struct RadioComponentsRenderTests {
         let directory = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DISCAIR_SCREENSHOT_DIR"] ?? NSTemporaryDirectory())
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try png.write(to: directory.appendingPathComponent("radio-components-\(night ? "night" : "day").png"))
+    }
+
+    @Test func rendersLiveArtworkCardAndFormatsStreamInfo() throws {
+        let info = LiveStreamInfo.from(contentType: "audio/aacp", icyBitrate: "192")
+        #expect(info.displayLabel == "AAC · 192 kbps")
+        #expect(LiveStreamInfo.from(contentType: "audio/mpeg", icyBitrate: nil).displayLabel == "MP3")
+        #expect(LiveStreamInfo.from(contentType: nil, icyBitrate: "128").displayLabel == "128 kbps")
+        #expect(LiveStreamInfo.from(contentType: nil, icyBitrate: nil).displayLabel == nil)
+
+        let ella = station("ella", "Ella Radio - Afro Jazz")
+        let card = HStack(spacing: 16) {
+            RadioLiveArtworkCard(
+                station: ella,
+                coverPath: nil,
+                streamQuality: info.displayLabel,
+                compact: false,
+                side: 216,
+                radiusFraction: CU.sidebarRadius / CU.Shell.sidebarWidth,
+                downloadState: .ready,
+                artistName: "Kevin Hays",
+                hasSong: true,
+                onDownload: {},
+                onOpenArtist: {},
+                onOpenAlbum: {},
+                forceHover: false
+            )
+            RadioLiveArtworkCard(
+                station: ella,
+                coverPath: nil,
+                streamQuality: info.displayLabel,
+                compact: false,
+                side: 216,
+                radiusFraction: CU.sidebarRadius / CU.Shell.sidebarWidth,
+                downloadState: .ready,
+                artistName: "Kevin Hays",
+                hasSong: true,
+                onDownload: {},
+                onOpenArtist: {},
+                onOpenAlbum: {},
+                forceHover: true
+            )
+        }
+        .padding(16)
+        .background(CU.content)
+
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 2
+        let image = try #require(renderer.cgImage)
+        #expect(image.width > 400)
+        #expect(image.height > 200)
     }
 
     private var sample: some View {

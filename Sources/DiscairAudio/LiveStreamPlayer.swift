@@ -10,19 +10,77 @@ public enum LiveState: Equatable, Sendable {
     case connecting, playing, stalled, failed
 }
 
+/// Stream format and quality reported for a live radio stream (e.g. `AAC · 192 kbps`).
+public struct LiveStreamInfo: Equatable, Sendable {
+    public let codec: String?
+    public let bitrateKbps: Int?
+
+    public init(codec: String? = nil, bitrateKbps: Int? = nil) {
+        let trimmed = codec?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.codec = (trimmed?.isEmpty == false) ? trimmed : nil
+        self.bitrateKbps = (bitrateKbps ?? 0) > 0 ? bitrateKbps : nil
+    }
+
+    public var isEmpty: Bool { codec == nil && bitrateKbps == nil }
+
+    /// Formatted label such as `AAC · 192 kbps`, `MP3`, or `128 kbps`, or nil when neither is known.
+    public var displayLabel: String? {
+        let parts = [codec, bitrateKbps.map { "\($0) kbps" }].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    public func merged(with other: LiveStreamInfo) -> LiveStreamInfo {
+        LiveStreamInfo(codec: other.codec ?? codec, bitrateKbps: other.bitrateKbps ?? bitrateKbps)
+    }
+
+    public static func from(contentType: String?, icyBitrate: String?) -> LiveStreamInfo {
+        let mime = contentType?.lowercased() ?? ""
+        let codec: String?
+        if mime.contains("aac") || mime.contains("mp4") {
+            codec = "AAC"
+        } else if mime.contains("mpegurl") {
+            codec = "HLS"
+        } else if mime.contains("mpeg") || mime.contains("mp3") {
+            codec = "MP3"
+        } else if mime.contains("flac") {
+            codec = "FLAC"
+        } else if mime.contains("opus") {
+            codec = "OPUS"
+        } else if mime.contains("ogg") {
+            codec = "OGG"
+        } else {
+            codec = nil
+        }
+        let bitrate = icyBitrate
+            .flatMap { $0.split(separator: ",").first }
+            .flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        return LiveStreamInfo(codec: codec, bitrateKbps: bitrate)
+    }
+}
+
 /// What the model needs from a live back end. The real one is `LiveStreamPlayer`; tests use `FakeLiveOutput`, which plays nothing.
 @MainActor
 public protocol LiveOutput: AnyObject {
     /// Called on the main actor whenever the state changes.
     var onState: ((LiveState) -> Void)? { get set }
+    /// Called on the main actor when stream codec/bitrate metadata is discovered.
+    var onStreamInfo: ((LiveStreamInfo) -> Void)? { get set }
     var volume: Float { get set }
     func start(url: URL)
     func stop()
 }
 
+extension LiveOutput {
+    public var onStreamInfo: ((LiveStreamInfo) -> Void)? {
+        get { nil }
+        set {}
+    }
+}
+
 @MainActor
 public final class LiveStreamPlayer: NSObject, LiveOutput {
     public var onState: ((LiveState) -> Void)?
+    public var onStreamInfo: ((LiveStreamInfo) -> Void)?
     public var volume: Float = 1 { didSet { player?.volume = volume } }
 
     private var player: AVPlayer?
@@ -33,6 +91,7 @@ public final class LiveStreamPlayer: NSObject, LiveOutput {
     private let resolver: M3UResolver
     private let makeRelay: () -> LiveStreamRelay
     private var state: LiveState = .connecting
+    private var streamInfo = LiveStreamInfo()
     private var generation = 0
 
     public init(resolver: M3UResolver = M3UResolver(), makeRelay: @escaping () -> LiveStreamRelay = { LiveStreamRelay() }) {
@@ -63,10 +122,12 @@ public final class LiveStreamPlayer: NSObject, LiveOutput {
                         }
                         switch result {
                         case .relayed(let localURL):
+                            self.updateStreamInfo(relay.detectedStreamInfo)
                             self.playResolved(localURL, generation: myGeneration)
                         case .directHLS(let finalURL):
                             relay.stop()
                             self.relay = nil
+                            self.updateStreamInfo(LiveStreamInfo(codec: "HLS"))
                             self.playResolved(finalURL, generation: myGeneration)
                         }
                     } else {
@@ -99,7 +160,7 @@ public final class LiveStreamPlayer: NSObject, LiveOutput {
                 guard let self, self.generation == myGeneration else { return }
                 switch status {
                 case .failed: self.set(.failed)
-                case .readyToPlay: break
+                case .readyToPlay: self.inspectStreamInfo(from: item)
                 default: break
                 }
             }
@@ -109,7 +170,9 @@ public final class LiveStreamPlayer: NSObject, LiveOutput {
             Task { @MainActor in
                 guard let self, self.generation == myGeneration else { return }
                 switch status {
-                case .playing: self.set(.playing)
+                case .playing:
+                    self.set(.playing)
+                    self.inspectStreamInfo(from: item)
                 case .waitingToPlayAtSpecifiedRate: if self.state == .playing { self.set(.stalled) }
                 case .paused: break
                 @unknown default: break
@@ -137,6 +200,46 @@ public final class LiveStreamPlayer: NSObject, LiveOutput {
         player?.pause()
         player?.replaceCurrentItem(with: nil)
         player = nil
+        streamInfo = LiveStreamInfo()
+    }
+
+    private func updateStreamInfo(_ incoming: LiveStreamInfo) {
+        let merged = streamInfo.merged(with: incoming)
+        guard merged != streamInfo, !merged.isEmpty else { return }
+        streamInfo = merged
+        onStreamInfo?(merged)
+    }
+
+    private func inspectStreamInfo(from item: AVPlayerItem) {
+        var codec: String?
+        for track in item.tracks {
+            guard let assetTrack = track.assetTrack, assetTrack.mediaType == .audio else { continue }
+            for desc in assetTrack.formatDescriptions {
+                let formatDesc = desc as! CMFormatDescription
+                switch CMFormatDescriptionGetMediaSubType(formatDesc) {
+                case kAudioFormatMPEG4AAC, kAudioFormatMPEG4AAC_HE, kAudioFormatMPEG4AAC_HE_V2, kAudioFormatMPEG4AAC_LD, kAudioFormatMPEG4AAC_ELD:
+                    codec = "AAC"
+                case kAudioFormatMPEGLayer3:
+                    codec = "MP3"
+                case kAudioFormatFLAC:
+                    codec = "FLAC"
+                case kAudioFormatOpus:
+                    codec = "OPUS"
+                default:
+                    break
+                }
+                if codec != nil { break }
+            }
+            if codec != nil { break }
+        }
+        var bitrateKbps: Int?
+        if let event = item.accessLog()?.events.last {
+            let bps = event.indicatedBitrate > 0 ? event.indicatedBitrate : event.observedBitrate
+            if bps > 0 {
+                bitrateKbps = Int((bps / 1000).rounded())
+            }
+        }
+        updateStreamInfo(LiveStreamInfo(codec: codec, bitrateKbps: bitrateKbps))
     }
 
     private func set(_ new: LiveState) {

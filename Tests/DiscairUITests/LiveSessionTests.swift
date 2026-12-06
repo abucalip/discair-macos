@@ -11,12 +11,14 @@ import Testing
 @MainActor
 final class FakeLiveOutput: LiveOutput {
     var onState: ((LiveState) -> Void)?
+    var onStreamInfo: ((LiveStreamInfo) -> Void)?
     var volume: Float = 1
     var started: [URL] = []
     var stops = 0
     func start(url: URL) { started.append(url) }
     func stop() { stops += 1 }
     func report(_ state: LiveState) { onState?(state) }
+    func report(_ info: LiveStreamInfo) { onStreamInfo?(info) }
 }
 
 @MainActor

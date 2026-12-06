@@ -14,6 +14,8 @@ public struct LiveSession: Equatable, Sendable {
     public var phase: Phase
     /// While a try to reconnect is waiting or under way (S2-4 item 1); nil otherwise.
     public var reconnect: Reconnect?
+    /// Stream format and bitrate detected from the live stream (e.g. `AAC · 192 kbps`).
+    public var streamInfo: LiveStreamInfo? = nil
 
     /// The try that is waiting or running: its number, the count of tries, and when it starts.
     public struct Reconnect: Equatable, Sendable {

@@ -1025,6 +1025,53 @@ public final class AppState {
         openArtist(named: c.artist)
     }
 
+    /// Opens the album of the live radio song playing now when found in the library, falling back to the artist page.
+    public func openLiveAlbum() {
+        let line = player.liveLine
+        guard line.hasSong else { return }
+        let title = line.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let artist = line.artist?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !title.isEmpty || !artist.isEmpty else { return }
+
+        let allAlbums = library.allAlbums.isEmpty ? (library.albums + library.recent) : library.allAlbums
+        if let song = library.songs.first(where: {
+            $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame &&
+            (artist.isEmpty || $0.artist.localizedCaseInsensitiveCompare(artist) == .orderedSame)
+        }), let known = allAlbums.first(where: { $0.id == song.album }) {
+            open(album: known, highlighting: song.title)
+            return
+        }
+
+        if let nav = session?.navidrome, !title.isEmpty {
+            let query = artist.isEmpty ? title : "\(artist) \(title)"
+            Task {
+                if let found = try? await nav.searchSongs(query, count: 5),
+                   let match = found.first(where: {
+                       $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame &&
+                       (artist.isEmpty || ($0.artist ?? "").localizedCaseInsensitiveCompare(artist) == .orderedSame)
+                   }) ?? found.first,
+                   let albumTitle = match.album, !albumTitle.isEmpty {
+                    let matchArtist = match.artist ?? artist
+                    if let known = allAlbums.first(where: { match.albumId != nil && $0.remoteID == match.albumId }) {
+                        open(album: known, highlighting: match.title)
+                    } else {
+                        open(album: AlbumItem(id: 8002, title: albumTitle, artist: matchArtist, year: match.year ?? 0,
+                                              genre: match.genre ?? "", format: match.suffix?.uppercased() ?? "", owned: true,
+                                              hue: LibraryModel.hue(for: albumTitle), remoteID: match.albumId, coverArt: match.coverArt),
+                             highlighting: match.title)
+                    }
+                } else if !artist.isEmpty {
+                    openArtist(named: artist)
+                }
+            }
+            return
+        }
+
+        if !artist.isEmpty {
+            openArtist(named: artist)
+        }
+    }
+
     /// The Up Next view is the Albums grid with the inspector open, so going back from it lands on Albums.
     static func listScreen(_ s: Screen) -> Screen { s == .queue ? .albums : s }
 
