@@ -86,6 +86,8 @@ LB-26 adds Personal and Upcoming with Album, EP and Single filters to Discover â
 
 LB-35 adds named swatches to Discover â†’ Cover Color. The [Cover Color API](https://github.com/abucalip/navi-librarian/blob/main/docs/contracts/SERVER_V2_CONTRACT.md#get-apidiscoverycover-color-lb-32) supplies ranked album covers and canonical album routes. Owned matches open by Navidrome ID. Other matches open using the supplied artist and album keys.
 
+For the planned Librarian detail migration, request `enrich=false` for the first artist or album response. Queue owned tracks with `navidrome_id` as the stream and scrobble ID. Use `artwork_url` with the Librarian session and honor its private cache headers and `ETag`. The [server contract](https://github.com/abucalip/navi-librarian/blob/main/docs/contracts/SERVER_V2_CONTRACT.md#local-first-artist-and-album-detail) defines the track fields and the follow-up enrichment request.
+
 ## 6. Desktop features (approved by the owner)
 
 1. **Library table:** sortable columns (year, rating, bitrate, format, added, plays, last played, missing MBID).
