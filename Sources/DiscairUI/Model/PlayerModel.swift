@@ -216,6 +216,7 @@ public final class PlayerModel {
         output.onFinished = { [weak self] in self?.songEnded() }
         output.onAdvanced = { [weak self] in self?.advancedByEngine() }
         liveOutput.onState = { [weak self] state in self?.liveStateChanged(state) }
+        liveOutput.onStreamInfo = { [weak self] info in self?.live?.streamInfo = info }
         sleepTimer.onExpire = { [weak self] in self?.sleepTimerExpired() }
         sleepTimer.isPlaying = { [weak self] in
             guard let self else { return false }

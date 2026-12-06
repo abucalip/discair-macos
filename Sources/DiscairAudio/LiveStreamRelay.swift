@@ -41,6 +41,7 @@ public final class LiveStreamRelay: @unchecked Sendable {
     private var upstreamHeaderBuffer = Data()
 
     private var contentType = "application/octet-stream"
+    private var streamInfo = LiveStreamInfo()
     private var prefixBuffer = Data()
     private var keepPrefix = true
     private var upstreamFinished = false
@@ -62,6 +63,10 @@ public final class LiveStreamRelay: @unchecked Sendable {
 
     public init(configuration: URLSessionConfiguration = .ephemeral) {
         self.sessionConfig = configuration
+    }
+
+    public var detectedStreamInfo: LiveStreamInfo {
+        queue.sync { streamInfo }
     }
 
     /// Returns `true` when `url` is an `http`/`https` progressive/live stream that should use the relay.
@@ -415,6 +420,7 @@ public final class LiveStreamRelay: @unchecked Sendable {
         }
 
         contentType = mime
+        streamInfo = LiveStreamInfo.from(contentType: mime, icyBitrate: Self.headerValue("icy-br", in: lines.dropFirst()))
         if !remainder.isEmpty {
             appendAndForwardUpstreamData(remainder)
         }
@@ -514,6 +520,7 @@ public final class LiveStreamRelay: @unchecked Sendable {
                 return
             }
             self.contentType = mime
+            self.streamInfo = LiveStreamInfo.from(contentType: mime, icyBitrate: http.value(forHTTPHeaderField: "icy-br"))
             completionHandler(.allow)
             if let localURL = URL(string: "http://127.0.0.1:\(self.port)/\(self.token)") {
                 self.finishStart(with: .success(.relayed(localURL)))

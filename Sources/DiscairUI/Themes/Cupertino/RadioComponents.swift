@@ -193,3 +193,162 @@ struct RadioCompactStationRow<Artwork: View, Accessory: View>: View {
             .help(text)
     }
 }
+
+/// Bottom-left radio artwork square: shows the live track's album artwork (falling back to the station logo),
+/// a persistent top chip with red live dot + station name and stream quality beside it, and hover quick-actions
+/// (Download, Open Artist, Open Album).
+struct RadioLiveArtworkCard: View {
+    let station: RadioStation
+    let coverPath: String?
+    let streamQuality: String?
+    let compact: Bool
+    let side: CGFloat
+    let radiusFraction: CGFloat
+    let downloadState: DownloadState
+    let artistName: String?
+    let hasSong: Bool
+    let onDownload: () -> Void
+    let onOpenArtist: () -> Void
+    let onOpenAlbum: () -> Void
+    /// Exposed for render tests so the hover overlay can be verified deterministically.
+    var forceHover = false
+
+    @State private var hovered = false
+
+    private var showActions: Bool { (hovered || forceHover) && !compact }
+    private var cornerRadius: CGFloat { side * radiusFraction }
+    private var canDownload: Bool { downloadState == .ready }
+    private var canOpenArtist: Bool {
+        guard let artistName else { return false }
+        return !artistName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var downloadLabel: String {
+        switch downloadState {
+        case .owned, .done: "Owned"
+        case .working: "Downloading"
+        case .failed: "Retry"
+        case .ready, .waiting, .none: "Download"
+        }
+    }
+
+    private var downloadIcon: String {
+        switch downloadState {
+        case .owned, .done: "checkmark"
+        case .working: "arrow.down.circle"
+        case .failed: "arrow.clockwise"
+        case .ready, .waiting, .none: "arrow.down"
+        }
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        LiveStationArtwork(station: station, coverPath: coverPath, size: side, radiusFraction: radiusFraction)
+            .overlay(alignment: .topLeading) { topChips }
+            .overlay(alignment: .bottom) {
+                if showActions {
+                    hoverActions
+                }
+            }
+            .clipShape(shape)
+            .overlay {
+                shape.strokeBorder(CU.onMedia.opacity(0.10), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+            .onHover { hovered = $0 }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("\(station.name) live artwork")
+    }
+
+    private var topChips: some View {
+        HStack(spacing: CU.Space.xs) {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(CU.accent)
+                    .frame(width: 6, height: 6)
+                    .accessibilityHidden(true)
+                Text(station.name)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(CU.onMedia)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(CU.shadowInk.opacity(0.68), in: Capsule())
+            .overlay(Capsule().strokeBorder(CU.onMedia.opacity(0.14), lineWidth: 0.5))
+
+            if !compact, let quality = streamQuality, !quality.isEmpty {
+                Text(quality)
+                    .font(.system(size: 10, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(CU.onMedia.opacity(0.9))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(CU.shadowInk.opacity(0.68), in: Capsule())
+                    .overlay(Capsule().strokeBorder(CU.onMedia.opacity(0.14), lineWidth: 0.5))
+                    .layoutPriority(1)
+            }
+        }
+        .padding(CU.Space.s)
+        .frame(maxWidth: side, alignment: .leading)
+        .allowsHitTesting(false)
+    }
+
+    private var hoverActions: some View {
+        HStack(spacing: CU.Space.xs) {
+            Button(action: onDownload) {
+                Label(downloadLabel, systemImage: downloadIcon)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(CU.onMedia)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, CU.Space.s)
+                    .frame(height: 28)
+                    .background(CU.onMedia.opacity(canDownload || downloadState == .failed ? 0.22 : 0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(!(canDownload || downloadState == .failed))
+            .opacity(canDownload || downloadState == .failed ? 1 : 0.65)
+            .help(downloadLabel)
+            .accessibilityLabel(downloadLabel)
+
+            Button(action: onOpenArtist) {
+                Image(systemName: "person.fill")
+                    .font(CU.Icon.small(.semibold))
+                    .foregroundStyle(CU.onMedia)
+                    .frame(width: 28, height: 28)
+                    .background(CU.onMedia.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(!canOpenArtist)
+            .opacity(canOpenArtist ? 1 : 0.45)
+            .help(canOpenArtist ? "Open artist \(artistName ?? "")" : "Artist unavailable")
+            .accessibilityLabel(canOpenArtist ? "Open artist \(artistName ?? "")" : "Open artist")
+
+            Button(action: onOpenAlbum) {
+                Image(systemName: "square.stack.fill")
+                    .font(CU.Icon.small(.semibold))
+                    .foregroundStyle(CU.onMedia)
+                    .frame(width: 28, height: 28)
+                    .background(CU.onMedia.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(!hasSong)
+            .opacity(hasSong ? 1 : 0.45)
+            .help(hasSong ? "Open album" : "Album unavailable")
+            .accessibilityLabel("Open album")
+        }
+        .padding(.horizontal, CU.Space.s)
+        .padding(.bottom, CU.Space.s)
+        .padding(.top, 26)
+        .background(
+            LinearGradient(
+                colors: [CU.shadowInk.opacity(0.86), CU.shadowInk.opacity(0.32), .clear],
+                startPoint: .bottom,
+                endPoint: .top
+            )
+        )
+    }
+}
