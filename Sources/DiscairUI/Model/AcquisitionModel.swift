@@ -32,6 +32,7 @@ public final class AcquisitionModel {
     public private(set) var pending: PendingDismissal?
     /// The last failure the owner should see (a refused Save, a failed dismissal); cleared by `clearNotice()`.
     public private(set) var notice: String?
+    public var autoSwitchEnabled: Bool = true
 
     private var librarian: LibrarianClient?
     private let undoWindow: Duration
@@ -453,6 +454,48 @@ public final class AcquisitionModel {
         catch let e as DiscairError { notice = "Could not switch source: " + Self.text(e) }
         catch { notice = "Could not switch source." }
         await refresh()
+    }
+
+    public func trackCandidates(for j: Acquisition, trackId: String) async -> [TrackCandidate] {
+        guard let librarian else { return [] }
+        do { return try await librarian.trackCandidates(artist: j.artist, album: j.album, trackId: trackId) }
+        catch { return [] }
+    }
+
+    public func swapTrackSource(_ j: Acquisition, trackId: String, candidate: TrackCandidate? = nil) async {
+        guard let librarian else { notice = "Not connected to the Librarian. Check Settings."; return }
+        do {
+            try await librarian.swapTrackSource(
+                artist: j.artist, album: j.album, trackId: trackId,
+                username: candidate?.username, filename: candidate?.filename, size: candidate?.size
+            )
+        } catch let e as DiscairError { notice = "Could not swap track source: " + Self.text(e) }
+        catch { notice = "Could not swap track source." }
+        await refresh()
+    }
+
+    public func retryTrack(_ j: Acquisition, trackId: String) async {
+        guard let librarian else { notice = "Not connected to the Librarian. Check Settings."; return }
+        do { try await librarian.retryTrack(artist: j.artist, album: j.album, trackId: trackId) }
+        catch let e as DiscairError { notice = "Could not retry track: " + Self.text(e) }
+        catch { notice = "Could not retry track." }
+        await refresh()
+    }
+
+    public func skipTrack(_ j: Acquisition, trackId: String) async {
+        guard let librarian else { notice = "Not connected to the Librarian. Check Settings."; return }
+        do { try await librarian.skipTrack(artist: j.artist, album: j.album, trackId: trackId) }
+        catch let e as DiscairError { notice = "Could not skip track: " + Self.text(e) }
+        catch { notice = "Could not skip track." }
+        await refresh()
+    }
+
+    public func setAutoSwitch(_ enabled: Bool) async {
+        autoSwitchEnabled = enabled
+        guard let librarian else { return }
+        do { try await librarian.setAutoSwitch(enabled: enabled) }
+        catch let e as DiscairError { notice = "Could not update auto-switch: " + Self.text(e) }
+        catch { notice = "Could not update auto-switch." }
     }
 
     /// Removes the card from the Downloads screen. Nothing is sent to the server and no files are deleted.

@@ -287,6 +287,41 @@ public struct LibrarianClient: Sendable {
         if let failure = failure(http, data) { throw failure }
     }
 
+    public func trackCandidates(artist: String, album: String, trackId: String) async throws -> [TrackCandidate] {
+        let q = Self.query(artist, album) + "&track_id=\(Self.enc(trackId))"
+        let (data, http) = try await authedSend("GET", "api/acquisitions/track-candidates?" + q, body: nil)
+        return try decode(TrackCandidatesPayload.self, data, http).candidates ?? []
+    }
+
+    public func swapTrackSource(
+        artist: String, album: String, trackId: String,
+        username: String? = nil, filename: String? = nil, size: Int? = nil
+    ) async throws {
+        var payload: [String: Any] = ["artist": artist, "album": album, "track_id": trackId]
+        if let username, let filename {
+            payload["username"] = username
+            payload["filename"] = filename
+            if let size { payload["size"] = size }
+        }
+        let (data, http) = try await authedSend("POST", "api/acquisitions/track/swap", body: try json(payload))
+        if let failure = failure(http, data) { throw failure }
+    }
+
+    public func retryTrack(artist: String, album: String, trackId: String) async throws {
+        let (data, http) = try await authedSend("POST", "api/acquisitions/track/retry", body: try json(["artist": artist, "album": album, "track_id": trackId]))
+        if let failure = failure(http, data) { throw failure }
+    }
+
+    public func skipTrack(artist: String, album: String, trackId: String) async throws {
+        let (data, http) = try await authedSend("POST", "api/acquisitions/track/skip", body: try json(["artist": artist, "album": album, "track_id": trackId]))
+        if let failure = failure(http, data) { throw failure }
+    }
+
+    public func setAutoSwitch(enabled: Bool) async throws {
+        let (data, http) = try await authedSend("POST", "api/acquisitions/auto-switch", body: try json(["enabled": enabled]))
+        if let failure = failure(http, data) { throw failure }
+    }
+
     /// Dismiss a job. **This deletes the job's downloaded files on the server**, so callers confirm first.
     public func dismissAcquisition(artist: String, album: String) async throws -> String? {
         let (data, http) = try await authedSend("POST", "api/acquisitions/dismiss", body: try json(["artist": artist, "album": album]))
