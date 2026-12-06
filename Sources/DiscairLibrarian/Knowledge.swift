@@ -112,6 +112,55 @@ public struct KnowledgeTrack: Decodable, Equatable, Sendable {
     }
 }
 
+public struct KnowledgeCatalogueEntry: Decodable, Equatable, Sendable {
+    public let labelMBID: String?
+    public let labelName: String?
+    public let catalogueNumber: String?
+    public let source: String?
+    enum CodingKeys: String, CodingKey { case label, catalogue_number, source }
+    enum LabelKeys: String, CodingKey { case mbid, name }
+    public init(labelMBID: String? = nil, labelName: String? = nil, catalogueNumber: String? = nil, source: String? = nil) {
+        self.labelMBID = labelMBID; self.labelName = labelName; self.catalogueNumber = catalogueNumber; self.source = source
+    }
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let l = try? c.nestedContainer(keyedBy: LabelKeys.self, forKey: .label)
+        labelMBID = l?.text(.mbid)
+        labelName = l?.text(.name)
+        catalogueNumber = c.text(.catalogue_number)
+        source = c.text(.source)
+    }
+}
+
+public struct KnowledgeRecordingPlace: Decodable, Equatable, Sendable {
+    public let entity: KnowledgeEntity
+    public let relation: String
+    public let role: String?
+    public let track: String?
+    public let validFrom: String?
+    public let validTo: String?
+    public let source: String
+    public let sourceURL: String?
+    public let evidenceClass: String
+    public let matchQuality: String
+    enum CodingKeys: String, CodingKey {
+        case entity, relation, role, track, valid_from, valid_to, source, source_url, evidence_class, match_quality
+    }
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        entity = try c.decode(KnowledgeEntity.self, forKey: .entity)
+        relation = c.text(.relation) ?? ""
+        role = c.text(.role)
+        track = c.text(.track)
+        validFrom = c.text(.valid_from)
+        validTo = c.text(.valid_to)
+        source = c.text(.source) ?? ""
+        sourceURL = c.text(.source_url)
+        evidenceClass = c.text(.evidence_class) ?? ""
+        matchQuality = c.text(.match_quality) ?? ""
+    }
+}
+
 public struct KnowledgeEdition: Decodable, Equatable, Sendable {
     public let mbid: String
     public let title: String
@@ -121,7 +170,11 @@ public struct KnowledgeEdition: Decodable, Equatable, Sendable {
     public let status: String?
     public let trackCount: Int?
     public let factsSource: String?
-    enum CodingKeys: String, CodingKey { case release, date, country, status, track_count, facts_source }
+    public let formats: String?
+    public let catalogue: [KnowledgeCatalogueEntry]
+    public let labels: [String]
+    public let relation: String?
+    enum CodingKeys: String, CodingKey { case release, date, country, status, track_count, facts_source, formats, catalogue, labels, relation }
     enum ReleaseKeys: String, CodingKey { case mbid, title, owned }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -130,10 +183,14 @@ public struct KnowledgeEdition: Decodable, Equatable, Sendable {
         date = c.text(.date); country = c.text(.country); status = c.text(.status)
         trackCount = try? c.decodeIfPresent(Int.self, forKey: .track_count)
         factsSource = c.text(.facts_source)
+        formats = c.text(.formats)
+        catalogue = c.list(.catalogue, KnowledgeCatalogueEntry.self)
+        labels = c.list(.labels, String.self)
+        relation = c.text(.relation)
     }
 }
 
-/// `GET /api/knowledge/album?mbid=`: editions, tracks, people and labels. The client shows ten credits per list with a "more" control.
+/// `GET /api/knowledge/album?mbid=`: editions, tracks, people, labels and recording places. The client shows ten credits per list with a "more" control.
 public struct KnowledgeAlbum: Decodable, Equatable, Sendable {
     public let album: KnowledgeEntity
     public let releaseGroup: KnowledgeEntity?
@@ -141,11 +198,12 @@ public struct KnowledgeAlbum: Decodable, Equatable, Sendable {
     public let tracks: [KnowledgeTrack]
     public let people: [KnowledgeCredited]
     public let labels: [KnowledgeCredited]
+    public let recordingPlaces: [KnowledgeRecordingPlace]
     public let creditsTruncated: Bool
     public let notLoaded: [String]
     public let sources: [String: KnowledgeSource]
     enum CodingKeys: String, CodingKey {
-        case album, release_group, release_family, tracks, people, labels, credits_truncated, not_loaded, sources
+        case album, release_group, release_family, tracks, people, labels, recording_places, credits_truncated, not_loaded, sources
     }
     enum FamilyKeys: String, CodingKey { case editions }
     public init(from decoder: any Decoder) throws {
@@ -156,6 +214,7 @@ public struct KnowledgeAlbum: Decodable, Equatable, Sendable {
         tracks = c.list(.tracks, KnowledgeTrack.self)
         people = c.list(.people, KnowledgeCredited.self)
         labels = c.list(.labels, KnowledgeCredited.self)
+        recordingPlaces = c.list(.recording_places, KnowledgeRecordingPlace.self)
         creditsTruncated = c.flag(.credits_truncated)
         notLoaded = c.list(.not_loaded, String.self)
         sources = (try? c.decodeIfPresent([String: KnowledgeSource].self, forKey: .sources)) ?? [:]

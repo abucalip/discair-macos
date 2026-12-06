@@ -15,14 +15,17 @@ struct CupertinoAlbumSpread: View {
             switch part {
             case .reviews: reviews
             case .notes, .credits:
-                if spread.loading {
+                if spread.loading && !state.albumCredits.hasDetails && state.albumCredits.groups.isEmpty {
                     Text("Loading…").foregroundStyle(CU.textSecondary)
-                } else if let c = spread.content, !c.isEmpty {
-                    if part == .notes { notes(c) } else { credits(c) }
-                } else if part == .notes, let edition = state.related.editionIdentity {
-                    AlbumEditionSection(edition: edition).frame(maxWidth: column, alignment: .leading)
+                } else if part == .notes {
+                    let c = spread.content ?? AlbumSpreadContent()
+                    if !c.isEmpty || state.related.editionIdentity != nil || state.albumCredits.hasDetails {
+                        notes(c)
+                    } else {
+                        Text("Navidrome has no notes, credits or links for this album.").foregroundStyle(CU.textSecondary)
+                    }
                 } else {
-                    Text("Navidrome has no notes, credits or links for this album.").foregroundStyle(CU.textSecondary)
+                    credits(spread.content ?? AlbumSpreadContent())
                 }
             }
         }
@@ -72,18 +75,97 @@ struct CupertinoAlbumSpread: View {
         if let edition = state.related.editionIdentity {
             AlbumEditionSection(edition: edition)
         }
+        if state.albumCredits.hasDetails {
+            dossierDetails(state.albumCredits)
+        }
+    }
+
+    @ViewBuilder private func dossierDetails(_ dossier: AlbumCreditsModel) -> some View {
+        if !dossier.recordingPlaces.isEmpty {
+            section("Recording places") {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(dossier.recordingPlaces) { p in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(p.relation).foregroundStyle(CU.textSecondary).frame(width: 150, alignment: .leading)
+                            Text(Self.placeLine(p)).textSelection(.enabled)
+                        }
+                        .font(CU.Font.body.weighted(.regular)).accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+        if !dossier.labels.isEmpty {
+            section("Labels and catalogue") {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(dossier.labels) { l in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(l.name).foregroundStyle(CU.textSecondary).frame(width: 150, alignment: .leading)
+                            Text(l.catalogueNumbers.isEmpty ? "—" : l.catalogueNumbers.joined(separator: ", ")).textSelection(.enabled)
+                        }
+                        .font(CU.Font.body.weighted(.regular)).accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+        if !dossier.editions.isEmpty {
+            section("Release family") {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(dossier.editions.prefix(10)) { e in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            HStack(spacing: 6) {
+                                Text(e.title).lineLimit(1)
+                                if e.owned {
+                                    Text("Owned")
+                                        .font(CU.Font.caption.weighted(.semibold))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 1)
+                                        .background(CU.textSecondary.opacity(0.14), in: Capsule())
+                                }
+                            }
+                            .foregroundStyle(CU.textSecondary)
+                            .frame(width: 150, alignment: .leading)
+                            Text(e.summary.isEmpty ? "—" : e.summary).textSelection(.enabled)
+                        }
+                        .font(CU.Font.body.weighted(.regular)).accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+    }
+
+    static func placeLine(_ p: AlbumRecordingPlace) -> String {
+        var parts = [p.name]
+        if let d = p.dates, !d.isEmpty { parts.append("(\(d))") }
+        if !p.tracks.isEmpty {
+            let trackText = p.tracks.count <= 3 ? p.tracks.joined(separator: ", ") : "\(p.tracks.count) tracks"
+            parts.append("— \(trackText)")
+        }
+        return parts.joined(separator: " ")
+    }
+
+    static func personDisplay(_ p: ExtendedCreditPerson) -> String {
+        var details: [String] = []
+        if !p.tracks.isEmpty {
+            details.append(p.tracks.count <= 2 ? p.tracks.joined(separator: ", ") : "\(p.tracks.count) tracks")
+        }
+        if let d = p.dates, !d.isEmpty { details.append(d) }
+        return details.isEmpty ? p.name : "\(p.name) (\(details.joined(separator: " · ")))"
     }
 
     /// The extended credits from the knowledge base, then the credits Navidrome holds for the album.
     @ViewBuilder private func credits(_ c: AlbumSpreadContent) -> some View {
         let extended = state.albumCredits
         if !extended.groups.isEmpty {
-            creditList(extended.groups.map { ($0.role, $0.names) })
+            creditList(extended.groups.map { ($0.role, $0.people.map(Self.personDisplay)) })
             if extended.truncated { Text("The list is cut short; the knowledge base holds more.").font(CU.Font.callout.weighted(.regular)).foregroundStyle(CU.textSecondary).padding(.top, 8) }
         } else if !c.credits.isEmpty {
             creditList(c.credits.map { ($0.title, $0.names) })
         } else if extended.loading {
             Text("Loading credits…").foregroundStyle(CU.textSecondary)
+        } else if extended.coverage == "pending" {
+            Text("Knowledge base credits are not loaded yet.").foregroundStyle(CU.textSecondary)
+        } else if extended.coverage == "no_relationships_in_slice" {
+            Text("No credits in the current knowledge slice for this album.").foregroundStyle(CU.textSecondary)
         } else {
             Text("No credits for this album.").foregroundStyle(CU.textSecondary)
         }

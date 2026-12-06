@@ -845,7 +845,7 @@ public final class AppState {
         await library.loadTracks(for: album, navidrome: session?.navidrome, librarian: nil, related: related)
         await relatedLoad
         await spread.load(album: album, navidrome: session?.navidrome, librarian: session?.librarian, libraryArtists: library.artists.map(\.name), releaseGroupMBID: related.releaseGroupMBID)
-        await albumCredits.load(rgid: related.releaseGroupMBID, librarian: session?.librarian)
+        await albumCredits.load(navidromeID: album.remoteID, rgid: related.releaseGroupMBID, librarian: session?.librarian)
     }
 
     public func retrySpreadReviews() async { await spread.loadReviews(album: selectedAlbum, librarian: session?.librarian) }
