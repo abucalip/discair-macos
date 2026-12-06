@@ -113,4 +113,21 @@ struct ArtistEditionIdentityUITests {
         }
         #expect(darkPixels > 100, "Day palette text in ArtistIdentitySheet must render dark, not inherited white")
     }
+
+    @Test func exploreFurtherGroupsCategoriesInDeterministicTabOrder() {
+        let links = [
+            ArtistContextLink(id: "the_quietus", title: "The Quietus", category: "editorial", region: "global", url: URL(string: "https://thequietus.com/tag/miles-davis/"), description: "Criticism."),
+            ArtistContextLink(id: "genius", title: "Genius", category: "database", region: "global", url: URL(string: "https://genius.com/artists/Miles-Davis"), description: "Lyrics."),
+            ArtistContextLink(id: "britannica", title: "Encyclopædia Britannica", category: "encyclopedia", region: "global", url: URL(string: "https://www.britannica.com/biography/Miles-Davis"), description: "Bio."),
+            ArtistContextLink(id: "radio_france", title: "Radio France", category: "archive", region: "global", url: URL(string: "https://www.radiofrance.fr/personnes/miles-davis"), description: "Broadcasts."),
+            ArtistContextLink(id: "invalid", title: "Broken", category: "archive", region: "global", url: nil, description: "Ignored."),
+        ]
+        let tabs = ArtistContextLinksSection.groupedTabs(for: links)
+        #expect(tabs.map(\.category) == ["archive", "encyclopedia", "database", "editorial"])
+        #expect(tabs.map(\.title) == ["Archives & Broadcasts", "Encyclopedias", "Databases", "Criticism & Press"])
+        #expect(tabs[0].links.map(\.id) == ["radio_france"])
+        #expect(ArtistContextLinksSection.categoryLabel("encyclopedia") == "Encyclopedia")
+        #expect(ArtistContextLinksSection.categoryLabel("database") == "Database")
+        #expect(ArtistContextLinksSection.categoryLabel("editorial") == "Press")
+    }
 }

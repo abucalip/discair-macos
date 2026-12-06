@@ -33,19 +33,77 @@ struct ArtistAlternateSpellingsRow: View {
     }
 }
 
-/// Static curated archive and reissue-label links surfaced on an owned artist page.
+/// Tabbed external reference links ("Explore Further") surfaced on an owned artist page.
 struct ArtistContextLinksSection: View {
+    struct CategoryTab: Equatable, Identifiable {
+        let category: String
+        let title: String
+        let links: [ArtistContextLink]
+
+        var id: String { category }
+    }
+
     let links: [ArtistContextLink]
+    @State private var selectedCategory: String?
+
+    private static let categoryOrder = ["archive", "encyclopedia", "database", "editorial"]
 
     var body: some View {
-        if !links.isEmpty {
+        let tabs = Self.groupedTabs(for: links)
+        if !tabs.isEmpty {
+            let active = tabs.first { $0.category == selectedCategory } ?? tabs[0]
             VStack(alignment: .leading, spacing: 12) {
-                Text("Archives & Labels")
-                    .font(CU.title(20))
-                    .padding(.top, ArtistSpacing.beforeHeading)
-                    .accessibilityAddTraits(.isHeader)
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(links) { link in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Explore Further")
+                        .font(CU.title(20))
+                        .accessibilityAddTraits(.isHeader)
+                    if tabs.count > 1 {
+                        Text("\(tabs.reduce(0) { $0 + $1.links.count }) links")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(CU.textSecondary)
+                            .monospacedDigit()
+                    }
+                }
+                .padding(.top, ArtistSpacing.beforeHeading)
+
+                if tabs.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(tabs) { tab in
+                                let isSelected = tab.category == active.category
+                                Button {
+                                    selectedCategory = tab.category
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Text(tab.title)
+                                            .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                                        Text("\(tab.links.count)")
+                                            .font(.system(size: 11, weight: .medium))
+                                            .monospacedDigit()
+                                            .opacity(isSelected ? 0.85 : 0.7)
+                                    }
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(
+                                        isSelected ? CU.accent : CU.bgFill.opacity(0.65),
+                                        in: Capsule()
+                                    )
+                                    .foregroundStyle(isSelected ? CU.onMedia : CU.text)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("\(tab.title), \(tab.links.count)")
+                                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                            }
+                        }
+                    }
+                }
+
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 260), spacing: 10, alignment: .top)],
+                    alignment: .leading,
+                    spacing: 10
+                ) {
+                    ForEach(active.links) { link in
                         if let url = link.url {
                             Link(destination: url) {
                                 HStack(alignment: .top, spacing: 10) {
@@ -54,6 +112,7 @@ struct ArtistContextLinksSection: View {
                                             Text(link.title)
                                                 .font(CU.Font.body.weighted(.semibold))
                                                 .foregroundStyle(CU.text)
+                                                .lineLimit(1)
                                             Text(Self.categoryLabel(link.category))
                                                 .font(.system(size: 10, weight: .semibold))
                                                 .padding(.horizontal, 6)
@@ -75,6 +134,7 @@ struct ArtistContextLinksSection: View {
                                         .padding(.top, 3)
                                 }
                                 .padding(12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(CU.bgFill.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             }
@@ -89,9 +149,45 @@ struct ArtistContextLinksSection: View {
         }
     }
 
+    static func groupedTabs(for links: [ArtistContextLink]) -> [CategoryTab] {
+        let valid = links.filter { !$0.title.isEmpty && $0.url != nil }
+        guard !valid.isEmpty else { return [] }
+        var buckets: [String: [ArtistContextLink]] = [:]
+        for link in valid {
+            let key = normalizedCategory(link.category)
+            buckets[key, default: []].append(link)
+        }
+        var orderedKeys: [String] = categoryOrder.filter { buckets[$0] != nil }
+        let extraKeys = buckets.keys.filter { !categoryOrder.contains($0) }.sorted()
+        orderedKeys.append(contentsOf: extraKeys)
+        return orderedKeys.compactMap { key in
+            guard let items = buckets[key], !items.isEmpty else { return nil }
+            return CategoryTab(category: key, title: tabTitle(for: key), links: items)
+        }
+    }
+
+    static func normalizedCategory(_ category: String) -> String {
+        let trimmed = category.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return trimmed.isEmpty ? "archive" : trimmed
+    }
+
+    static func tabTitle(for category: String) -> String {
+        switch normalizedCategory(category) {
+        case "archive": "Archives & Broadcasts"
+        case "encyclopedia": "Encyclopedias"
+        case "database": "Databases"
+        case "editorial": "Criticism & Press"
+        case "label": "Reissue Labels"
+        default: category.capitalized
+        }
+    }
+
     static func categoryLabel(_ category: String) -> String {
-        switch category.lowercased() {
+        switch normalizedCategory(category) {
         case "archive": "Archive"
+        case "encyclopedia": "Encyclopedia"
+        case "database": "Database"
+        case "editorial": "Press"
         case "label": "Reissue Label"
         default: category.capitalized
         }
