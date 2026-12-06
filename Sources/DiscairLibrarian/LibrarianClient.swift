@@ -565,7 +565,17 @@ public struct LibrarianClient: Sendable {
 
     // MARK: Knowledge pages (read-only; the id is always a MusicBrainz id)
 
-    public func knowledgeAlbum(mbid: String) async throws -> KnowledgeAlbum { try await knowledge("album", mbid) }
+    public func knowledgeAlbum(mbid: String, type: String = "release") async throws -> KnowledgeAlbum {
+        if type == "release" { return try await knowledge("album", mbid) }
+        let q = "mbid=\(Self.enc(mbid))&type=\(Self.enc(type))"
+        let (data, http) = try await authedSend("GET", "api/knowledge/album?\(q)", body: nil)
+        return try decode(KnowledgeAlbum.self, data, http)
+    }
+    public func knowledgeAlbum(navidromeID: String) async throws -> KnowledgeAlbum {
+        let q = "navidrome_id=\(Self.enc(navidromeID))"
+        let (data, http) = try await authedSend("GET", "api/knowledge/album?\(q)", body: nil)
+        return try decode(KnowledgeAlbum.self, data, http)
+    }
     public func knowledgePerson(mbid: String) async throws -> KnowledgePerson { try await knowledge("person", mbid) }
     public func knowledgeLabel(mbid: String) async throws -> KnowledgeLabel { try await knowledge("label", mbid) }
     public func knowledgeWork(mbid: String) async throws -> KnowledgeWork { try await knowledge("work", mbid) }
