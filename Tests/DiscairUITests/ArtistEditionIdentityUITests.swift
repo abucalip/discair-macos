@@ -1,6 +1,8 @@
+import AppKit
 import DiscairLibrarian
 @testable import DiscairUI
 import Foundation
+import SwiftUI
 import Testing
 
 @Suite("Artist and edition identity UI helpers")
@@ -70,5 +72,45 @@ struct ArtistEditionIdentityUITests {
         model.clear()
         #expect(model.artistIdentity == nil)
         #expect(model.editionIdentity == nil)
+    }
+
+    @Test func identitySheetRendersVisibleNeighborNamesOnDayPalette() throws {
+        let previous = CUPalette.current
+        CUPalette.current = .day
+        defer { CUPalette.current = previous }
+
+        let state = AppState()
+        state.related.showIdentity(
+            artist: ArtistIdentityMetadata(
+                canonicalID: "ar-1",
+                navidromeIDs: ["ar-1"],
+                neighbors: [
+                    ArtistNeighbor(source: "musicbrainz", kind: "label", remoteID: "n-1", name: "Blue Note Records", role: "Label"),
+                    ArtistNeighbor(source: "musicbrainz", kind: "artist", remoteID: "n-2", name: "Rudy Van Gelder", role: "Engineer"),
+                ]
+            ),
+            edition: nil
+        )
+
+        // Present inside a white-foreground container to mirror CupertinoArtist's hero banner.
+        let renderer = ImageRenderer(
+            content: ArtistIdentitySheet(state: state)
+                .foregroundStyle(CU.onMedia)
+                .environment(\.colorScheme, .light)
+        )
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        let bitmap = NSBitmapImageRep(cgImage: image)
+
+        var darkPixels = 0
+        for y in 0..<bitmap.pixelsHigh {
+            for x in 0..<bitmap.pixelsWide {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                if color.redComponent < 0.2 && color.greenComponent < 0.2 && color.blueComponent < 0.2 {
+                    darkPixels += 1
+                }
+            }
+        }
+        #expect(darkPixels > 100, "Day palette text in ArtistIdentitySheet must render dark, not inherited white")
     }
 }

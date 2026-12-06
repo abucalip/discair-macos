@@ -127,6 +127,7 @@ struct ArtistIdentitySheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Identity & Sources")
                         .font(CU.title(20))
+                        .foregroundStyle(CU.text)
                         .accessibilityAddTraits(.isHeader)
                     Text(state.selectedArtist.name)
                         .font(CU.Font.callout.weighted(.regular))
@@ -163,6 +164,9 @@ struct ArtistIdentitySheet: View {
             }
         }
         .frame(width: 540, height: 560)
+        .foregroundStyle(CU.text)
+        .background(CU.content)
+        .tint(CU.accent)
         .onAppear {
             discogsInput = identity?.providerIDs["discogs"]?.first ?? ""
         }
@@ -185,6 +189,7 @@ struct ArtistIdentitySheet: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(artistName(for: memberID))
                                 .font(CU.Font.body.weighted(.medium))
+                                .foregroundStyle(CU.text)
                             Text(memberID == primaryID ? "Canonical ID · \(memberID)" : memberID)
                                 .font(.system(size: 11, design: .monospaced))
                                 .foregroundStyle(CU.textSecondary)
@@ -328,7 +333,9 @@ struct ArtistIdentitySheet: View {
                         if let url = row.url {
                             Link(row.value, destination: url)
                         } else {
-                            Text(row.value).textSelection(.enabled)
+                            Text(row.value)
+                                .foregroundStyle(CU.text)
+                                .textSelection(.enabled)
                         }
                     }
                     .font(CU.Font.body.weighted(.regular))
@@ -349,6 +356,7 @@ struct ArtistIdentitySheet: View {
                     HStack(spacing: 8) {
                         Text(neighbor.name ?? neighbor.remoteID)
                             .font(CU.Font.body.weighted(.medium))
+                            .foregroundStyle(CU.text)
                         Spacer()
                         if let role = neighbor.role, !role.isEmpty {
                             Text(role)
