@@ -289,3 +289,8 @@ Per the theme rule (each theme owns its screens), the data modules would be shar
 - **Pick up from phone** depends on the Android app saving its play queue to Navidrome (`savePlayQueue`). Not checked; needs a check before it is promised.
 - Dust thresholds and the anniversary window are untuned guesses. Anniversary dates need a release date; Navidrome holds a year, so day-level dates would come from MusicBrainz through Librarian (possible contract proposal).
 - Owner to choose a composition (or a mix), then a slice plan. Look is not owner-approved.
+
+
+## Library genres
+
+Use `GET /api/library/genres` for the full genre list. Each item has `name`, `tag`, `album_count`, and `song_count`. URL-encode `tag` for `GET /api/genres/{tag}`.
