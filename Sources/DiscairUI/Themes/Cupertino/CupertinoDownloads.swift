@@ -13,6 +13,10 @@ struct CupertinoDownloads: View {
 
     let state: AppState
     @State private var filter: Filter = .all
+    @State private var expandedJobs: Set<String> = []
+    @State private var swapSheetTarget: (job: Acquisition, track: TrackProgress)?
+    @State private var swapCandidates: [TrackCandidate] = []
+    @State private var loadingCandidates = false
 
     private var acq: AcquisitionModel { state.acquisition }
 
@@ -52,6 +56,8 @@ struct CupertinoDownloads: View {
                     }
                     .frame(maxWidth: Self.maxListWidth)
                 }
+                automationBar
+                    .frame(maxWidth: Self.maxListWidth, alignment: .leading)
                 if jobs.isEmpty {
                     Text(state.session == nil || state.library.isLive ? "Nothing is downloading. Albums you Get appear here." : "Downloads are available in the running app.")
                         .cuRole(CU.Font.body).foregroundStyle(CU.textSecondary).padding(.top, CU.Space.s)
@@ -71,6 +77,32 @@ struct CupertinoDownloads: View {
             .pageBottomClearance()
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
+        .sheet(isPresented: Binding(
+            get: { swapSheetTarget != nil },
+            set: { if !$0 { swapSheetTarget = nil } }
+        )) {
+            if let target = swapSheetTarget {
+                swapSourceSheet(job: target.job, track: target.track)
+            }
+        }
+    }
+
+    private var automationBar: some View {
+        CUPanel {
+            HStack(spacing: CU.Space.m) {
+                Label("Auto-switch slow tracks (< 100 KB/s for 10s)", systemImage: "bolt.horizontal.circle")
+                    .font(CU.Font.callout.weighted(.regular))
+                    .foregroundStyle(CU.text)
+                Spacer(minLength: CU.Space.s)
+                Toggle("Auto-switch", isOn: Binding(
+                    get: { acq.autoSwitchEnabled },
+                    set: { newValue in Task { await acq.setAutoSwitch(newValue) } }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+            }
+            .padding(.vertical, 2)
+        }
     }
 
     /// "2 on their way · 1 needs you · 3 arrived this week", with the zero parts left out so no count reads as a missing one.
@@ -91,32 +123,199 @@ struct CupertinoDownloads: View {
 
     private func row(_ j: Acquisition) -> some View {
         let failure = j.phase == .failed ? (j.details?.message ?? acq.statusLine(j)) : nil
-        return HStack(alignment: .top, spacing: CU.Space.m) {
-            CoverView(album: placeholderAlbum(j)).frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: CU.Space.xs) {
-                Text(j.title).cuRole(CU.Font.headline).foregroundStyle(CU.text).lineLimit(1)
-                Text(j.isSong ? "\(j.artist) · Song on \(j.details?.albumName ?? j.album)" : j.artist)
-                    .cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary).lineLimit(1)
-                if j.phase != .imported {
-                    CUStageTracker(
-                        step: stageStep(j),
-                        progress: acq.fraction(j),
-                        failed: j.phase == .failed,
-                        failureReason: failure,
-                        showsNames: true,
-                        width: Self.stepperWidth,
-                        columnWidth: Self.stepperColumnWidth
-                    )
-                        .padding(.top, CU.Space.xs)
+        let tracks = j.details?.liveProgress?.tracks ?? []
+        let hasTracks = j.status == "downloading" && !tracks.isEmpty
+        let isExpanded = expandedJobs.contains(j.id)
+
+        return VStack(alignment: .leading, spacing: CU.Space.s) {
+            HStack(alignment: .top, spacing: CU.Space.m) {
+                if hasTracks {
+                    Button {
+                        if isExpanded { expandedJobs.remove(j.id) } else { expandedJobs.insert(j.id) }
+                    } label: {
+                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(CU.textSecondary)
+                            .frame(width: 18, height: 48)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isExpanded ? "Collapse tracks" : "Expand tracks")
                 }
-                stateLine(j, failure: failure)
+                CoverView(album: placeholderAlbum(j)).frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: CU.Space.xs) {
+                    Text(j.title).cuRole(CU.Font.headline).foregroundStyle(CU.text).lineLimit(1)
+                    Text(j.isSong ? "\(j.artist) · Song on \(j.details?.albumName ?? j.album)" : j.artist)
+                        .cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary).lineLimit(1)
+                    if j.phase != .imported {
+                        CUStageTracker(
+                            step: stageStep(j),
+                            progress: acq.fraction(j),
+                            failed: j.phase == .failed,
+                            failureReason: failure,
+                            showsNames: true,
+                            width: Self.stepperWidth,
+                            columnWidth: Self.stepperColumnWidth
+                        )
+                            .padding(.top, CU.Space.xs)
+                    }
+                    stateLine(j, failure: failure)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    guard hasTracks else { return }
+                    if isExpanded { expandedJobs.remove(j.id) } else { expandedJobs.insert(j.id) }
+                }
+                actions(j)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            actions(j)
+            if hasTracks && isExpanded {
+                Divider().padding(.leading, 26)
+                VStack(spacing: 0) {
+                    ForEach(Array(tracks.enumerated()), id: \.element.id) { idx, track in
+                        if idx > 0 { Divider().padding(.leading, 26) }
+                        trackRow(job: j, track: track)
+                    }
+                }
+                .padding(.leading, 26)
+            }
         }
         .padding(.vertical, CU.Space.s)
         .accessibilityElement(children: .contain)
+    }
+
+    private func trackRow(job: Acquisition, track: TrackProgress) -> some View {
+        HStack(spacing: CU.Space.m) {
+            Text(track.trackNumber.isEmpty ? "•" : track.trackNumber)
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(CU.textSecondary)
+                .frame(width: 24, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(track.title).cuRole(CU.Font.callout).foregroundStyle(CU.text).lineLimit(1)
+                    if track.altPeer {
+                        Text("peer: \(track.peer)")
+                            .font(.system(size: 11))
+                            .foregroundStyle(CU.textSecondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Color.secondary.opacity(0.14), in: Capsule())
+                    }
+                }
+                HStack(spacing: 6) {
+                    ProgressView(value: min(max(track.percent / 100.0, 0), 1))
+                        .frame(width: 96)
+                    Text("\(Int(track.percent))%")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(CU.textSecondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            trackStateLabel(track)
+                .frame(width: 150, alignment: .leading)
+
+            Text(track.state == "done" ? "—" : formatSpeed(track.speedBytesPerSecond))
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(track.state == "slow" ? Color.orange : CU.textSecondary)
+                .frame(width: 74, alignment: .trailing)
+
+            HStack(spacing: 6) {
+                if track.state != "done" && track.state != "skipped" {
+                    Button("Swap Source") {
+                        swapSheetTarget = (job, track)
+                        swapCandidates = []
+                        loadingCandidates = true
+                        Task {
+                            swapCandidates = await acq.trackCandidates(for: job, trackId: track.id)
+                            loadingCandidates = false
+                        }
+                    }
+                    .buttonStyle(CapsuleButtonStyle(small: true, outlined: true))
+                    if track.state == "failed" {
+                        Button("Retry") { Task { await acq.retryTrack(job, trackId: track.id) } }
+                            .buttonStyle(CapsuleButtonStyle(small: true))
+                    }
+                    Button("Skip") { Task { await acq.skipTrack(job, trackId: track.id) } }
+                        .buttonStyle(CapsuleButtonStyle(small: true, outlined: true))
+                } else {
+                    Text(track.state == "done" ? "Ready" : "Skipped")
+                        .cuRole(CU.Font.callout)
+                        .foregroundStyle(CU.textSecondary)
+                }
+            }
+            .frame(width: 180, alignment: .trailing)
+        }
+        .padding(.vertical, 6)
+    }
+
+    @ViewBuilder private func trackStateLabel(_ track: TrackProgress) -> some View {
+        switch track.state {
+        case "done":
+            Label("Done", systemImage: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(CU.success)
+        case "slow":
+            let suffix = track.autoSwitchInSeconds.map { " · \($0)s" } ?? ""
+            Label("Slow\(suffix)", systemImage: "exclamationmark.triangle.fill").font(.system(size: 12)).foregroundStyle(Color.orange)
+        case "queued":
+            Label("Queued", systemImage: "clock").font(.system(size: 12)).foregroundStyle(Color.orange)
+        case "failed":
+            Label("Failed", systemImage: "xmark.circle.fill").font(.system(size: 12)).foregroundStyle(Color.red)
+        case "skipped":
+            Label("Skipped", systemImage: "minus.circle").font(.system(size: 12)).foregroundStyle(CU.textSecondary)
+        default:
+            Label("Downloading", systemImage: "arrow.down.circle").font(.system(size: 12)).foregroundStyle(Color.accentColor)
+        }
+    }
+
+    private func swapSourceSheet(job: Acquisition, track: TrackProgress) -> some View {
+        VStack(alignment: .leading, spacing: CU.Space.m) {
+            Text("Swap source for \"\(track.title)\"").cuRole(CU.Font.headline)
+            Text("Cancels this track on \(track.peer) and downloads it from another peer. Other tracks keep going.")
+                .cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
+            Button("Auto-pick best available peer") {
+                swapSheetTarget = nil
+                Task { await acq.swapTrackSource(job, trackId: track.id, candidate: nil) }
+            }
+            .buttonStyle(CapsuleButtonStyle(primary: true, small: false))
+            Divider()
+            if loadingCandidates {
+                Text("Loading alternate peers…").cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
+            } else if swapCandidates.isEmpty {
+                Text("No alternate peers cached for this track yet.").cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
+            } else {
+                ForEach(swapCandidates) { cand in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(cand.username).cuRole(CU.Font.callout).foregroundStyle(CU.text)
+                            Text("\(cand.hasFreeUploadSlot ? "Free slot" : "Busy") · Queue: \(cand.queueLength)")
+                                .font(.system(size: 11)).foregroundStyle(CU.textSecondary)
+                        }
+                        Spacer()
+                        Text(formatSpeed(Double(cand.uploadSpeed)))
+                            .font(.system(size: 12, design: .monospaced)).foregroundStyle(CU.textSecondary)
+                        Button("Use") {
+                            swapSheetTarget = nil
+                            Task { await acq.swapTrackSource(job, trackId: track.id, candidate: cand) }
+                        }
+                        .buttonStyle(CapsuleButtonStyle(small: true))
+                    }
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Close") { swapSheetTarget = nil }.buttonStyle(CapsuleButtonStyle(small: true, outlined: true))
+            }
+        }
+        .padding(CU.Space.l)
+        .frame(minWidth: 420)
+    }
+
+    private func formatSpeed(_ bps: Double) -> String {
+        if bps <= 0 { return "0 KB/s" }
+        let kbps = bps / 1024.0
+        if kbps >= 1024.0 { return String(format: "%.1f MB/s", kbps / 1024.0) }
+        return "\(Int(kbps)) KB/s"
     }
 
     /// The state in words under the tracker: the progress line while moving, the arrival line when in the library.
