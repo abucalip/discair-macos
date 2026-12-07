@@ -249,18 +249,23 @@ struct CupertinoWindow: View {
         let panelWidth = Self.trailingPanelWidth(for: state)
         let sidebarReduction = CU.Shell.sidebarReduction(compact: state.sidebarCompact)
         let artwork = CupertinoArtworkSlot(state: state)
+        let hasHero = [.artist, .album, .genre].contains(state.screen)
         return VStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
                 // Opaque content; flows under the floating sidebar and toolbar (content is never glass).
                 content
-                    .padding(.trailing, state.screen != .artist && state.screen != .album ? panelWidth : 0)
+                    .padding(.trailing, hasHero ? 0 : panelWidth)
                     .padding(.leading, CU.Shell.contentLeading - sidebarReduction)
-                    .padding(.top, state.screen == .artist || state.screen == .album ? CupertinoArtistLayout.compactHeight : CU.Shell.contentTop)
+                    .padding(.top, hasHero ? CupertinoArtistLayout.compactHeight : CU.Shell.contentTop)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .background(CU.content)
 
                 if state.screen == .artist { CupertinoArtistBanner(state: state, heroScroll: heroScroll) }
                 if state.screen == .album { CupertinoAlbumBanner(state: state, heroScroll: heroScroll) }   // under the sidebar and toolbar
+
+                if state.screen == .genre, let genre = state.selectedGenre, let model = state.genreModel {
+                    CupertinoGenreBanner(state: state, genre: genre, model: model, heroScroll: heroScroll)
+                }
 
                 CupertinoSidebar(state: state)
                     .padding(.bottom, artwork.sidebarClearance)
@@ -326,6 +331,11 @@ struct CupertinoWindow: View {
         case .album: CupertinoAlbum(state: state, heroScroll: heroScroll)
         case .queue, .albums, .library, .artists, .recent: CupertinoLibraryHub(state: state)
         case .artist: CupertinoArtist(state: state, heroScroll: heroScroll)
+        case .genre:
+            if let genre = state.selectedGenre, let model = state.genreModel {
+                CupertinoGenre(state: state, genre: genre, model: model, heroScroll: heroScroll)
+                    .id(genre.tag)
+            }
         case .settings: CupertinoSettings(state: state)
         case .downloads: CupertinoDownloads(state: state)
         case .mixes: CupertinoMixes(state: state)
@@ -354,7 +364,7 @@ struct CupertinoSidebar: View {
     private var selected: String {
         switch state.screen {
         case .home: "Home"
-        case .queue, .library, .albums, .artists, .recent, .artist, .album: "Library"
+        case .queue, .library, .albums, .artists, .recent, .artist, .album, .genre: "Library"
         case .settings, .equalizer: "Settings"
         case .downloads: "Downloads"
         case .discover: "New"

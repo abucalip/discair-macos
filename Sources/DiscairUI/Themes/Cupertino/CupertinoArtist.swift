@@ -28,12 +28,12 @@ enum CupertinoArtistLayout {
     static let fade: CGFloat = 40
 
     /// Clamps scroll travel to the hero collapse range so scrolling past `span` stops emitting state updates.
-    static func clampedOffset(contentOffsetY: CGFloat, topInset: CGFloat) -> CGFloat {
+    static func clampedOffset(contentOffsetY: CGFloat, topInset: CGFloat, span: CGFloat = span) -> CGFloat {
         min(max(0, contentOffsetY + topInset), span)
     }
 
     /// The hero follows the scroll offset directly (no timer, no repeating animation). With Reduce Motion it snaps between the two heights.
-    static func progress(offset: CGFloat, reduceMotion: Bool) -> CGFloat {
+    static func progress(offset: CGFloat, reduceMotion: Bool, span: CGFloat = span) -> CGFloat {
         let p = min(max(offset / span, 0), 1)
         return reduceMotion ? (p > 0.5 ? 1 : 0) : p
     }
@@ -59,9 +59,10 @@ extension View {
         }
     }
     /// Reports how far the scroll view has moved down from its resting position, clamped to the hero collapse range.
-    func reportsHeroOffset(_ offset: Binding<CGFloat>, scrollState: HeroScrollState? = nil) -> some View {
+    func reportsHeroOffset(_ offset: Binding<CGFloat>, scrollState: HeroScrollState? = nil,
+                           span: CGFloat = CupertinoArtistLayout.span) -> some View {
         onScrollGeometryChange(for: CGFloat.self) {
-            CupertinoArtistLayout.clampedOffset(contentOffsetY: $0.contentOffset.y, topInset: $0.contentInsets.top)
+            CupertinoArtistLayout.clampedOffset(contentOffsetY: $0.contentOffset.y, topInset: $0.contentInsets.top, span: span)
         } action: { _, v in
             if let scrollState {
                 if scrollState.offset != v { scrollState.offset = v }

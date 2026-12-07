@@ -66,13 +66,21 @@ struct CupertinoLibraryGenres: View {
                     let shown = genres.filter { LibrarySearch.matches([$0.name], query: query) }
                     if shown.isEmpty { Text("No genres match.") }
                     ForEach(shown, id: \.tag) { genre in
-                        HStack {
-                            Text(genre.name)
-                            Spacer()
-                            Text("\(genre.albumCount.formatted()) albums · \(genre.songCount.formatted()) songs")
-                                .foregroundStyle(CU.textSecondary)
+                        Button { state.open(genre: genre) } label: {
+                            HStack {
+                                Text(genre.name)
+                                Spacer()
+                                Text("\(genre.albumCount.formatted()) albums · \(genre.songCount.formatted()) songs")
+                                    .foregroundStyle(CU.textSecondary)
+                                Image(systemName: "chevron.right")
+                                    .font(CU.Font.caption.font)
+                                    .foregroundStyle(CU.textTertiary)
+                                    .accessibilityHidden(true)
+                            }
+                            .padding(.vertical, 5)
+                            .contentShape(Rectangle())
                         }
-                        .padding(.vertical, 5)
+                        .buttonStyle(.plain)
                     }
                 }
             }

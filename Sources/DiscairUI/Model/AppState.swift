@@ -7,7 +7,7 @@ import SwiftUI
 
 /// The six screens every theme must provide (contract section 9, M3 mockups).
 public enum Screen: String, CaseIterable, Sendable {
-    case home, album, nowPlaying, queue, library, artist
+    case home, album, nowPlaying, queue, library, artist, genre
     /// Profiles, logins and the connection (M5; no mockup exists, each theme draws it in its own language).
     case settings
     /// The Albums grid on its own (the queue screen shows the same grid under the Up Next inspector).
@@ -169,7 +169,12 @@ public final class AppState {
     public let cache: CacheModel
     /// The optional SMB mount of the music folder (Settings; off by default).
     public let share: ShareModel
-    public var selectedArtist: ArtistItem = ArtistItem(id: 0, name: "Talk Talk", albumCount: 5)
+    public var selectedArtist: ArtistItem = ArtistItem(id: 0, name: "Talk Talk", albumCount: 5) {
+        didSet { selectedArtistOwnership = nil }
+    }
+    private var selectedArtistOwnership: Bool?
+    private(set) var selectedGenre: LibraryGenre?
+    private(set) var genreModel: GenreModel?
     /// Cupertino's Up Next inspector. It sits over whatever screen is showing, so opening it never changes the screen.
     public var queueOpen = false
     /// The Library page's tab, and the text in its search field (it stays when the tab changes).
@@ -1005,8 +1010,28 @@ public final class AppState {
     }
 
     public func open(artist: ArtistItem) {
+        open(artist: artist, owned: nil)
+    }
+
+    func open(artist: ArtistItem, owned: Bool?) {
         if screen != .artist { artistBack = Self.listScreen(screen) }
-        selectedArtist = artist; screen = .artist
+        selectedArtist = artist
+        selectedArtistOwnership = owned
+        screen = .artist
+    }
+
+    func open(genre: LibraryGenre) {
+        selectedGenre = genre
+        genreModel = GenreModel { [weak self] tag in
+            guard let client = self?.libraryBrowse.client else { throw DiscairError.serverUnreachable }
+            return try await client.genre(tag: tag)
+        }
+        screen = .genre
+    }
+
+    func closeGenre() {
+        libraryTab = .genres
+        screen = .library
     }
 
     func closeArtist() {
@@ -1127,6 +1152,7 @@ public final class AppState {
         case .queue: "Queue"
         case .library: "Library"
         case .artist: "Artist"
+        case .genre: "Genre"
         case .settings: "Settings"
         case .albums: "Albums"
         case .downloads: "Downloads"
@@ -1148,7 +1174,10 @@ public final class AppState {
     }
 
     /// True when the artist on screen is one the library does not hold (reached from a similar-artists row).
-    public var selectedArtistIsUnowned: Bool { library.isLive && library.artist(named: selectedArtist.name) == nil }
+    public var selectedArtistIsUnowned: Bool {
+        if let selectedArtistOwnership { return !selectedArtistOwnership }
+        return library.isLive && library.artist(named: selectedArtist.name) == nil
+    }
 
     /// The albums the artist page lists: the library's own, or for an artist it lacks, the Librarian's list.
     public var shownArtistAlbums: [AlbumItem] {
