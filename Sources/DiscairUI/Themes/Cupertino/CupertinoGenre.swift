@@ -306,7 +306,8 @@ private struct GenreAlbumTile: View {
 struct GenreArtwork: View {
     let name: String
     let coverID: String?
-    let pixels: Int
+    var pixels = 300
+    var size: OwnedArtworkSize?
 
     var body: some View {
         let hue = LibraryModel.hue(for: name) / 360
@@ -316,7 +317,7 @@ struct GenreArtwork: View {
             .overlay {
                 if let coverID, let url = genreArtworkURL(coverID) {
                     ArtworkImage(album: AlbumItem(id: 0, title: name, artist: "", year: 0, genre: "", format: "",
-                                                  owned: true, hue: 0, ownedArtworkURL: url), px: pixels)
+                                                  owned: true, hue: 0, ownedArtworkURL: url), px: pixels, ownedSize: size)
                 }
             }
             .clipped()

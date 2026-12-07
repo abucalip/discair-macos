@@ -70,7 +70,7 @@ struct GenreHeroTile: View {
                         HStack(spacing: 0) {
                             ForEach(0..<columns, id: \.self) { column in
                                 GenreArtwork(name: genre.name, coverID: covers[(row * columns + column) % covers.count],
-                                             pixels: rank == 1 ? 400 : 128)
+                                             size: rank == 1 ? .display : .thumb)
                                     .frame(width: geometry.size.width / CGFloat(columns),
                                            height: geometry.size.height / CGFloat(columns))
                             }
@@ -132,7 +132,7 @@ struct GenreListRow: View {
         let shape = RoundedRectangle(cornerRadius: CUSegmentedSpec.chipRadius, style: .continuous)
         return HStack(spacing: -CU.Space.s) {
             ForEach(0..<max(1, min(3, genre.coverIDs.count)), id: \.self) { index in
-                GenreArtwork(name: genre.name, coverID: genre.coverIDs.isEmpty ? nil : genre.coverIDs[index], pixels: 128)
+                GenreArtwork(name: genre.name, coverID: genre.coverIDs.isEmpty ? nil : genre.coverIDs[index], size: .thumb)
                     .frame(width: 28, height: 28)
                     .clipShape(shape)
                     .overlay { shape.strokeBorder(CU.content, lineWidth: 2) }

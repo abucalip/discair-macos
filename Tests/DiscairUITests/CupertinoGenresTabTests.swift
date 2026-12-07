@@ -33,10 +33,10 @@ struct CupertinoGenresTabTests {
         store.configure(librarian: client)
         for genre in genres {
             for id in genre.coverIDs {
-                let image = await store.ownedCover(albumID: id, px: 128)
+                let image = await store.ownedCover(albumID: id, px: 300, size: .thumb)
                 #expect(image != nil)
                 if genre.tag == "jazz" {
-                    let image = await store.ownedCover(albumID: id, px: 400)
+                    let image = await store.ownedCover(albumID: id, px: 300, size: .display)
                     #expect(image != nil)
                 }
             }
@@ -81,7 +81,7 @@ private struct GenresArtworkTransport: HTTPTransport {
             return (Data("{}".utf8), try response(url, type: "application/json"))
         }
         #expect(url.path.hasPrefix("/api/owned/artwork/"))
-        #expect(url.query == "size=128" || url.query == "size=400")
+        #expect(url.query == "size=thumb" || url.query == "size=display")
         return (try #require(images[url.lastPathComponent]), try response(url, type: "image/png"))
     }
 

@@ -101,8 +101,8 @@ public final class ArtworkStore {
 
     /// An owned album's cover as the Librarian resolves it: the owner's pick, or the best front when the library has no cover or a
     /// small one. nil when the server has nothing better (404) or cannot be reached.
-    public func ownedCover(albumID: String, px: Int) async -> NSImage? {
-        let key = ownedCoverKey(albumID, px: px)
+    public func ownedCover(albumID: String, px: Int, size: OwnedArtworkSize? = nil) async -> NSImage? {
+        let key = ownedCoverKey(albumID, px: px, size: size)
         if let hit = cache.object(forKey: key as NSString) { return hit }
         guard !isBlocked(key), let librarian else { return nil }
         let connection = generation
@@ -113,7 +113,7 @@ public final class ArtworkStore {
         } else {
             load = AlbumLoad(task: Task { [weak self] in
                 do {
-                    let got = try await librarian.ownedCover(albumID: albumID, px: px)
+                    let got = try await librarian.ownedCover(albumID: albumID, px: px, size: size)
                     guard let self, self.generation == connection, !Task.isCancelled else { return nil }
                     guard !got.isPDF, let image = NSImage(data: got.data) else { self.block(key); return nil }
                     self.cache.setObject(image, forKey: key as NSString)
@@ -132,8 +132,8 @@ public final class ArtworkStore {
         return connection == generation ? result : nil
     }
 
-    private func ownedCoverKey(_ id: String, px: Int) -> String {
-        "owned|\(id)|\(choices[id] ?? 0)|\(px)"
+    private func ownedCoverKey(_ id: String, px: Int, size: OwnedArtworkSize?) -> String {
+        "owned|\(id)|\(choices[id] ?? 0)|\(size?.rawValue ?? String(px))"
     }
 
     private static func lookupCacheKey(artist: String, album: String, rgid: String?) -> String {
@@ -164,10 +164,10 @@ public final class ArtworkStore {
     }
 
     /// Synchronously returns an already-cached cover image from memory, avoiding blank flashes and async hops while scrolling.
-    func cachedCover(for album: AlbumItem, px: Int) -> NSImage? {
+    func cachedCover(for album: AlbumItem, px: Int, size: OwnedArtworkSize? = nil) -> NSImage? {
         if let url = album.ownedArtworkURL {
             guard let id = Self.ownedArtworkID(url) else { return nil }
-            return cache.object(forKey: ownedCoverKey(id, px: px) as NSString)
+            return cache.object(forKey: ownedCoverKey(id, px: px, size: size) as NSString)
         }
         if album.owned {
             let id = album.remoteID.flatMap { $0.isEmpty ? nil : $0 }
@@ -514,6 +514,7 @@ extension EnvironmentValues {
 struct ArtworkImage: View {
     let album: AlbumItem
     var px = 300
+    var ownedSize: OwnedArtworkSize?
     @Environment(\.artwork) private var store
     @State private var image: NSImage?
 
@@ -522,21 +523,21 @@ struct ArtworkImage: View {
     private var artworkKey: String { album.ownedArtworkURL?.absoluteString ?? album.coverArt ?? album.remoteID ?? "" }
 
     var body: some View {
-        let shown = image ?? store?.cachedCover(for: album, px: px)
+        let shown = image ?? store?.cachedCover(for: album, px: px, size: ownedSize)
         // A real (clear) view carries the task: a bare `Group` that is empty until the image arrives never starts it when
         // the view stands alone, which left the blurred backdrops without their artwork.
         Color.clear
             .overlay { if let shown { Image(nsImage: shown).resizable().scaledToFill().allowsHitTesting(false) } }
             .clipped()
-            .task(id: "\(artworkKey)@\(px)|\(album.owned ? "" : album.artist + "|" + album.title + "|" + (album.releaseGroupMBID ?? ""))|\(store?.generation ?? 0)|\(pick ?? 0)") {
+            .task(id: "\(artworkKey)@\(ownedSize?.rawValue ?? String(px))|\(album.owned ? "" : album.artist + "|" + album.title + "|" + (album.releaseGroupMBID ?? ""))|\(store?.generation ?? 0)|\(pick ?? 0)") {
             guard let store else { image = nil; return }
-            if let hit = store.cachedCover(for: album, px: px) {
+            if let hit = store.cachedCover(for: album, px: px, size: ownedSize) {
                 image = hit
                 return
             }
             image = nil
             if album.ownedArtworkURL != nil {
-                if let ownedArtworkID { image = await store.ownedCover(albumID: ownedArtworkID, px: px) }
+                if let ownedArtworkID { image = await store.ownedCover(albumID: ownedArtworkID, px: px, size: ownedSize) }
             } else if album.owned {
                 // The owner's pick wins on every screen, and a missing or small cover falls back to the best front (never an artist photo).
                 image = await store.libraryCover(albumID: album.remoteID, coverArt: album.coverArt, px: px)
