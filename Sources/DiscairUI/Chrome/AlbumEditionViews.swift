@@ -32,6 +32,10 @@ enum AlbumEditionFormatter {
 /// Edition verification details, attributed pressing facts, and linked musical works for the album Details tab.
 struct AlbumEditionSection: View {
     let edition: EditionIdentity
+    var fetchWork: ((String) async throws -> WorkPage)? = nil
+    var onOpenGenre: ((LibraryGenre) -> Void)? = nil
+
+    @State private var selectedWork: MusicWork?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -64,6 +68,11 @@ struct AlbumEditionSection: View {
         .padding(.top, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
+        .sheet(item: $selectedWork) { work in
+            if let fetchWork {
+                WorkDetailSheet(work: work, fetchWork: fetchWork, onOpenGenre: onOpenGenre)
+            }
+        }
     }
 
     @ViewBuilder private var confirmedFieldsView: some View {
@@ -127,7 +136,13 @@ struct AlbumEditionSection: View {
             ForEach(edition.distinctWorks) { work in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
-                        if let url = work.sourceURL {
+                        if fetchWork != nil, !work.mbid.isEmpty {
+                            Button(work.title ?? work.mbid) {
+                                selectedWork = work
+                            }
+                            .buttonStyle(.link)
+                            .font(CU.Font.body.weighted(.semibold))
+                        } else if let url = work.sourceURL {
                             Link(work.title ?? work.mbid, destination: url)
                                 .font(CU.Font.body.weighted(.semibold))
                         } else {

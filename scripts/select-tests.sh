@@ -41,7 +41,7 @@ while IFS= read -r f; do
       add RadioStations ;;
     Sources/DiscairUI/Model/RadioExploreModel.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoRadioExplore.swift|Tests/DiscairUITests/RadioExplore*Tests.swift)
       add RadioExplore ;;
-    Sources/DiscairLibrarian/ArtistEditionIdentity.swift|Sources/DiscairUI/Chrome/ArtistIdentityViews.swift|Sources/DiscairUI/Chrome/AlbumEditionViews.swift|Tests/DiscairLibrarianTests/ArtistEditionIdentityTests.swift|Tests/DiscairUITests/ArtistEditionIdentityUITests.swift)
+    Sources/DiscairLibrarian/ArtistEditionIdentity.swift|Sources/DiscairLibrarian/WorkPage.swift|Sources/DiscairUI/Chrome/ArtistIdentityViews.swift|Sources/DiscairUI/Chrome/AlbumEditionViews.swift|Sources/DiscairUI/Chrome/WorkDetailSheet.swift|Tests/DiscairLibrarianTests/ArtistEditionIdentityTests.swift|Tests/DiscairLibrarianTests/WorkPageTests.swift|Tests/DiscairUITests/ArtistEditionIdentityUITests.swift)
       add ArtistEditionIdentity ;;
     Sources/DiscairLibrarian/RuntimeDiagnostics.swift|Sources/DiscairUI/Model/WorkerDiagnosticsModel.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoWorkerDiagnostics.swift|Tests/DiscairLibrarianTests/RuntimeDiagnosticsTests.swift|Tests/DiscairUITests/WorkerDiagnosticsModelTests.swift)
       add WorkerDiagnostics ;;
@@ -99,7 +99,7 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
     *" RadioExplore "*) regex="$regex${regex:+|}RadioExploreModelTests|RadioExploreUITests|RadioExplorePlaybackTests|RadioExploreClientTests" ;;
   esac
   case "$picked" in
-    *" ArtistEditionIdentity "*) regex="$regex${regex:+|}ArtistEditionIdentityTests|ArtistEditionIdentityUITests" ;;
+    *" ArtistEditionIdentity "*) regex="$regex${regex:+|}ArtistEditionIdentityTests|WorkPageTests|ArtistEditionIdentityUITests" ;;
   esac
   case "$picked" in
     *" WorkerDiagnostics "*) regex="$regex${regex:+|}RuntimeDiagnosticsTests|WorkerDiagnosticsModelTests" ;;
