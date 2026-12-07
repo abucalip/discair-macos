@@ -361,6 +361,12 @@ extension LibrarianClient {
         if let failure = failurePublic(http, data) { throw failure }
     }
 
+    public func ownedArtistPortrait(id: String) async throws -> Data {
+        let (data, http) = try await authedSendPublic("GET", "api/library/artists/\(Self.enc(id))/portrait", body: nil)
+        if let failure = failurePublic(http, data) { throw failure }
+        return data
+    }
+
     /// `GET /api/owned/artwork/{album_id}?size=`: the library cover as the server resolves it, so the owner's pick, or the best
     /// front when the library has no cover or only a small one. Throws on 404.
     public func ownedCover(albumID: String, px: Int, size: OwnedArtworkSize? = nil) async throws -> ArtworkImageData {

@@ -22,6 +22,16 @@ struct LibrarianClientArtistInsightsTests {
         #expect(result.rediscover.first?.allTimeCount == 2)
     }
 
+    @Test func fetchesOwnedPortraitByArtistID() async throws {
+        let bytes = Data([1, 2, 3])
+        let transport = MockTransport { _, _ in (200, bytes) }
+        let result = try await LibrarianClientTests().client(transport).ownedArtistPortrait(id: "ar-1")
+
+        #expect(result == bytes)
+        #expect(transport.sent.first?.httpMethod == "GET")
+        #expect(transport.sent.first?.url?.path == "/api/library/artists/ar-1/portrait")
+    }
+
     @Test func acceptsEmptyInsights() async throws {
         let transport = MockTransport { _, _ in
             (200, Data(#"{"recent":[],"rediscover":[],"data_version":null}"#.utf8))

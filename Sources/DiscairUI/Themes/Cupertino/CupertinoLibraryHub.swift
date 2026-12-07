@@ -26,7 +26,7 @@ struct CupertinoLibraryHub: View {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let tab = state.libraryTab
         let usesBrowse = state.libraryBrowse.client != nil && tab != .overview
-        let request = searchRequest(query: usesBrowse || tab == .genres ? "" : text, tab: tab)
+        let request = searchRequest(query: usesBrowse || tab == .genres || tab == .artists ? "" : text, tab: tab)
         let appliedQuery = !text.isEmpty && matches?.tab == tab ? matches?.query ?? "" : ""
         let filtered = text.isEmpty ? nil : (matches?.tab == tab ? matches?.rows ?? LibrarySearchResults() : LibrarySearchResults())
         let remoteQuery = tab == .overview ? text : ""
@@ -52,7 +52,7 @@ struct CupertinoLibraryHub: View {
             Group {
                 switch tab {
                 case .overview: overview
-                case .artists: CupertinoArtistsIndex(state: state, query: usesBrowse ? text : "", showHeader: false, filtered: filtered?.artists)
+                case .artists: CupertinoLibraryArtists(state: state, query: text)
                 case .albums: CupertinoAlbumsGrid(state: state, query: usesBrowse ? text : appliedQuery, showHeader: false, filtered: filtered?.albums)
                 case .songs: CupertinoLibrary(state: state, query: usesBrowse ? text : appliedQuery, embedded: true, filtered: filtered?.songs)
                 case .genres: CupertinoLibraryGenres(state: state, query: text)

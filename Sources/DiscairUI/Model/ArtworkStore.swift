@@ -3,6 +3,7 @@ import DiscairAudio
 import DiscairCore
 import DiscairLibrarian
 import DiscairNavidrome
+import ImageIO
 import Observation
 import SwiftUI
 
@@ -70,7 +71,7 @@ public final class ArtworkStore {
         albumCache.removeAllObjects()
         indexes.removeAll()
         releaseGroups.removeAll()
-        for k in failed.keys where k.hasPrefix("lookup|") || k.hasPrefix("owned|") { failed[k] = nil }
+        for k in failed.keys where k.hasPrefix("lookup|") || k.hasPrefix("owned|") || k.hasPrefix("portrait|") { failed[k] = nil }
         choices = [:]
         generation += 1
         if let librarian { let connection = generation; Task { [weak self] in await self?.loadChoices(librarian, connection: connection) } }
@@ -103,6 +104,26 @@ public final class ArtworkStore {
     /// small one. nil when the server has nothing better (404) or cannot be reached.
     public func ownedCover(albumID: String, px: Int, size: OwnedArtworkSize? = nil) async -> NSImage? {
         let key = ownedCoverKey(albumID, px: px, size: size)
+        return await browseImage(key: key) { librarian in
+            let got = try await librarian.ownedCover(albumID: albumID, px: px, size: size)
+            return got.isPDF ? nil : NSImage(data: got.data)
+        }
+    }
+
+    func ownedArtistPortrait(id: String) async -> NSImage? {
+        await browseImage(key: "portrait|\(id)|\(generation)") { librarian in
+            let data = try await librarian.ownedArtistPortrait(id: id)
+            guard !Task.isCancelled, let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 224,
+                  ] as CFDictionary) else { return nil }
+            return NSImage(cgImage: thumbnail, size: .zero)
+        }
+    }
+
+    private func browseImage(key: String, fetch: @escaping (LibrarianClient) async throws -> NSImage?) async -> NSImage? {
         if let hit = cache.object(forKey: key as NSString) { return hit }
         guard !isBlocked(key), let librarian else { return nil }
         let connection = generation
@@ -113,9 +134,9 @@ public final class ArtworkStore {
         } else {
             load = AlbumLoad(task: Task { [weak self] in
                 do {
-                    let got = try await librarian.ownedCover(albumID: albumID, px: px, size: size)
+                    let image = try await fetch(librarian)
                     guard let self, self.generation == connection, !Task.isCancelled else { return nil }
-                    guard !got.isPDF, let image = NSImage(data: got.data) else { self.block(key); return nil }
+                    guard let image else { self.block(key); return nil }
                     self.cache.setObject(image, forKey: key as NSString)
                     return image
                 } catch DiscairError.server(let status, _) where status == 404 {
