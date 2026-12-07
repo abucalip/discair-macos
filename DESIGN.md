@@ -628,6 +628,14 @@ Internet radio on the Mac, built from the owner's choices. Mockups (the spec): [
 
 The ⌘K palette lists "In your library" first (owned artists, albums, songs), then "Not in your library" (the Librarian's missing albums and its search results), then pages. It adds the second section, "Not in your library" (`PaletteCommand.notInLibrary`), filled from `LibrarianClient.searchCatalog` (`GET /api/search?scope=all&types=artist,album,song`, `owned: false` rows only). Artists open, albums open or Get, songs open their album; nothing offers Play. Rows the library already lists are dropped. The Library search stays owned-only. **Tests run (filtered):** `CatalogSearchTests|CommandPaletteTests`. **Not verified:** not opened in a running app against a live server.
 
+## Cupertino Genres tab and Genre page
+
+Built from the [Genres mockups](https://github.com/abucalip/navi-librarian/blob/main/docs/design/macos-genres/mockups.html) for Day and Night.
+
+- **Library › Genres.** Up to five artwork mosaics rank genres by plays in the selected taste window. When the window has no matching library genres, “Biggest genres” ranks by album count. The filter hides the mosaics and narrows the list. A–Z offers letter jumps, and unusual tags sit in the collapsed “Other tags” disclosure. Tiles and rows open the Genre page. The tile’s hover play button shuffles owned tracks.
+- **Genre page.** A shrinking owned-cover mosaic leads into Top artists and a sortable album grid. Play and Shuffle queue owned tracks. “See all” expands the artists in place, and the album filter switches between In library and All. Unowned entries use dimmed placeholders and a “Not in library” label.
+- **Mockup differences.** The period labels are Recent, Mid and All time. The page omits the description, related-genre chips, breadcrumb and Radio. Librarian supplies the artwork used at runtime.
+
 ## Cupertino segmented control (D4.1, 2026-11-19)
 
 One neutral `CUSegmented` is used for every tab-like choice (`Themes/Cupertino/CupertinoKit.swift`): track `bg.fill` (or `bg.fill.onPanel`), radius 8, 2 pt padding, 24 pt segments (28 in a control bar). The selected chip is `content` — white on the grey track by Day, near black on the dark track by Night — with a `text` semibold label; unselected labels are `text.secondary` medium. Day keeps the hairline drop shadow; Night adds a 1 pt `separator` hairline because a shadow cannot read on near black. Selection is the chip and the weight, never colour: the accent is only the page's one main action. The system `Picker(.segmented)` is gone from Timeline, Atlas and the classic Connections control. Radio's tag chips remain a separate pill style (selected `text` ground with a `content` label, unselected `bg.fill` with `text.secondary`), documented under "Radio, S2-1 item 7" above.
