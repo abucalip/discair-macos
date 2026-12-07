@@ -118,7 +118,12 @@ struct CupertinoGenre: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CU.Space.l) {
                 Color.clear.frame(height: GenreLayout.span)
-                if model.page != nil {
+                if let page = model.page {
+                    if let maqam = page.capabilities.maqamInfo {
+                        MaqamKnowledgeCard(maqam: maqam) { neighbor in
+                            state.open(genre: LibraryGenre(name: neighbor.name, tag: neighbor.genreTag))
+                        }
+                    }
                     if !model.artists.isEmpty { artists }
                     albums
                 } else if model.phase == .failed {
@@ -237,6 +242,101 @@ struct CupertinoGenre: View {
 
     private func heading(_ title: String) -> some View {
         Text(title).font(CU.Font.title2.font).tracking(CU.Font.title2.tracking).accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct MaqamKnowledgeCard: View {
+    let maqam: GenrePage.MaqamInfo
+    let onSelectNeighbor: (GenrePage.MaqamInfo.ModulationNeighbor) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CU.Space.m) {
+            HStack(alignment: .firstTextBaseline, spacing: CU.Space.s) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(maqam.name)
+                        .font(CU.Font.title2.font)
+                        .foregroundStyle(CU.text)
+                    if let ar = maqam.nameAr, !ar.isEmpty {
+                        Text(ar)
+                            .font(CU.Font.headline.font)
+                            .foregroundStyle(CU.textSecondary)
+                    }
+                }
+                Spacer()
+                if let raw = maqam.url, let link = URL(string: raw) {
+                    Link("DiArMaqAr", destination: link)
+                        .font(CU.Font.caption.font)
+                        .foregroundStyle(CU.accent)
+                }
+            }
+
+            if let tuning = maqam.tuningSystem {
+                HStack(spacing: CU.Space.s) {
+                    Text("Tuning:").font(CU.Font.caption.font).foregroundStyle(CU.textSecondary)
+                    Text(tuning.name).font(CU.Font.caption.font).foregroundStyle(CU.text)
+                    if let note = maqam.startingNote, !note.isEmpty {
+                        Text("· \(note)").font(CU.Font.caption.font).foregroundStyle(CU.textSecondary)
+                    }
+                }
+            }
+
+            if !maqam.ascendingAjnas.isEmpty || !maqam.descendingAjnas.isEmpty {
+                VStack(alignment: .leading, spacing: CU.Space.xs) {
+                    if !maqam.ascendingAjnas.isEmpty {
+                        ajnasRow(label: "Ascending ajnās", items: maqam.ascendingAjnas)
+                    }
+                    if !maqam.descendingAjnas.isEmpty {
+                        ajnasRow(label: "Descending ajnās", items: maqam.descendingAjnas)
+                    }
+                }
+            }
+
+            if !maqam.modulationNeighbors.isEmpty {
+                VStack(alignment: .leading, spacing: CU.Space.xs) {
+                    Text("Modulation neighbors")
+                        .font(CU.Font.caption.font)
+                        .foregroundStyle(CU.textSecondary)
+                    ScrollView(.horizontal) {
+                        HStack(spacing: CU.Space.xs) {
+                            ForEach(maqam.modulationNeighbors) { neighbor in
+                                Button {
+                                    onSelectNeighbor(neighbor)
+                                } label: {
+                                    Text(neighbor.name)
+                                        .font(CU.Font.caption.font)
+                                        .foregroundStyle(CU.text)
+                                        .padding(.horizontal, CU.Space.s)
+                                        .padding(.vertical, 4)
+                                        .background(.quaternary, in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .scrollIndicators(.hidden)
+                }
+            }
+        }
+        .padding(CU.Space.m)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Maqām knowledge card for \(maqam.name)")
+    }
+
+    private func ajnasRow(label: String, items: [GenrePage.MaqamInfo.Jins]) -> some View {
+        HStack(spacing: CU.Space.xs) {
+            Text("\(label):")
+                .font(CU.Font.caption.font)
+                .foregroundStyle(CU.textSecondary)
+            ForEach(items) { jins in
+                Text(jins.name)
+                    .font(CU.Font.caption.font)
+                    .foregroundStyle(CU.text)
+                    .padding(.horizontal, CU.Space.xs)
+                    .padding(.vertical, 2)
+                    .background(.quaternary, in: Capsule())
+            }
+        }
     }
 }
 
