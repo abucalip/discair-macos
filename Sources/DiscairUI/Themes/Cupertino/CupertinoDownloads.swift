@@ -83,6 +83,7 @@ struct CupertinoDownloads: View {
         )) {
             if let target = swapSheetTarget {
                 swapSourceSheet(job: target.job, track: target.track)
+                    .tint(CU.accent)
             }
         }
     }
@@ -100,6 +101,7 @@ struct CupertinoDownloads: View {
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
+                .tint(CU.accent)
             }
             .padding(.vertical, 2)
         }
@@ -334,10 +336,10 @@ struct CupertinoDownloads: View {
     /// One action row. A failed row's Try again is the only primary on the page.
     private func actions(_ j: Acquisition) -> some View {
         VStack(alignment: .trailing, spacing: CU.Space.s) {
-            if acq.canRetry(j) { Button("Try again") { Task { await acq.retry(j) } }.buttonStyle(CapsuleButtonStyle(primary: true, small: true)) }
-            if acq.canSkip(j) { Button("Use next source") { Task { await acq.skipSource(j) } }.buttonStyle(CapsuleButtonStyle(small: true)) }
+            if acq.canRetry(j) { Button("Try again") { Task { await acq.retry(j) } }.buttonStyle(CapsuleButtonStyle(primary: true, small: true, fullWidth: true)) }
+            if acq.canSkip(j) { Button("Use next source") { Task { await acq.skipSource(j) } }.buttonStyle(CapsuleButtonStyle(small: true, fullWidth: true)) }
             if j.phase != .working || acq.canSkip(j) {
-                Button("Dismiss") { acq.dismiss(j) }.buttonStyle(CapsuleButtonStyle(small: true, outlined: true))
+                Button("Dismiss") { acq.dismiss(j) }.buttonStyle(CapsuleButtonStyle(small: true, outlined: true, fullWidth: true))
             }
         }
         .frame(width: Self.actionWidth, alignment: .trailing)

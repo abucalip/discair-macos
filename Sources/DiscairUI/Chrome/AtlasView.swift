@@ -173,7 +173,7 @@ struct AtlasInspector: View {
             HStack {
                 Text("Recordings (\(d.recordings.count), \(d.recordings.filter(\.owned).count) owned)").font(.system(size: 12, weight: .semibold))
                 Spacer()
-                Toggle("Discs", isOn: $a.showsDiscs).toggleStyle(.switch).controlSize(.mini)
+                Toggle("Discs", isOn: $a.showsDiscs).toggleStyle(.switch).tint(CU.accent).controlSize(.mini)
                     .accessibilityHint("Shows each album's disc image next to its recordings")
             }
             ForEach(d.recordings.prefix(12), id: \.recording.mbid) { r in

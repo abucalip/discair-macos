@@ -48,6 +48,7 @@ struct CupertinoStations: View {
             StationDetailsSheet(station: station, autoDetectedMetadata: autoDetected) { draft in
                 await state.editStation(station, draft: draft)
             }
+            .tint(CU.accent)
         }
         .alert("Delete station?", isPresented: Binding(
             get: { deletingStation != nil },
@@ -130,6 +131,7 @@ struct CupertinoStations: View {
         .accessibilityLabel("Add station")
         .sheet(isPresented: $addingStation) {
             StationDetailsSheet { draft in await state.addStation(draft) }
+                .tint(CU.accent)
         }
     }
 
@@ -377,6 +379,7 @@ struct CupertinoStations: View {
         }
         .sheet(item: $editingTags) { station in
             StationTagsSheet(station: station) { tags in Task { await model.setTags(station, to: tags) } }
+                .tint(CU.accent)
         }
     }
 

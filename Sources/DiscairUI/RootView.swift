@@ -31,11 +31,12 @@ public struct RootView: View {
         .background(SpaceBarPlayPause { [state] in state.player.togglePlayPause() })
         .overlay { PipelineDockView(state: state) { pipelineCardHeight = $0 } }
         .modifier(CommandPaletteOverlay(state: state))
-        .sheet(item: $state.sonicPath) { SonicPathSheet(state: state, model: $0) }
+        .sheet(item: $state.sonicPath) { SonicPathSheet(state: state, model: $0).tint(CU.accent) }
         .sheet(isPresented: Binding(get: { state.radioMix.isPresented }, set: { if !$0 { state.radioMix.close() } })) {
-            CupertinoRadioMix(state: state)
+            CupertinoRadioMix(state: state).tint(CU.accent)
         }
         .sheet(item: $state.paths) { PathsSheet(state: state, model: $0) }
+        .tint(CU.accent)
         .preferredColorScheme(state.appearance.mode == .night ? .dark : .light)
         .environment(\.artwork, state.artwork)
         .environment(\.stationLogos, state.stationLogos)

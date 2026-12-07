@@ -60,6 +60,7 @@ struct CapsuleButtonStyle: ButtonStyle {
     /// White text on a dark translucent fill with a light hairline, for buttons over banner media.
     var translucent = false
     var destructive = false
+    var fullWidth = false
     @Environment(\.cuInPanel) private var inPanel
     @Environment(\.isEnabled) private var isEnabled
 
@@ -71,7 +72,7 @@ struct CapsuleButtonStyle: ButtonStyle {
             else if outlined && !primary { CU.separatorStrong }
             else { nil }
         configuration.label
-            .capsulePill(size: size, foreground: labelColor, fill: fill(neutral: neutral, pressed: configuration.isPressed), stroke: stroke)
+            .capsulePill(size: size, foreground: labelColor, fill: fill(neutral: neutral, pressed: configuration.isPressed), stroke: stroke, fullWidth: fullWidth)
             .opacity(configuration.isPressed && !primary ? 0.8 : 1)
     }
 
@@ -92,12 +93,13 @@ struct CapsuleButtonStyle: ButtonStyle {
 
 extension View {
     /// Shared capsule pill appearance for buttons and menu triggers.
-    func capsulePill(size: CUButtonSize = .regular, foreground: Color, fill: Color, stroke: Color? = nil) -> some View {
+    func capsulePill(size: CUButtonSize = .regular, foreground: Color, fill: Color, stroke: Color? = nil, fullWidth: Bool = false) -> some View {
         self
             .font(.system(size: size.labelSize, weight: .semibold))
-            .lineLimit(1).fixedSize()
+            .lineLimit(1)
+            .fixedSize(horizontal: !fullWidth, vertical: true)
             .padding(.horizontal, size.horizontalPadding)
-            .frame(minHeight: size.height)
+            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: size.height)
             .foregroundStyle(foreground)
             .background(fill, in: Capsule())
             .overlay {

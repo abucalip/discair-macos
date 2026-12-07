@@ -578,6 +578,7 @@ struct CupertinoRadioExplore: View {
         .font(CU.Font.callout.font)
         .foregroundStyle(CU.textSecondary)
         .toggleStyle(.checkbox)
+        .tint(CU.accent)
     }
 
     private func autoTagOption(_ tag: String) -> some View {

@@ -106,7 +106,7 @@ struct CupertinoServices: View {
         .task { if !services.hasChecked { await state.refreshServices() } }
         .task { await state.loadInsights(); await state.loadHomeFeeds() }
         .sheet(isPresented: Binding(get: { services.editing != nil }, set: { if !$0 { services.stopEditing() } })) {
-            if let id = services.editing { ServiceEditSheet(state: state, id: id) }
+            if let id = services.editing { ServiceEditSheet(state: state, id: id).tint(CU.accent) }
         }
         .alert(disconnectTitle, isPresented: Binding(get: { services.confirmingDisconnect != nil }, set: { if !$0 { services.confirmingDisconnect = nil } })) {
             Button("Cancel", role: .cancel) {}
@@ -484,7 +484,7 @@ struct CupertinoStatusButton: View {
         .accessibilityLabel("Services: \(toolbar.text)")
         .accessibilityHint("Shows which services work and what is affected")
         .popover(isPresented: $open, arrowEdge: .bottom) {
-            CupertinoServicesPopover(state: state) { open = false }
+            CupertinoServicesPopover(state: state) { open = false }.tint(CU.accent)
         }
         .task { if !state.services.hasChecked { await state.refreshServices() } }
     }
