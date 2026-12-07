@@ -26,6 +26,8 @@ struct GenreListRulesTests {
         #expect(ranking.lowSample)
         #expect(ranking.genres.map(\.genre.tag) == ["post rock", "genre 6", "genre 5", "genre 4", "genre 3"])
         #expect(ranking.genres.map(\.plays) == [10, 6, 5, 4, 3])
+        let matches = GenreListRules.matchedGenres(genres, window: window)
+        #expect(matches.map(\.plays) == [10, 6, 5, 4, 3, 2, 1])
     }
 
     @Test func matchesServerUnicodeCaseFolding() throws {

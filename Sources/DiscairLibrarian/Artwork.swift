@@ -18,6 +18,11 @@ public enum ArtworkSize: String, Sendable, CaseIterable {
     case thumb, display, full
 }
 
+/// Named sizes accepted by the owned cover route.
+public enum OwnedArtworkSize: String, Sendable {
+    case thumb, display
+}
+
 /// One image of the album. `comment` is third-party text: show it as plain text, never as markup.
 public struct ArtworkPicture: Decodable, Equatable, Sendable, Identifiable {
     public let imageID: Int
@@ -358,8 +363,9 @@ extension LibrarianClient {
 
     /// `GET /api/owned/artwork/{album_id}?size=`: the library cover as the server resolves it, so the owner's pick, or the best
     /// front when the library has no cover or only a small one. Throws on 404.
-    public func ownedCover(albumID: String, px: Int) async throws -> ArtworkImageData {
-        let (data, http) = try await authedSendPublic("GET", "api/owned/artwork/\(Self.enc(albumID))?size=\(px)", body: nil)
+    public func ownedCover(albumID: String, px: Int, size: OwnedArtworkSize? = nil) async throws -> ArtworkImageData {
+        let requestedSize = size?.rawValue ?? String(px)
+        let (data, http) = try await authedSendPublic("GET", "api/owned/artwork/\(Self.enc(albumID))?size=\(requestedSize)", body: nil)
         guard http.statusCode == 200 else {
             if let failure = failurePublic(http, data) { throw failure }
             throw DiscairError.server(status: http.statusCode, message: nil)
