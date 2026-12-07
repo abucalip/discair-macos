@@ -19,6 +19,8 @@ while IFS= read -r f; do
     Sources/DiscairNavidrome/*)  add Navidrome Audio UI ;;
     Tests/DiscairLibrarianTests/LibraryMigrationClientTests.swift|Tests/DiscairLibrarianTests/Fixtures/m1_*.json)
       add LibraryMigration ;;
+    Sources/DiscairUI/Themes/Cupertino/CupertinoArtists*.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoLibraryHub.swift|Tests/DiscairUITests/CupertinoArtistsTabTests.swift)
+      add ArtistsTab ;;
     Sources/DiscairLibrarian/ArtistInsights.swift|Sources/DiscairUI/Model/ArtistListRules.swift|Tests/DiscairLibrarianTests/LibrarianClientArtistInsightsTests.swift|Tests/DiscairUITests/ArtistListRulesTests.swift|Tests/Fixtures/contract-fixtures/artist_insights_recent.json)
       add ArtistsTab ;;
     Sources/DiscairLibrarian/Taste.swift|Sources/DiscairLibrarian/LibraryModels.swift)
@@ -122,7 +124,7 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
     *" Genre "*) regex="$regex${regex:+|}LibrarianClientGenreTests|GenreModelTests|GenreListRulesTests" ;;
   esac
   case "$picked" in
-    *" ArtistsTab "*) regex="$regex${regex:+|}LibrarianClientArtistInsightsTests|ArtistListRulesTests" ;;
+    *" ArtistsTab "*) regex="$regex${regex:+|}LibrarianClientArtistInsightsTests|ArtistListRulesTests|CupertinoArtistsTabTests" ;;
   esac
   echo "tests=$regex"
 fi

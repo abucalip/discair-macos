@@ -71,14 +71,12 @@ final class LibraryBrowsePage<Item: Decodable & Sendable> {
 final class LibraryBrowse {
     private(set) var client: LibrarianClient?
     private(set) var connection = 0
-    let artists = LibraryBrowsePage<LibraryArtist>()
     let albums = LibraryBrowsePage<LibraryAlbum>()
     let recent = LibraryBrowsePage<LibraryAlbum>()
 
     func configure(_ client: LibrarianClient?) {
         self.client = client
         connection += 1
-        artists.reset()
         albums.reset()
         recent.reset()
     }

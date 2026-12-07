@@ -52,6 +52,17 @@ public struct LibraryArtist: Decodable, Sendable {
         case artworkURL = "artwork_url"
     }
 
+    public init(id: String, key: String, name: String, albumCount: Int) {
+        self.id = id
+        self.key = key
+        self.name = name
+        self.albumCount = albumCount
+        plays = nil
+        playCount = 0
+        added = nil
+        artworkURL = nil
+    }
+
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decode(String.self, forKey: .id)
