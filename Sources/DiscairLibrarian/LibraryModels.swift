@@ -87,12 +87,23 @@ public struct LibraryGenre: Decodable, Sendable {
     public let tag: String
     public let albumCount: Int
     public let songCount: Int
+    public let coverIDs: [String]
 
     enum CodingKeys: String, CodingKey {
         case name
         case tag
         case albumCount = "album_count"
         case songCount = "song_count"
+        case coverIDs = "cover_ids"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        name = try fields.decode(String.self, forKey: .name)
+        tag = try fields.decode(String.self, forKey: .tag)
+        albumCount = try fields.decode(Int.self, forKey: .albumCount)
+        songCount = try fields.decode(Int.self, forKey: .songCount)
+        coverIDs = try fields.decodeIfPresent([String].self, forKey: .coverIDs) ?? []
     }
 }
 

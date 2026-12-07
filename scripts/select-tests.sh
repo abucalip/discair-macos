@@ -19,6 +19,8 @@ while IFS= read -r f; do
     Sources/DiscairNavidrome/*)  add Navidrome Audio UI ;;
     Tests/DiscairLibrarianTests/LibraryMigrationClientTests.swift|Tests/DiscairLibrarianTests/Fixtures/m1_*.json)
       add LibraryMigration ;;
+    Sources/DiscairLibrarian/GenrePage.swift|Tests/DiscairLibrarianTests/LibrarianClientGenreTests.swift|Tests/DiscairLibrarianTests/Fixtures/genre_page.json|Sources/DiscairUI/Model/GenreModel.swift|Sources/DiscairUI/Model/GenreListRules.swift|Tests/DiscairUITests/GenreModelTests.swift|Tests/DiscairUITests/GenreListRulesTests.swift)
+      add Genre ;;
     Sources/DiscairLibrarian/*)  add Librarian UI ;;
     Sources/DiscairAudio/*)      add Audio UI ;;
     Sources/DiscairUI/Themes/Cupertino/RadioComponents.swift|Tests/DiscairUITests/RadioComponentsRenderTests.swift)
@@ -60,7 +62,7 @@ fi
 # Keep the full-suite fallback for CI configuration edits outside recognized changes.
 if $config_changed; then
   case "$picked" in
-    *" Playlists "*) ;;
+    *" Playlists "*|*" Genre "*) ;;
     " RadioComponentsRenderTests "|" RadioStations "|" RadioExplore "|" RadioExplore RadioStations "|" RadioStations RadioExplore "|" Librarian UI LibraryMigration "|" LibraryMigration Librarian UI "|" LibraryMigration "|" UI LibraryBrowse "|" LibraryBrowse UI ") ;;
     *) all=true ;;
   esac
@@ -93,6 +95,9 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
   esac
   case "$picked" in
     *" Playlists "*) regex="$regex${regex:+|}PlayQueueTests|StreamURLTests|ScrobbleClientTests|ScrobbleTrackerTests" ;;
+  esac
+  case "$picked" in
+    *" Genre "*) regex="$regex${regex:+|}LibrarianClientGenreTests|GenreModelTests|GenreListRulesTests" ;;
   esac
   echo "tests=$regex"
 fi

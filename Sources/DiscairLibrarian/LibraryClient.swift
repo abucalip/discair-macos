@@ -21,6 +21,10 @@ extension LibrarianClient {
         try await libraryRequest(LibraryItems<LibraryGenre>.self, path: "api/library/genres").items
     }
 
+    public func genre(tag: String) async throws -> GenrePage {
+        try await libraryRequest(GenrePage.self, path: "api/genres/\(Self.librarySegment(tag))")
+    }
+
     public func librarySearch(_ query: String, types: [LibrarySearchType] = LibrarySearchType.allCases,
                               ownedOnly: Bool = false, limit: Int = 10) -> AsyncThrowingStream<LibrarySearchEvent, Error> {
         let path = Self.libraryPath("api/search", [
