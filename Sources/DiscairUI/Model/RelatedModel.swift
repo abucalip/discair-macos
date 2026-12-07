@@ -91,7 +91,7 @@ public final class RelatedModel {
         if let edition = page.editionIdentity { editionIdentity = edition }
     }
 
-    public func loadArtist(name: String, remoteID: String?, librarian: LibrarianClient?) async {
+    public func loadArtist(name: String, remoteID: String?, artistKey: String? = nil, librarian: LibrarianClient?) async {
         let key = "artist|\(name.lowercased())"
         guard let librarian else { clear(); return }
         if loadedFor == key, !incomplete { return }
@@ -99,7 +99,7 @@ public final class RelatedModel {
         loadedFor = key; loading = true; incomplete = false
         defer { loading = false; if Task.isCancelled { loadedFor = nil } }
         for attempt in 1...Self.attempts {
-            guard let page = await ask({ try await librarian.artistPage(name: name, id: remoteID) }) else {
+            guard let page = await ask({ try await librarian.artistPage(name: name, id: remoteID, key: artistKey) }) else {
                 if attempt == Self.attempts { incomplete = true }
                 else { try? await Task.sleep(for: retryPause) }
                 if Task.isCancelled { return }

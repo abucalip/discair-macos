@@ -63,6 +63,18 @@ extension LibrarianClient {
         }
     }
 
+    /// Canonical route key fallback when an `ArtistItem` was not loaded with an explicit `artistKey`.
+    /// Returns an unencoded key so `librarySegment` percent-encodes it once.
+    public static func artistRouteKey(_ name: String) -> String {
+        let slug = key(name).removingPercentEncoding ?? key(name)
+        return slug.isEmpty ? "_" : slug
+    }
+
+    /// Canonical album route keys fallback when an `AlbumItem` was not loaded with explicit `albumPageKeys`.
+    public static func albumRouteKeys(artist: String, album: String) -> AlbumPageKeys {
+        AlbumPageKeys(artist: artistRouteKey(artist), album: artistRouteKey(album))
+    }
+
     /// Pass canonical route keys. The optional ID disambiguates owned entries with identical keys.
     public func libraryArtistDetail(key: String, id: String? = nil) async throws -> LibraryArtistDetail {
         try await libraryArtist(key: key, id: id, name: nil, mbid: nil, enrich: false)

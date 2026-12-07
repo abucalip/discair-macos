@@ -29,7 +29,7 @@ while IFS= read -r f; do
       add ArtistEditionIdentity ;;
     Sources/DiscairLibrarian/RuntimeDiagnostics.swift|Sources/DiscairUI/Model/WorkerDiagnosticsModel.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoWorkerDiagnostics.swift|Tests/DiscairLibrarianTests/RuntimeDiagnosticsTests.swift|Tests/DiscairUITests/WorkerDiagnosticsModelTests.swift)
       add WorkerDiagnostics ;;
-    Sources/DiscairUI/Model/LibraryBrowse.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoLibraryBrowse.swift|Tests/DiscairUITests/LibraryBrowseTests.swift)
+    Sources/DiscairUI/Model/LibraryBrowse.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoLibraryBrowse.swift|Tests/DiscairUITests/LibraryBrowseTests.swift|Tests/DiscairUITests/LibraryDetailAndSearchTests.swift)
       add LibraryBrowse UI ;;
     Sources/DiscairUI/Model/AppState.swift|Tests/DiscairUITests/CupertinoPagesRenderTests.swift)
       radio_shared_changed=true ;;

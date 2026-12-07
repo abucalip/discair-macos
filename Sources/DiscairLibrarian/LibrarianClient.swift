@@ -438,10 +438,12 @@ public struct LibrarianClient: Sendable {
     }
 
     /// Similar artists for an artist page (`GET /api/artists/{key}`, JSON form). The server marks which the library holds.
-    public func artistPage(name: String, id: String? = nil) async throws -> ArtistPageRelated {
+    public func artistPage(name: String, id: String? = nil, key artistKey: String? = nil) async throws -> ArtistPageRelated {
         var q = Self.nameQuery(artist: nil, name: name)
         if let id { q += "&id=" + Self.enc(id) }
-        let (data, http) = try await authedSend("GET", "api/artists/\(Self.key(name))?" + q, body: nil)
+        let routeKey = (artistKey?.isEmpty == false ? artistKey! : Self.key(name))
+        let safeKey = routeKey.isEmpty ? "_" : Self.enc(routeKey)
+        let (data, http) = try await authedSend("GET", "api/artists/\(safeKey)?" + q, body: nil)
         return try decode(ArtistPageEnvelope.self, data, http).related
     }
 

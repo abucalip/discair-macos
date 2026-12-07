@@ -632,6 +632,17 @@ extension PlayerModel {
                          quality: r.format.isEmpty ? nil : r.format)
     }
 
+    /// Maps a Librarian owned track directly into a playable queue item via its `navidrome_id`.
+    static func item(_ t: LibraryTrack, fallbackAlbum: String = "", fallbackArtist: String? = nil, fallbackAlbumID: String? = nil) -> QueueItem? {
+        guard let id = t.navidromeID, !id.isEmpty else { return nil }
+        let quality = LibraryBrowse.trackFormat(t)
+        return QueueItem(songID: id, title: t.title, artist: t.artist ?? fallbackArtist ?? "Unknown artist",
+                         album: t.album ?? fallbackAlbum, albumID: t.albumID ?? fallbackAlbumID,
+                         coverArt: nil, duration: Double(t.duration ?? t.durationSeconds ?? 0), suffix: t.suffix,
+                         track: t.trackNumber, disc: t.discNumber, path: nil, mbid: nil,
+                         quality: quality.isEmpty ? nil : quality)
+    }
+
     /// "3:12" style clock for a number of seconds.
     public static func clock(_ seconds: Double) -> String {
         let s = Int(max(0, seconds)); return "\(s / 60):" + String(format: "%02d", s % 60)

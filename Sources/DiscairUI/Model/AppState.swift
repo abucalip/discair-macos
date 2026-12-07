@@ -671,54 +671,62 @@ public final class AppState {
 
     // MARK: Playback
 
+    /// Resolves an owned album's playable queue items via Librarian fast local detail first, falling back to Navidrome.
+    private func resolveAlbumQueueItems(_ album: AlbumItem) async -> [QueueItem] {
+        if let librarian = session?.librarian {
+            let keys = album.albumPageKeys ?? LibrarianClient.albumRouteKeys(artist: album.artist, album: album.title)
+            if let detail = try? await librarian.libraryAlbumDetail(keys: keys, id: album.remoteID),
+               let listed = detail.sections.tracks?.items {
+                let items = listed.compactMap {
+                    PlayerModel.item($0, fallbackAlbum: album.title, fallbackArtist: album.artist, fallbackAlbumID: album.remoteID)
+                }
+                if !items.isEmpty { return items }
+            }
+        }
+        guard let id = album.remoteID, let navidrome = session?.navidrome,
+              let detail = try? await navidrome.album(id: id), !detail.songs.isEmpty else { return [] }
+        return detail.songs.map(PlayerModel.item)
+    }
+
     /// Plays an owned album from its first song (or a specific owned song when `songID` is given). A recommendation the library does not hold cannot be played.
     public func playAlbum(_ album: AlbumItem, startAt: Int = 0, songID: String? = nil) {
-        guard let id = album.remoteID, album.owned, let navidrome = session?.navidrome else { return }
+        guard album.owned, session?.librarian != nil || (album.remoteID != nil && session?.navidrome != nil) else { return }
         Task {
-            guard let detail = try? await navidrome.album(id: id), !detail.songs.isEmpty else { return }
-            let resolvedStart = songID.flatMap { sid in detail.songs.firstIndex { $0.id == sid } } ?? startAt
-            player.play(detail.songs.map(PlayerModel.item), startAt: min(max(resolvedStart, 0), detail.songs.count - 1))
+            let items = await resolveAlbumQueueItems(album)
+            guard !items.isEmpty else { return }
+            let resolvedStart = songID.flatMap { sid in items.firstIndex { $0.songID == sid } } ?? startAt
+            player.play(items, startAt: min(max(resolvedStart, 0), items.count - 1))
         }
     }
 
     /// Appends an owned album's songs to the playback queue.
     public func queueAlbum(_ album: AlbumItem) {
-        guard let id = album.remoteID, album.owned, let navidrome = session?.navidrome else { return }
+        guard album.owned, session?.librarian != nil || (album.remoteID != nil && session?.navidrome != nil) else { return }
         Task {
-            guard let detail = try? await navidrome.album(id: id), !detail.songs.isEmpty else { return }
-            player.addToQueue(detail.songs.map(PlayerModel.item))
+            let items = await resolveAlbumQueueItems(album)
+            guard !items.isEmpty else { return }
+            player.addToQueue(items)
         }
     }
 
     /// Plays a collection of owned albums (optionally shuffled across their tracks).
     public func playAlbums(_ albums: [AlbumItem], shuffle: Bool = true) {
-        let targets = albums.compactMap { album -> String? in
-            guard album.owned, let id = album.remoteID else { return nil }
-            return id
-        }
-        guard !targets.isEmpty, let navidrome = session?.navidrome else { return }
+        let targets = albums.filter(\.owned)
+        guard !targets.isEmpty, session?.librarian != nil || session?.navidrome != nil else { return }
         Task {
-            var collected: [NavidromeSong] = []
-            await withTaskGroup(of: [NavidromeSong].self) { group in
-                for id in targets {
-                    group.addTask {
-                        (try? await navidrome.album(id: id))?.songs ?? []
-                    }
-                }
-                for await songs in group {
-                    collected.append(contentsOf: songs)
-                }
+            var collected: [QueueItem] = []
+            for album in targets {
+                let items = await resolveAlbumQueueItems(album)
+                collected.append(contentsOf: items)
             }
             guard !collected.isEmpty else { return }
-            let items = collected.map(PlayerModel.item)
-            player.play(shuffle ? items.shuffled() : items, startAt: 0)
+            player.play(shuffle ? collected.shuffled() : collected, startAt: 0)
         }
     }
 
     /// Resolves an owned album track on the current album screen to a playable `QueueItem`.
     public func queueItem(for track: TrackItem) -> QueueItem? {
-        guard let song = library.ownedSong(for: track) else { return nil }
-        return PlayerModel.item(song)
+        library.queueItem(for: track)
     }
 
     /// True when this track of the album on screen is the song loaded in the player.
@@ -846,7 +854,7 @@ public final class AppState {
                 self.library.mergeRelatedTracks(listed)
             }
         }
-        await library.loadTracks(for: album, navidrome: session?.navidrome, librarian: nil, related: related)
+        await library.loadTracks(for: album, navidrome: session?.navidrome, librarian: session?.librarian, related: related)
         await relatedLoad
         await spread.load(album: album, navidrome: session?.navidrome, librarian: session?.librarian, libraryArtists: library.artists.map(\.name), releaseGroupMBID: related.releaseGroupMBID)
         await albumCredits.load(navidromeID: album.remoteID, rgid: related.releaseGroupMBID, librarian: session?.librarian)
@@ -855,8 +863,8 @@ public final class AppState {
     public func retrySpreadReviews() async { await spread.loadReviews(album: selectedAlbum, librarian: session?.librarian) }
 
     public func loadSelectedArtist() async {
-        async let relatedLoad: Void = related.loadArtist(name: selectedArtist.name, remoteID: selectedArtist.remoteID, librarian: session?.librarian)
-        await library.loadArtist(selectedArtist, navidrome: session?.navidrome)
+        async let relatedLoad: Void = related.loadArtist(name: selectedArtist.name, remoteID: selectedArtist.remoteID, artistKey: selectedArtist.artistKey, librarian: session?.librarian)
+        await library.loadArtist(selectedArtist, navidrome: session?.navidrome, librarian: session?.librarian)
         await relatedLoad
     }
 
@@ -1046,6 +1054,37 @@ public final class AppState {
             return
         }
 
+        if !title.isEmpty, let librarian = session?.librarian {
+            let query = artist.isEmpty ? title : "\(artist) \(title)"
+            Task {
+                var hits: [LibrarySearchResult] = []
+                do {
+                    for try await event in librarian.librarySearch(query, types: [.song], ownedOnly: true, limit: 5) {
+                        if case .result(let r) = event, r.type == .song, r.owned { hits.append(r) }
+                    }
+                } catch {}
+                if let match = hits.first(where: {
+                    $0.name.localizedCaseInsensitiveCompare(title) == .orderedSame &&
+                    (artist.isEmpty || ($0.artist ?? "").localizedCaseInsensitiveCompare(artist) == .orderedSame)
+                }) ?? hits.first,
+                   let albumTitle = match.album, !albumTitle.isEmpty {
+                    let matchArtist = match.artist ?? artist
+                    if let known = allAlbums.first(where: { match.albumID != nil && $0.remoteID == match.albumID }) {
+                        open(album: known, highlighting: match.name)
+                    } else {
+                        open(album: AlbumItem(id: 8002, title: albumTitle, artist: matchArtist, year: match.year ?? 0,
+                                              genre: match.genre ?? "", format: match.suffix?.uppercased() ?? "", owned: true,
+                                              hue: LibraryModel.hue(for: albumTitle), remoteID: match.albumID,
+                                              ownedArtworkURL: match.artworkURL),
+                             highlighting: match.name)
+                    }
+                } else if !artist.isEmpty {
+                    openArtist(named: artist)
+                }
+            }
+            return
+        }
+
         if let nav = session?.navidrome, !title.isEmpty {
             let query = artist.isEmpty ? title : "\(artist) \(title)"
             Task {
@@ -1167,12 +1206,28 @@ extension AppState {
                                     songs: songs, catalog: catalog)
     }
 
-    /// Asks the server for songs matching `query` after a short pause; a newer query cancels this one (call it from `.task(id:)`).
+    /// Asks the server for owned songs matching `query` after a short pause; a newer query cancels this one (call it from `.task(id:)`).
     func searchSongHits(_ query: String) async -> [SongRow] {
-        let q = LibrarySearch.fold(query)
-        guard q.count >= 2, library.isLive, let nav = session?.navidrome else { return [] }
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        let q = LibrarySearch.fold(trimmed)
+        guard q.count >= 2, library.isLive else { return [] }
         try? await Task.sleep(for: .milliseconds(250))
-        guard !Task.isCancelled, let found = try? await nav.searchSongs(q, count: 8), !Task.isCancelled else { return [] }
+        guard !Task.isCancelled else { return [] }
+        if let librarian = session?.librarian {
+            var rows: [SongRow] = []
+            do {
+                for try await event in librarian.librarySearch(trimmed, types: [.song], ownedOnly: true, limit: 8) {
+                    if Task.isCancelled { return [] }
+                    if case .result(let hit) = event, hit.type == .song, hit.owned {
+                        rows.append(LibraryBrowse.searchSong(hit, index: 2_000_000 + rows.count))
+                    }
+                }
+            } catch {
+                return []
+            }
+            return Task.isCancelled ? [] : rows
+        }
+        guard let nav = session?.navidrome, let found = try? await nav.searchSongs(q, count: 8), !Task.isCancelled else { return [] }
         return found.enumerated().map { LibraryModel.row($0.element, id: 2_000_000 + $0.offset) }
     }
 
