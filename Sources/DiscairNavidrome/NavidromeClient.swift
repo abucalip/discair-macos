@@ -2,8 +2,6 @@ import DiscairCore
 import Foundation
 
 /// Direct Navidrome access over the Subsonic API (ANDROID_CLIENT_CONTRACT 4.2 and 5.1).
-/// Calls used: ping, getArtists, getArtist, getAlbum, getAlbumList2, getRandomSongs, plus the playlist calls needed for
-/// smart playlists (getPlaylists, getPlaylist, createPlaylist, updatePlaylist, deletePlaylist).
 public struct NavidromeClient: Sendable {
     public let urls: StreamURLBuilder
     private let base: URL
@@ -129,44 +127,11 @@ public struct NavidromeClient: Sendable {
         return (p.openSubsonicExtensions ?? []).contains { $0.name == "sonicSimilarity" }
     }
 
-    // MARK: Playlists (contract section 6 item 7, check 6a)
-
-    public func playlists() async throws -> [NavidromePlaylist] {
-        try await call("getPlaylists", [], as: PlaylistsPayload.self).playlists?.playlist ?? []
-    }
-
-    /// Creates a playlist and returns it. Writes to the server.
-    public func createPlaylist(name: String, songIDs: [String]) async throws -> NavidromePlaylist {
-        try songIDs.forEach(requireID)
-        let q = [URLQueryItem(name: "name", value: name)] + songIDs.map { URLQueryItem(name: "songId", value: $0) }
-        return NavidromePlaylist(try await call("createPlaylist", q, as: PlaylistPayload.self).playlist)
-    }
-
     /// Adds an internet radio station (Subsonic `createInternetRadioStation`). Writes to the server. `homepageURL` may be blank.
     public func createInternetRadioStation(name: String, streamURL: String, homepageURL: String = "") async throws {
         var q = [URLQueryItem(name: "name", value: name), URLQueryItem(name: "streamUrl", value: streamURL)]
         if !homepageURL.isEmpty { q.append(URLQueryItem(name: "homepageUrl", value: homepageURL)) }
         _ = try await call("createInternetRadioStation", q, as: Empty.self)
-    }
-
-    public func playlistSongIDs(id: String) async throws -> [String] {
-        try await playlistSongs(id: id).map(\.id)
-    }
-
-    public func playlistSongs(id: String) async throws -> [NavidromeSong] {
-        try requireID(id)
-        return try await call("getPlaylist", [.init(name: "id", value: id)], as: PlaylistPayload.self).playlist.entry ?? []
-    }
-
-    public func addToPlaylist(id: String, songIDs: [String]) async throws {
-        try requireID(id); try songIDs.forEach(requireID)
-        let q = [URLQueryItem(name: "playlistId", value: id)] + songIDs.map { URLQueryItem(name: "songIdToAdd", value: $0) }
-        _ = try await call("updatePlaylist", q, as: Empty.self)
-    }
-
-    public func deletePlaylist(id: String) async throws {
-        try requireID(id)
-        _ = try await call("deletePlaylist", [.init(name: "id", value: id)], as: Empty.self)
     }
 
     // MARK: Plumbing
@@ -202,20 +167,5 @@ public struct NavidromeClient: Sendable {
         if let code, [40, 41, 44, 50].contains(code) { throw DiscairError.unauthorised(message: inner.error?.message) }
         if notFoundAs404, code == 70 { throw DiscairError.server(status: 404, message: inner.error?.message) }   // data not found
         throw DiscairError.server(status: http.statusCode, message: inner.error?.message)
-    }
-}
-
-struct PlaylistPayload: Decodable {
-    struct Detail: Decodable, Identifiable {
-        let id: String; let name: String
-        let songCount: Int?; let owner: String?; let `public`: Bool?
-        let entry: [NavidromeSong]?
-    }
-    let playlist: Detail
-}
-
-extension NavidromePlaylist {
-    init(_ d: PlaylistPayload.Detail) {
-        self.init(id: d.id, name: d.name, songCount: d.songCount, owner: d.owner, public: d.public)
     }
 }

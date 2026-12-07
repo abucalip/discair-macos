@@ -71,14 +71,6 @@ public struct NavidromeArtistDetail: Equatable, Sendable {
     public let albums: [NavidromeAlbum]
 }
 
-public struct NavidromePlaylist: Decodable, Equatable, Sendable, Identifiable {
-    public let id: String
-    public let name: String
-    public let songCount: Int?
-    public let owner: String?
-    public let `public`: Bool?
-}
-
 /// Album list types accepted by `getAlbumList2` (Subsonic API).
 public enum AlbumListType: String, Sendable {
     case newest, recent, frequent, random, alphabeticalByName, alphabeticalByArtist, highest
@@ -153,9 +145,4 @@ struct SongSearchPayload: Decodable {
 struct RandomSongsPayload: Decodable {
     struct List: Decodable { let song: [NavidromeSong]? }
     let randomSongs: List?
-}
-
-struct PlaylistsPayload: Decodable {
-    struct List: Decodable { let playlist: [NavidromePlaylist]? }
-    let playlists: List?
 }

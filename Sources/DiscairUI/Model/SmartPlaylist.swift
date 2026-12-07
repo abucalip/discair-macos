@@ -1,6 +1,5 @@
 import DiscairCore
 import DiscairLibrarian
-import DiscairNavidrome
 import Foundation
 import Observation
 
@@ -355,22 +354,22 @@ public final class SmartPlaylistModel {
         if status?.hasPrefix("Showing playlists") == true { status = nil }
     }
 
-    public func loadRemote(navidrome: NavidromeClient?) async {
-        guard let navidrome, let list = try? await navidrome.playlists() else { return }
-        remote = list.map { NavidromePlaylistInfo(id: $0.id, name: $0.name, songCount: $0.songCount ?? 0) }
+    public func loadRemote(librarian: LibrarianClient?) async {
+        guard let librarian, let list = try? await librarian.libraryPlaylists() else { return }
+        remote = list.map { NavidromePlaylistInfo(id: $0.id, name: $0.name, songCount: $0.trackCount) }
     }
 
     /// Writes the current result to Navidrome as a new playlist. Never overwrites an existing one.
-    public func save(_ p: SmartPlaylist, songs: [SongRow], navidrome: NavidromeClient?) async {
-        guard let navidrome else { status = "Not connected to Navidrome."; return }
+    public func save(_ p: SmartPlaylist, songs: [SongRow], librarian: LibrarianClient?) async {
+        guard let librarian else { status = "Not connected to Librarian."; return }
         let ids = songs.compactMap(\.remoteID)
         guard !ids.isEmpty else { status = "No songs match yet, so nothing was saved."; return }
         saving = true; defer { saving = false }
         let name = Self.freeName(p.name, taken: remote.map(\.name))
         do {
-            _ = try await navidrome.createPlaylist(name: name, songIDs: ids)
+            _ = try await librarian.createLibraryPlaylist(name: name, trackIDs: ids)
             status = "Saved \(ids.count) songs to Navidrome as “\(name)”."
-            await loadRemote(navidrome: navidrome)
+            await loadRemote(librarian: librarian)
         } catch { status = (error as? DiscairError).map(AcquisitionModel.text) ?? "Could not save the playlist." }
     }
 

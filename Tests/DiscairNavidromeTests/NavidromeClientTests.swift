@@ -178,28 +178,4 @@ import DiscairCore
         await #expect(throws: DiscairError.self) { try await client(t).artist(id: "") }
         #expect(t.sent.isEmpty)
     }
-
-    // MARK: playlists (shapes follow the Subsonic 1.16.1 specification; not yet captured from the owner's Navidrome, see contract 6a)
-
-    @Test func playlistCalls() async throws {
-        let t = MockTransport { req in
-            switch req.url!.lastPathComponent {
-            case "getPlaylists": return (200, Data(#"{"subsonic-response":{"status":"ok","playlists":{"playlist":[{"id":"p1","name":"Mix","songCount":2,"owner":"owner","public":false}]}}}"#.utf8))
-            case "createPlaylist": return (200, Data(#"{"subsonic-response":{"status":"ok","playlist":{"id":"p2","name":"New","songCount":1,"entry":[{"id":"s1","title":"T"}]}}}"#.utf8))
-            case "getPlaylist": return (200, Data(#"{"subsonic-response":{"status":"ok","playlist":{"id":"p2","name":"New","entry":[{"id":"s1","title":"T"},{"id":"s2","title":"U"}]}}}"#.utf8))
-            default: return (200, Data(#"{"subsonic-response":{"status":"ok"}}"#.utf8))
-            }
-        }
-        let c = try client(t)
-        #expect(try await c.playlists() == [NavidromePlaylist(id: "p1", name: "Mix", songCount: 2, owner: "owner", public: false)])
-        #expect(try await c.createPlaylist(name: "New", songIDs: ["s1"]).id == "p2")
-        #expect(try await c.playlistSongIDs(id: "p2") == ["s1", "s2"])
-        try await c.addToPlaylist(id: "p2", songIDs: ["s3", "s4"])
-        try await c.deletePlaylist(id: "p2")
-        let add = t.sent[3]
-        #expect(add.url!.lastPathComponent == "updatePlaylist" && queryValue(add, "playlistId") == "p2")
-        let addIDs = URLComponents(url: add.url!, resolvingAgainstBaseURL: false)!.queryItems!.filter { $0.name == "songIdToAdd" }.map(\.value)
-        #expect(addIDs == ["s3", "s4"])
-        #expect(t.sent[4].url!.lastPathComponent == "deletePlaylist")
-    }
 }

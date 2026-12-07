@@ -283,7 +283,7 @@ public final class AppState {
         }
         if !playlists.connected {
             let playlistScope = session.activeProfile.map { "\($0.id)|\($0.navidromeURL.absoluteString)|\(session.navidromeUsername ?? "")" }
-            playlists.configure(source: navidrome, scope: playlistScope, username: session.navidromeUsername)
+            playlists.configure(source: session.librarian, scope: playlistScope, username: session.navidromeUsername)
         }
         Task { await playlists.load() }
         acquisition.onImported = { [weak self] in await self?.reloadLibraryAfterImport() }
@@ -582,7 +582,7 @@ public final class AppState {
         }
     }
 
-    func addToPlaylist(songID: String, playlist: NavidromePlaylist?) {
+    func addToPlaylist(songID: String, playlist: LibraryPlaylist?) {
         Task {
             if !(await playlists.add(songID: songID, to: playlist)) {
                 acquisition.report("Could not add the song to the playlist. Try again.")
@@ -943,7 +943,7 @@ public final class AppState {
     public func loadSmartPlaylists() async {
         let nav = session?.navidrome
         await library.loadAllSongs(navidrome: nav)
-        await smart.loadRemote(navidrome: nav)
+        await smart.loadRemote(librarian: session?.librarian)
         await smart.sync(librarian: session?.librarian)
     }
 
@@ -957,7 +957,7 @@ public final class AppState {
     public func smartSongs(_ p: SmartPlaylist) -> [SongRow] { SmartEngine.run(p, over: library.songs) }
 
     public func saveSmart(_ p: SmartPlaylist, songs: [SongRow]) {
-        Task { await smart.save(p, songs: songs, navidrome: session?.navidrome) }
+        Task { await smart.save(p, songs: songs, librarian: session?.librarian) }
     }
 
     /// Gets every missing album of one Gap radar artist that can be fetched now.

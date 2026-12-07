@@ -1,17 +1,18 @@
 import DiscairAudio
-import DiscairNavidrome
+import DiscairCore
+import DiscairLibrarian
 import Foundation
 import Observation
 
 protocol PlaylistSource: Sendable {
-    func playlists() async throws -> [NavidromePlaylist]
-    func playlistSongs(id: String) async throws -> [NavidromeSong]
-    func createPlaylist(name: String, songIDs: [String]) async throws -> NavidromePlaylist
-    func addToPlaylist(id: String, songIDs: [String]) async throws
-    func searchSongs(_ query: String, count: Int) async throws -> [NavidromeSong]
+    func libraryPlaylists() async throws -> [LibraryPlaylist]
+    func libraryPlaylist(id: String) async throws -> LibraryPlaylistDetail
+    func createLibraryPlaylist(name: String, trackIDs: [String]) async throws -> LibraryPlaylistDetail
+    func updateLibraryPlaylist(id: String, name: String?, trackIDs: [String]?) async throws -> LibraryPlaylistDetail
+    func librarySongs(query: String?, sort: String?, order: String?, cursor: String?, limit: Int) async throws -> LibraryPage<LibraryTrack>
 }
 
-extension NavidromeClient: PlaylistSource {}
+extension LibrarianClient: PlaylistSource {}
 
 @MainActor
 @Observable
@@ -24,7 +25,7 @@ final class PlaylistsModel {
         let album: String?
     }
 
-    private(set) var lists: [NavidromePlaylist] = []
+    private(set) var lists: [LibraryPlaylist] = []
     private(set) var pending: [PendingSong] = []
     private(set) var connected = false
     private(set) var isWriting = false
@@ -45,8 +46,8 @@ final class PlaylistsModel {
         self.retryDelay = retryDelay
     }
 
-    var writable: [NavidromePlaylist] { lists.filter { $0.owner == nil || $0.owner == username } }
-    var radioGems: NavidromePlaylist? { writable.first { $0.name == Self.radioGemsName } }
+    var writable: [LibraryPlaylist] { lists.filter { $0.owner.isEmpty || $0.owner == username } }
+    var radioGems: LibraryPlaylist? { writable.first { $0.name == Self.radioGemsName } }
     func configure(source: (any PlaylistSource)?, scope: String? = nil, username: String? = nil) {
         syncTask?.cancel()
         syncTask = nil
@@ -71,19 +72,22 @@ final class PlaylistsModel {
         let connection = self.connection
         let catalogRevision = self.catalogRevision
         do {
-            let lists = try await source.playlists()
+            let lists = try await source.libraryPlaylists()
             guard !Task.isCancelled, connection == self.connection, catalogRevision == self.catalogRevision else { return }
             self.lists = lists
             loadError = nil
         } catch {
             guard !Task.isCancelled, connection == self.connection, catalogRevision == self.catalogRevision else { return }
-            loadError = "Could not load playlists from Navidrome."
+            loadError = "Could not load playlists from Librarian."
         }
     }
 
     func songs(for id: String) async throws -> [QueueItem] {
         guard let source else { return [] }
-        return try await source.playlistSongs(id: id).map(PlayerModel.item)
+        let connection = self.connection
+        let detail = try await source.libraryPlaylist(id: id)
+        try checkConnection(connection)
+        return detail.tracks.compactMap { PlayerModel.item($0) }
     }
 
     func remember(_ song: PendingSong) {
@@ -94,7 +98,7 @@ final class PlaylistsModel {
         startSync()
     }
 
-    func add(songID: String, to playlist: NavidromePlaylist?) async -> Bool {
+    func add(songID: String, to playlist: LibraryPlaylist?) async -> Bool {
         guard let source, !isWriting else { return false }
         if let playlist, !writable.contains(where: { $0.id == playlist.id }) { return false }
         let connection = self.connection
@@ -138,8 +142,8 @@ final class PlaylistsModel {
         var ids: [String] = []
         for song in pending {
             guard connection == self.connection, !Task.isCancelled else { return }
-            if let candidates = try? await source.searchSongs(song.title, count: 50),
-               let id = Self.match(song, in: candidates) {
+            if let candidates = try? await source.librarySongs(query: song.title, sort: nil, order: nil, cursor: nil, limit: 50),
+               let id = Self.match(song, in: candidates.items) {
                 resolved.append(song)
                 if !ids.contains(id) { ids.append(id) }
             }
@@ -158,7 +162,7 @@ final class PlaylistsModel {
 
     private func writeRadioGems(ids: [String], source: any PlaylistSource, connection: UUID) async throws {
         // Re-read before creating so a write whose response was lost can be retried safely.
-        let lists = try await source.playlists()
+        let lists = try await source.libraryPlaylists()
         try checkConnection(connection)
         self.lists = lists
         catalogRevision += 1
@@ -166,21 +170,30 @@ final class PlaylistsModel {
         if let playlist = radioGems {
             try await append(songIDs: ids, to: playlist, source: source, connection: connection)
         } else {
-            let playlist = try await source.createPlaylist(name: Self.radioGemsName, songIDs: ids)
+            let playlist = try await source.createLibraryPlaylist(name: Self.radioGemsName, trackIDs: ids)
             try checkConnection(connection)
             catalogRevision += 1
-            self.lists.append(playlist)
+            self.lists.append(playlist.summary)
             contentRevision += 1
         }
     }
 
-    private func append(songIDs: [String], to playlist: NavidromePlaylist, source: any PlaylistSource, connection: UUID) async throws {
-        let existing = Set(try await source.playlistSongs(id: playlist.id).map(\.id))
+    private func append(songIDs: [String], to playlist: LibraryPlaylist, source: any PlaylistSource, connection: UUID) async throws {
+        let detail = try await source.libraryPlaylist(id: playlist.id)
         try checkConnection(connection)
-        let missing = songIDs.filter { !existing.contains($0) }
+        let orderedIDs = detail.tracks.compactMap(\.navidromeID).filter { !$0.isEmpty }
+        guard orderedIDs.count == detail.trackCount, orderedIDs.count == detail.tracks.count else {
+            throw DiscairError.server(status: 200, message: "Playlist track IDs are incomplete.")
+        }
+        var existing = Set(orderedIDs)
+        let missing = songIDs.filter { existing.insert($0).inserted }
         guard !missing.isEmpty else { return }
-        try await source.addToPlaylist(id: playlist.id, songIDs: missing)
+        let updated = try await source.updateLibraryPlaylist(id: playlist.id, name: nil, trackIDs: orderedIDs + missing)
         try checkConnection(connection)
+        catalogRevision += 1
+        if let index = lists.firstIndex(where: { $0.id == playlist.id }) {
+            lists[index] = updated.summary
+        }
         contentRevision += 1
     }
 
@@ -188,7 +201,7 @@ final class PlaylistsModel {
         guard connection == self.connection, !Task.isCancelled else { throw CancellationError() }
     }
 
-    static func match(_ song: PendingSong, in candidates: [NavidromeSong]) -> String? {
+    static func match(_ song: PendingSong, in candidates: [LibraryTrack]) -> String? {
         let title = LibrarySearch.fold(song.title)
         let artist = LibrarySearch.fold(song.artist)
         let album = song.album.map(LibrarySearch.fold)
@@ -196,6 +209,6 @@ final class PlaylistsModel {
             LibrarySearch.fold($0.title) == title && $0.artist.map(LibrarySearch.fold) == artist
                 && (album == nil || $0.album.map(LibrarySearch.fold) == album)
         }
-        return matches.count == 1 ? matches.first?.id : nil
+        return matches.count == 1 ? matches.first?.navidromeID : nil
     }
 }

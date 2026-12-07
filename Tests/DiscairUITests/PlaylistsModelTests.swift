@@ -1,42 +1,65 @@
-import DiscairNavidrome
+import DiscairLibrarian
 import Foundation
 import Testing
 @testable import DiscairUI
 
 private actor PlaylistServer: PlaylistSource {
-    var catalog: [NavidromePlaylist] = []
-    var library: [NavidromeSong] = []
+    var catalog: [(id: String, name: String)] = []
+    var library: [LibraryTrack] = []
     var entries: [String: [String]] = [:]
     var searches = 0
     var failNextWrite = false
 
-    func index(_ songs: [NavidromeSong]) { library = songs }
+    func index(_ songs: [LibraryTrack]) { library = songs }
     func loseNextWriteResponse() { failNextWrite = true }
-    func playlists() async throws -> [NavidromePlaylist] { catalog }
-    func playlistSongs(id: String) async throws -> [NavidromeSong] {
-        (entries[id] ?? []).compactMap { id in library.first { $0.id == id } }
+    func libraryPlaylists() async throws -> [LibraryPlaylist] {
+        try catalog.map { try detail(id: $0.id, name: $0.name).summary }
     }
 
-    func createPlaylist(name: String, songIDs: [String]) async throws -> NavidromePlaylist {
+    func libraryPlaylist(id: String) async throws -> LibraryPlaylistDetail {
+        try detail(id: id, name: #require(catalog.first { $0.id == id }?.name))
+    }
+
+    func createLibraryPlaylist(name: String, trackIDs: [String]) async throws -> LibraryPlaylistDetail {
         let id = String(catalog.count + 1)
-        let data = try JSONEncoder().encode(["id": id, "name": name, "owner": "listener"])
-        let playlist = try JSONDecoder().decode(NavidromePlaylist.self, from: data)
-        catalog.append(playlist)
-        try await addToPlaylist(id: id, songIDs: songIDs)
-        return playlist
+        catalog.append((id, name))
+        return try await updateLibraryPlaylist(id: id, name: nil, trackIDs: trackIDs)
     }
 
-    func addToPlaylist(id: String, songIDs: [String]) async throws {
-        entries[id, default: []].append(contentsOf: songIDs)
+    func updateLibraryPlaylist(id: String, name: String?, trackIDs: [String]?) async throws -> LibraryPlaylistDetail {
+        entries[id] = trackIDs
         if failNextWrite {
             failNextWrite = false
             throw URLError(.networkConnectionLost)
         }
+        return try await libraryPlaylist(id: id)
     }
 
-    func searchSongs(_ query: String, count: Int) async throws -> [NavidromeSong] {
+    private func detail(id: String, name: String) throws -> LibraryPlaylistDetail {
+        let ids = entries[id] ?? []
+        let tracks = ids.map { id in
+            let track = library.first { $0.navidromeID == id }
+            return ["id": "index-\(id)", "navidrome_id": id, "title": track?.title ?? id,
+                    "artist": track?.artist ?? "", "album": track?.album ?? ""]
+        }
+        let data = try JSONSerialization.data(withJSONObject: [
+            "id": id, "name": name, "owner": "listener", "comment": "", "public": false,
+            "track_count": ids.count, "tracks": tracks,
+        ])
+        return try JSONDecoder().decode(LibraryPlaylistDetail.self, from: data)
+    }
+
+    func librarySongs(query: String?, sort: String?, order: String?, cursor: String?, limit: Int) async throws -> LibraryPage<LibraryTrack> {
         searches += 1
-        return library
+        #expect(query == "Kelly Watch the Stars")
+        let data = try JSONSerialization.data(withJSONObject: [
+            "items": library.compactMap { song -> [String: String]? in
+                guard let id = song.navidromeID else { return nil }
+                return ["navidrome_id": id, "title": song.title, "artist": song.artist ?? "", "album": song.album ?? ""]
+            },
+            "index_state": "fresh",
+        ])
+        return try JSONDecoder().decode(LibraryPage<LibraryTrack>.self, from: data)
     }
 }
 
@@ -56,7 +79,7 @@ struct PlaylistsModelTests {
         model.remember(song)
         await waitUntil { await server.searches > 0 }
         #expect(model.pending == [song])
-        #expect(try await server.playlists().isEmpty)
+        #expect(try await server.libraryPlaylists().isEmpty)
 
         let studioVersion = try track(id: "studio-version", album: "Moon Safari")
         await server.loseNextWriteResponse()
@@ -64,7 +87,7 @@ struct PlaylistsModelTests {
         await waitUntil { model.pending.isEmpty }
 
         let playlist = try #require(model.radioGems)
-        #expect(try await server.playlists().count == 1)
+        #expect(try await server.libraryPlaylists().count == 1)
         #expect(await server.entries[playlist.id] == ["studio-version"])
         #expect(try await model.songs(for: playlist.id).map(\.songID) == ["studio-version"])
     }
@@ -85,12 +108,17 @@ struct PlaylistsModelTests {
         manual.configure(source: server, scope: "third", username: "listener")
         let studioVersion = try track(id: "studio-version", album: "Moon Safari")
         await server.index([studioVersion])
-        let destination = try await server.createPlaylist(name: "Favorites", songIDs: [])
+        let destination = try await server.createLibraryPlaylist(name: "Favorites", trackIDs: ["old", "other", "old"]).summary
+        let studioID = try #require(studioVersion.navidromeID)
         await manual.load()
         #expect(manual.writable == [destination])
-        #expect(await manual.add(songID: studioVersion.id, to: destination))
-        #expect(await manual.add(songID: studioVersion.id, to: destination))
-        #expect(await server.entries[destination.id] == [studioVersion.id])
+        #expect(await manual.add(songID: studioID, to: destination))
+        #expect(await manual.add(songID: studioID, to: destination))
+        #expect(await server.entries[destination.id] == ["old", "other", "old", studioID])
+        let queue = try await manual.songs(for: destination.id)
+        #expect(queue.map(\.songID) == ["old", "other", "old", studioID])
+        #expect(Set(queue.map(\.id)).count == 4)
+        #expect(manual.writable.first?.trackCount == 4)
     }
 
     @Test func leavesAmbiguousRecordingsPending() throws {
@@ -103,9 +131,9 @@ struct PlaylistsModelTests {
         PlaylistsModel(defaults: UserDefaults(suiteName: "playlist-test-\(UUID())")!, retryDelay: .milliseconds(10))
     }
 
-    private func track(id: String, album: String) throws -> NavidromeSong {
-        let data = try JSONEncoder().encode(["id": id, "title": song.title, "artist": song.artist, "album": album])
-        return try JSONDecoder().decode(NavidromeSong.self, from: data)
+    private func track(id: String, album: String) throws -> LibraryTrack {
+        let data = try JSONEncoder().encode(["navidrome_id": id, "title": song.title, "artist": song.artist, "album": album])
+        return try JSONDecoder().decode(LibraryTrack.self, from: data)
     }
 
     private func waitUntil(_ condition: () async -> Bool) async {

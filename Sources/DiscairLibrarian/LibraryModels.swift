@@ -144,7 +144,7 @@ public struct LibraryTrack: Decodable, Sendable {
     }
 }
 
-public struct LibraryPlaylist: Decodable, Sendable {
+public struct LibraryPlaylist: Decodable, Equatable, Identifiable, Sendable {
     public let id: String
     public let name: String
     public let owner: String
@@ -179,6 +179,11 @@ public struct LibraryPlaylistDetail: Decodable, Sendable {
     public let changed: String?
     public let artworkURL: URL?
     public let tracks: [LibraryTrack]
+
+    public var summary: LibraryPlaylist {
+        LibraryPlaylist(id: id, name: name, owner: owner, comment: comment, isPublic: isPublic,
+                        trackCount: trackCount, duration: duration, changed: changed, artworkURL: artworkURL)
+    }
 
     enum CodingKeys: String, CodingKey {
         case id
