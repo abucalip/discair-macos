@@ -184,6 +184,20 @@ public final class ArtworkStore {
         return id
     }
 
+    /// Owned artist portrait is a relative Librarian route. Never use an arbitrary host from a payload.
+    static func ownedArtistPortraitID(_ url: URL) -> String? {
+        let prefix = "/api/library/artists/"
+        let suffix = "/portrait"
+        guard url.scheme == nil, url.host == nil, url.query == nil, url.fragment == nil,
+              url.path.hasPrefix(prefix), url.path.hasSuffix(suffix) else { return nil }
+        let start = url.path.index(url.path.startIndex, offsetBy: prefix.count)
+        let end = url.path.index(url.path.endIndex, offsetBy: -suffix.count)
+        guard start < end else { return nil }
+        let id = String(url.path[start..<end])
+        guard !id.isEmpty, id != ".", id != "..", !id.contains("/") else { return nil }
+        return id
+    }
+
     /// Synchronously returns an already-cached cover image from memory, avoiding blank flashes and async hops while scrolling.
     func cachedCover(for album: AlbumItem, px: Int, size: OwnedArtworkSize? = nil) -> NSImage? {
         if let url = album.ownedArtworkURL {
@@ -310,9 +324,21 @@ public final class ArtworkStore {
         var source = url
         if source == nil, let librarian { source = try? await librarian.artistImageURL(name: artistName) }
         guard let source else { block(key); return nil }
-        var request = URLRequest(url: source)
-        request.setValue("image/*", forHTTPHeaderField: "Accept")
-        guard let (data, http) = try? await transport.send(request), http.statusCode == 200, let image = NSImage(data: data) else {
+        let data: Data
+        if let portraitID = Self.ownedArtistPortraitID(source) {
+            guard let librarian, let bytes = try? await librarian.ownedArtistPortrait(id: portraitID) else {
+                block(key); return nil
+            }
+            data = bytes
+        } else {
+            var request = URLRequest(url: source)
+            request.setValue("image/*", forHTTPHeaderField: "Accept")
+            guard let (bytes, http) = try? await transport.send(request), http.statusCode == 200 else {
+                block(key); return nil
+            }
+            data = bytes
+        }
+        guard let image = NSImage(data: data) else {
             block(key); return nil
         }
         cache.setObject(image, forKey: key as NSString)

@@ -447,12 +447,16 @@ public struct LibrarianClient: Sendable {
         return try decode(ArtistPageEnvelope.self, data, http).related
     }
 
-    /// An artist photo (`GET /api/artist-image`), found by the server from public sources. Only https addresses.
+    /// An artist photo (`GET /api/artist-image`), either an https address or a relative server portrait route.
     public func artistImageURL(name: String) async throws -> URL? {
         struct Lookup: Decodable { let artworkUrl: String?; enum CodingKeys: String, CodingKey { case artworkUrl = "artwork_url" } }
         let (data, http) = try await authedSend("GET", "api/artist-image?name=" + Self.enc(String(name.prefix(180))), body: nil)
-        guard let s = try decode(Lookup.self, data, http).artworkUrl, let u = URL(string: s), u.scheme == "https" else { return nil }
-        return u
+        guard let s = try decode(Lookup.self, data, http).artworkUrl, let u = URL(string: s) else { return nil }
+        if u.scheme == "https" { return u }
+        if u.scheme == nil, u.host == nil, u.path.hasPrefix("/api/library/artists/"), u.path.hasSuffix("/portrait") {
+            return u
+        }
+        return nil
     }
 
     public struct ArtistPhotoOption: Decodable, Sendable, Equatable, Identifiable {
