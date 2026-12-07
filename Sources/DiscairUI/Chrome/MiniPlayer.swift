@@ -54,7 +54,10 @@ public struct MiniPlayerView: View {
 
     public var body: some View {
         let content = MiniPlayerContent(current: p.current, upNext: p.queue.upNext, live: p.live, liveNow: p.liveNow)
-        if let live = p.live { liveBody(live, content) } else { songBody(content) }
+        Group {
+            if let live = p.live { liveBody(live, content) } else { songBody(content) }
+        }
+        .tint(CU.accent)
     }
 
     /// Mockup `.mini`: the station logo at 52, then LIVE, the name and "On air", then a stop button. No seek bar, clock or

@@ -57,6 +57,7 @@ public struct MenuBarPopover: View {
         }
         .padding(12)
         .frame(width: 300)
+        .tint(CU.accent)
         .preferredColorScheme(state.appearance.mode == .night ? .dark : .light)
         .environment(\.artwork, state.artwork)
         .environment(\.stationLogos, state.stationLogos)

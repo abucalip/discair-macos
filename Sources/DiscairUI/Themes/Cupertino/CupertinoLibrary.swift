@@ -66,7 +66,7 @@ struct CupertinoLibrary: View {
                         .buttonStyle(CapsuleButtonStyle(primary: true, small: true)).disabled(!state.library.isLive)
                         .help("Play the selected song, then the rows below it")
                     if browseClient == nil {
-                        Toggle("No MBID", isOn: $onlyMissingMBID).toggleStyle(.button).controlSize(.small)
+                        Toggle("No MBID", isOn: $onlyMissingMBID).toggleStyle(.button).tint(CU.accent).controlSize(.small)
                             .help("Show only songs without a MusicBrainz id")
                     }
                     CUSegmented(options: ["Table", "Grid", "Columns"], selection: $viewMode)
