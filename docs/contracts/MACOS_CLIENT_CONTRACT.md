@@ -295,7 +295,10 @@ Per the theme rule (each theme owns its screens), the data modules would be shar
 
 ## Library genres
 
-Use `GET /api/library/genres` for the full genre list. Each item has `name`, `tag`, `album_count`, and `song_count`. URL-encode `tag` for `GET /api/genres/{tag}`.
+| Surface | Librarian reads | Client behavior |
+| --- | --- | --- |
+| Cupertino Library › Genres | `GET /api/library/genres`, `GET /api/insights/taste` | List items carry `name`, `tag`, `album_count`, `song_count` and up to nine owned album IDs in `cover_ids` (missing means empty). Match normalized taste values to library tags in the selected `recent`, `mid` or `all_time` window. Show the low-sample caption when applicable. Fall back to album counts when no taste entries match. Fetch covers through the authenticated owned artwork proxy. |
+| Cupertino Genre page | `GET /api/genres/{tag}` (JSON, with `tag` percent-encoded) | Read `capabilities`, `sections.artists`, `sections.albums` and `done`. Popular preserves the server order. Use owned album `id` and optional owned artist `cover_id` for artwork, and `release_group_mbid` for acquisition actions. A partial result offers Retry. Disabled sources stay silent. |
 
 ### Library API migration
 
