@@ -1,0 +1,20 @@
+{
+  "response": {
+    "body": {
+      "items": [
+        {
+          "name": "Post Rock",
+          "tag": "post rock",
+          "album_count": 3,
+          "song_count": 13
+        },
+        {
+          "name": "Singles",
+          "tag": "singles",
+          "album_count": 0,
+          "song_count": 4
+        }
+      ]
+    }
+  }
+}

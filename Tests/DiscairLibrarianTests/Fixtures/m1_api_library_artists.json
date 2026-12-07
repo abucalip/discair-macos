@@ -1,0 +1,30 @@
+{
+  "response": {
+    "body": {
+      "items": [
+        {
+          "id": "ar1",
+          "key": "ash",
+          "name": "Ash",
+          "album_count": 1,
+          "plays": 0,
+          "added": null,
+          "artwork_url": "/api/owned/artwork/ar1"
+        },
+        {
+          "id": "ar2",
+          "key": "ash",
+          "name": "Ash",
+          "album_count": 3,
+          "plays": 0,
+          "added": null,
+          "artwork_url": "/api/owned/artwork/ar2"
+        }
+      ],
+      "next_cursor": "eyJvIjoyLCJxIjoiIiwicyI6Im5hbWUiLCJyIjoiYXNjIn0",
+      "total": 3,
+      "index_state": "fresh",
+      "snapshot_at": "2026-12-07T00:24:23Z"
+    }
+  }
+}

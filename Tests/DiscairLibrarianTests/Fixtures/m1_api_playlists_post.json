@@ -1,0 +1,65 @@
+{
+  "response": {
+    "body": {
+      "id": "created",
+      "name": "My playlist",
+      "owner": "listener",
+      "comment": "a note",
+      "public": false,
+      "track_count": 3,
+      "duration": 32,
+      "changed": "2026-12-06T12:34:56Z",
+      "artwork_url": "/api/owned/artwork/pl-cover_0123456789abcdef",
+      "tracks": [
+        {
+          "navidrome_id": "two",
+          "duration": null,
+          "bit_rate": null,
+          "suffix": null,
+          "sampling_rate": null,
+          "bit_depth": null,
+          "track_number": null,
+          "disc_number": 1,
+          "artwork_url": null,
+          "id": "two",
+          "title": "Two",
+          "artist": "",
+          "album": "",
+          "album_id": null
+        },
+        {
+          "navidrome_id": "one",
+          "duration": 32,
+          "bit_rate": 950,
+          "suffix": "flac",
+          "sampling_rate": 44100,
+          "bit_depth": 16,
+          "track_number": 3,
+          "disc_number": 2,
+          "artwork_url": "/api/owned/artwork/album-id",
+          "id": "one",
+          "title": "One",
+          "artist": "Artist",
+          "album": "Record",
+          "album_id": "album-id"
+        },
+        {
+          "navidrome_id": "two",
+          "duration": null,
+          "bit_rate": null,
+          "suffix": null,
+          "sampling_rate": null,
+          "bit_depth": null,
+          "track_number": null,
+          "disc_number": 1,
+          "artwork_url": null,
+          "id": "two",
+          "title": "Two",
+          "artist": "",
+          "album": "",
+          "album_id": null
+        }
+      ]
+    }
+  }
+}

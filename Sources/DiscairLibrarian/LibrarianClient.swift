@@ -648,7 +648,7 @@ public struct LibrarianClient: Sendable {
         return (data, http)
     }
 
-    private func authedStream(_ method: String, _ path: String) async throws -> (AsyncThrowingStream<ServerSentEvent, Error>, HTTPURLResponse) {
+    func authedStream(_ method: String, _ path: String) async throws -> (AsyncThrowingStream<ServerSentEvent, Error>, HTTPURLResponse) {
         let req = makeRequest(method, path, body: nil, contentType: "application/json", accept: "text/event-stream")
         var (events, http): (AsyncThrowingStream<ServerSentEvent, Error>, HTTPURLResponse)
         do { (events, http) = try await transport.stream(req) }

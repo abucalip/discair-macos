@@ -1,0 +1,33 @@
+{
+  "response": {
+    "body": {
+      "items": [
+        {
+          "navidrome_id": "s1",
+          "duration": 284,
+          "bit_rate": 1411,
+          "suffix": "flac",
+          "sampling_rate": 44100,
+          "bit_depth": 16,
+          "track_number": 3,
+          "disc_number": 2,
+          "artwork_url": "/api/owned/artwork/al1",
+          "id": "s1",
+          "title": "Écho",
+          "artist": "The Band",
+          "artist_key": "band",
+          "album": "Mélange",
+          "album_id": "al1",
+          "album_key": "melange",
+          "album_artist_key": "various artists",
+          "year": 2000,
+          "added": "2025-01-01T00:00:00+00:00"
+        }
+      ],
+      "next_cursor": "eyJvIjoxLCJxIjoiZWNobyIsInMiOiJ0aXRsZSIsInIiOiJhc2MiLCJjIjoic29uZ3MifQ",
+      "total": 2,
+      "index_state": "fresh",
+      "snapshot_at": "1970-01-01T00:00:00Z"
+    }
+  }
+}

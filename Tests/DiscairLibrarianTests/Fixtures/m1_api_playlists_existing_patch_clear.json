@@ -1,0 +1,16 @@
+{
+  "response": {
+    "body": {
+      "id": "existing",
+      "name": "Changed",
+      "owner": "listener",
+      "comment": "a note",
+      "public": false,
+      "track_count": 0,
+      "duration": 32,
+      "changed": "2026-12-06T12:34:56Z",
+      "artwork_url": "/api/owned/artwork/pl-cover_0123456789abcdef",
+      "tracks": []
+    }
+  }
+}

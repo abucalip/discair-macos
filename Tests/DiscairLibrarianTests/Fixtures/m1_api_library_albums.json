@@ -1,0 +1,45 @@
+{
+  "response": {
+    "body": {
+      "items": [
+        {
+          "id": "al3",
+          "key": "ash/1977",
+          "name": "1977",
+          "artist": "Ash",
+          "artist_key": "ash",
+          "year": 1996,
+          "added": null,
+          "song_count": 13,
+          "artwork_url": "/api/owned/artwork/al3"
+        },
+        {
+          "id": "al1",
+          "key": "radiohead/kid a",
+          "name": "Kid A",
+          "artist": "Radiohead",
+          "artist_key": "radiohead",
+          "year": 2000,
+          "added": null,
+          "song_count": 10,
+          "artwork_url": "/api/owned/artwork/al1"
+        },
+        {
+          "id": "al2",
+          "key": "radiohead/airbag",
+          "name": "Airbag",
+          "artist": "Radiohead",
+          "artist_key": "radiohead",
+          "year": null,
+          "added": null,
+          "song_count": 1,
+          "artwork_url": "/api/owned/artwork/al2"
+        }
+      ],
+      "next_cursor": null,
+      "total": 3,
+      "index_state": "fresh",
+      "snapshot_at": "2026-12-07T00:24:23Z"
+    }
+  }
+}

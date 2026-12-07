@@ -10,6 +10,7 @@ Paths are relative to the repository root.
 | Core networking, profiles, secrets, and errors | `Sources/DiscairCore/` |
 | Navidrome / Subsonic client and models | `Sources/DiscairNavidrome/` |
 | Librarian API client, discovery, paths, radio, and Playlist Inbox | `Sources/DiscairLibrarian/` |
+| Librarian library browsing, search, detail, and playlists | `Sources/DiscairLibrarian/LibraryClient.swift`, `Sources/DiscairLibrarian/LibraryModels.swift`; focused tests: `LibraryMigrationClientTests` |
 | Audio playback, queue, cache, EQ, and scrobbling | `Sources/DiscairAudio/` |
 | Desktop widget | `Sources/DiscairWidget/` |
 
