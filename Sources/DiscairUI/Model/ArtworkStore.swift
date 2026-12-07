@@ -44,7 +44,7 @@ public final class ArtworkStore {
     @ObservationIgnored private let albumCache: NSCache<NSString, NSImage> = {
         let c = NSCache<NSString, NSImage>(); c.countLimit = 120; c.totalCostLimit = 96 * 1024 * 1024; return c
     }()
-    @ObservationIgnored private var albumLoads: [String: AlbumLoad] = [:]
+    @ObservationIgnored private var imageLoads: [String: AlbumLoad] = [:]
     @ObservationIgnored private var indexes: [String: ArtworkIndex] = [:]
     /// The owner's cover picks (docs/archive/completed/artwork.md, idea 7), library album id to artwork image id. Views read it, so a new pick redraws.
     public private(set) var choices: [String: Int] = [:]
@@ -53,7 +53,7 @@ public final class ArtworkStore {
 
     private final class AlbumLoad: @unchecked Sendable {
         let task: Task<NSImage?, Never>
-        var waiters = 0
+        var waiters: Set<UUID> = []
         init(task: Task<NSImage?, Never>) { self.task = task }
     }
 
@@ -102,17 +102,38 @@ public final class ArtworkStore {
     /// An owned album's cover as the Librarian resolves it: the owner's pick, or the best front when the library has no cover or a
     /// small one. nil when the server has nothing better (404) or cannot be reached.
     public func ownedCover(albumID: String, px: Int) async -> NSImage? {
-        let key = "owned|\(albumID)|\(choices[albumID] ?? 0)|\(px)"
+        let key = ownedCoverKey(albumID, px: px)
         if let hit = cache.object(forKey: key as NSString) { return hit }
         guard !isBlocked(key), let librarian else { return nil }
-        do {
-            let got = try await librarian.ownedCover(albumID: albumID, px: px)
-            guard !got.isPDF, let image = NSImage(data: got.data) else { block(key); return nil }
-            cache.setObject(image, forKey: key as NSString)
-            return image
-        } catch DiscairError.server(let status, _) where status == 404 {
-            block(key); return nil
-        } catch { return nil }
+        let connection = generation
+        let loadKey = "\(key)|\(connection)"
+        let load: AlbumLoad
+        if let running = imageLoads[loadKey], !running.task.isCancelled {
+            load = running
+        } else {
+            load = AlbumLoad(task: Task { [weak self] in
+                do {
+                    let got = try await librarian.ownedCover(albumID: albumID, px: px)
+                    guard let self, self.generation == connection, !Task.isCancelled else { return nil }
+                    guard !got.isPDF, let image = NSImage(data: got.data) else { self.block(key); return nil }
+                    self.cache.setObject(image, forKey: key as NSString)
+                    return image
+                } catch DiscairError.server(let status, _) where status == 404 {
+                    if let self, self.generation == connection, !Task.isCancelled { self.block(key) }
+                    return nil
+                } catch {
+                    return nil
+                }
+            })
+            imageLoads[loadKey] = load
+        }
+        let result = await awaitImage(load)
+        if load.waiters.isEmpty, imageLoads[loadKey] === load { imageLoads[loadKey] = nil }
+        return connection == generation ? result : nil
+    }
+
+    private func ownedCoverKey(_ id: String, px: Int) -> String {
+        "owned|\(id)|\(choices[id] ?? 0)|\(px)"
     }
 
     private static func lookupCacheKey(artist: String, album: String, rgid: String?) -> String {
@@ -146,7 +167,7 @@ public final class ArtworkStore {
     func cachedCover(for album: AlbumItem, px: Int) -> NSImage? {
         if let url = album.ownedArtworkURL {
             guard let id = Self.ownedArtworkID(url) else { return nil }
-            return cache.object(forKey: "owned|\(id)|\(choices[id] ?? 0)|\(px)" as NSString)
+            return cache.object(forKey: ownedCoverKey(id, px: px) as NSString)
         }
         if album.owned {
             let id = album.remoteID.flatMap { $0.isEmpty ? nil : $0 }
@@ -399,34 +420,39 @@ public final class ArtworkStore {
         }
         guard !isBlocked(key), let librarian else { return nil }
         let load: AlbumLoad
-        if let running = albumLoads[key] { load = running } else {
+        if let running = imageLoads[key], !running.task.isCancelled { load = running } else {
             let task = Task<NSImage?, Never> { [weak self] in
                 do {
                     let got = try await librarian.artworkImage(id: image.imageID, size: size)
-                    guard !got.isPDF, let decoded = NSImage(data: got.data) else { await self?.markFailed(key); return nil }
+                    guard !got.isPDF, let decoded = NSImage(data: got.data) else { self?.markFailed(key); return nil }
                     await self?.keep(decoded, data: got.data, key: key, diskKey: diskKey)
                     return decoded
                 } catch DiscairError.server(let status, _) where status == 404 {
-                    await self?.markFailed(key); return nil
+                    self?.markFailed(key); return nil
                 } catch {
                     return nil
                 }
             }
             load = AlbumLoad(task: task)
-            albumLoads[key] = load
+            imageLoads[key] = load
         }
-        load.waiters += 1
+        let value = await awaitImage(load)
+        if load.waiters.isEmpty, imageLoads[key] === load { imageLoads[key] = nil }
+        return value
+    }
+
+    private func awaitImage(_ load: AlbumLoad) async -> NSImage? {
+        let waiter = UUID()
+        load.waiters.insert(waiter)
+        defer { load.waiters.remove(waiter) }
         let value = await withTaskCancellationHandler {
             await load.task.value
         } onCancel: {
             Task { @MainActor in
-                load.waiters -= 1
-                if load.waiters <= 0 { load.task.cancel() }
+                if load.waiters.remove(waiter) != nil, load.waiters.isEmpty { load.task.cancel() }
             }
         }
-        if !Task.isCancelled { load.waiters -= 1 }
-        if load.waiters <= 0, albumLoads[key] === load { albumLoads[key] = nil }
-        return value
+        return Task.isCancelled ? nil : value
     }
 
     /// A PDF booklet's bytes (`size=full`), whole: it can be tens of MB, so only the last one is kept in memory (the media cache, when

@@ -303,7 +303,7 @@ private struct GenreAlbumTile: View {
     }
 }
 
-private struct GenreArtwork: View {
+struct GenreArtwork: View {
     let name: String
     let coverID: String?
     let pixels: Int
@@ -327,7 +327,7 @@ private extension GenrePage.Artist {
     var genreIdentity: String { owned ? "owned:" + (id ?? key) : key }
 }
 
-private extension GenrePage.Album {
+extension GenrePage.Album {
     var genreIdentity: String { owned ? "owned:" + (id ?? key) : key }
 
     var genreAlbumItem: AlbumItem {
@@ -346,6 +346,6 @@ private func genreArtworkURL(_ id: String) -> URL? {
     return components.url
 }
 
-private func genreCount(_ count: Int, _ noun: String) -> String {
+func genreCount(_ count: Int, _ noun: String) -> String {
     "\(count.formatted()) \(noun)\(count == 1 ? "" : "s")"
 }

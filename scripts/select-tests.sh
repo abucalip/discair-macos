@@ -21,8 +21,12 @@ while IFS= read -r f; do
       add LibraryMigration ;;
     Sources/DiscairLibrarian/GenrePage.swift|Tests/DiscairLibrarianTests/LibrarianClientGenreTests.swift|Tests/DiscairLibrarianTests/Fixtures/genre_page.json|Sources/DiscairUI/Model/GenreModel.swift|Sources/DiscairUI/Model/GenreListRules.swift|Tests/DiscairUITests/GenreModelTests.swift|Tests/DiscairUITests/GenreListRulesTests.swift)
       add Genre ;;
+    Sources/DiscairUI/Model/ArtworkStore.swift)
+      add Artwork ;;
     Sources/DiscairLibrarian/*)  add Librarian UI ;;
     Sources/DiscairAudio/*)      add Audio UI ;;
+    Sources/DiscairUI/Themes/Cupertino/CupertinoGenresTab.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoGenreTiles.swift|Tests/DiscairUITests/CupertinoGenresTabTests.swift)
+      add GenresTab ;;
     Sources/DiscairUI/Themes/Cupertino/CupertinoGenre.swift|Tests/DiscairUITests/CupertinoGenrePageTests.swift)
       add GenrePage ;;
     Sources/DiscairUI/Themes/Cupertino/RadioComponents.swift|Tests/DiscairUITests/RadioComponentsRenderTests.swift)
@@ -35,7 +39,9 @@ while IFS= read -r f; do
       add ArtistEditionIdentity ;;
     Sources/DiscairLibrarian/RuntimeDiagnostics.swift|Sources/DiscairUI/Model/WorkerDiagnosticsModel.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoWorkerDiagnostics.swift|Tests/DiscairLibrarianTests/RuntimeDiagnosticsTests.swift|Tests/DiscairUITests/WorkerDiagnosticsModelTests.swift)
       add WorkerDiagnostics ;;
-    Sources/DiscairUI/Model/LibraryBrowse.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoLibraryBrowse.swift|Tests/DiscairUITests/LibraryBrowseTests.swift|Tests/DiscairUITests/LibraryDetailAndSearchTests.swift)
+    Sources/DiscairUI/Themes/Cupertino/CupertinoLibraryBrowse.swift)
+      add GenresTab ;;
+    Sources/DiscairUI/Model/LibraryBrowse.swift|Tests/DiscairUITests/LibraryBrowseTests.swift|Tests/DiscairUITests/LibraryDetailAndSearchTests.swift)
       add LibraryBrowse UI ;;
     Sources/DiscairUI/Model/AppState.swift|Tests/DiscairUITests/CupertinoPagesRenderTests.swift)
       radio_shared_changed=true ;;
@@ -64,7 +70,7 @@ fi
 # Keep the full-suite fallback for CI configuration edits outside recognized changes.
 if $config_changed; then
   case "$picked" in
-    *" Playlists "*|*" Genre "*|*" GenrePage "*) ;;
+    *" Playlists "*|*" Genre "*|*" GenrePage "*|*" GenresTab "*) ;;
     " RadioComponentsRenderTests "|" RadioStations "|" RadioExplore "|" RadioExplore RadioStations "|" RadioStations RadioExplore "|" Librarian UI LibraryMigration "|" LibraryMigration Librarian UI "|" LibraryMigration "|" UI LibraryBrowse "|" LibraryBrowse UI ") ;;
     *) all=true ;;
   esac
@@ -97,6 +103,12 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
   esac
   case "$picked" in
     *" Playlists "*) regex="$regex${regex:+|}PlayQueueTests|StreamURLTests|ScrobbleClientTests|ScrobbleTrackerTests" ;;
+  esac
+  case "$picked" in
+    *" Artwork "*) regex="$regex${regex:+|}CacheModelTests|ArtworkBackdropTests|NowPlayingArtworkUITests|PlayerBarRefinementTests" ;;
+  esac
+  case "$picked" in
+    *" GenresTab "*) regex="$regex${regex:+|}CupertinoGenresTabTests|LibraryBrowseTests" ;;
   esac
   case "$picked" in
     *" GenrePage "*) regex="$regex${regex:+|}CupertinoGenrePageTests" ;;
