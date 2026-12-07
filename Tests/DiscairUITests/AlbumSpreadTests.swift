@@ -101,13 +101,15 @@ struct AlbumSpreadTests {
         #expect(m.content == AlbumSpread.sample && !m.isLive)
     }
 
-    @Test func theLibrariansDescriptionFillsTheNotesOnlyWhenNavidromeHasNone() {
+    @Test func theLibrariansDescriptionTakesPrecedenceOverNavidromeNotesAndFallsBackWhenEmpty() {
         let d = AlbumDescription(paragraphs: ["First.", " ", "Second."], source: "Wikipedia", url: "https://en.wikipedia.org/wiki/X", license: "CC BY-SA")
         let fill = AlbumSpread.build(facts: nil, info: nil, artist: nil, description: d, libraryArtists: [])
         #expect(fill.notes == "First.\n\nSecond." && fill.notesSource == "Wikipedia · CC BY-SA" && fill.notesURL?.host == "en.wikipedia.org")
-        let own = AlbumSpread.build(facts: nil, info: NavidromeAlbumInfo(notes: "Mine"), artist: nil, description: d, libraryArtists: [])
-        #expect(own.notes == "Mine" && own.notesSource == nil)
+        let preferred = AlbumSpread.build(facts: nil, info: NavidromeAlbumInfo(notes: "Truncated summary"), artist: nil, description: d, libraryArtists: [])
+        #expect(preferred.notes == "First.\n\nSecond." && preferred.notesSource == "Wikipedia · CC BY-SA")
         let none = AlbumDescription(paragraphs: [], source: nil, url: nil, license: nil)
+        let fallback = AlbumSpread.build(facts: nil, info: NavidromeAlbumInfo(notes: "Mine"), artist: nil, description: none, libraryArtists: [])
+        #expect(fallback.notes == "Mine" && fallback.notesSource == nil)
         #expect(AlbumSpread.build(facts: nil, info: nil, artist: nil, description: none, libraryArtists: []).isEmpty)
     }
 

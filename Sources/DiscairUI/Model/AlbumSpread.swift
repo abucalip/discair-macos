@@ -65,14 +65,16 @@ public enum AlbumSpread {
     public static func build(facts: NavidromeAlbumFacts?, info: NavidromeAlbumInfo?, artist: NavidromeArtistInfo?,
                              description: AlbumDescription? = nil, libraryArtists: [String]) -> AlbumSpreadContent {
         var out = AlbumSpreadContent()
-        out.notes = info?.notes.flatMap(cleanNotes)
-        if out.notes == nil, let d = description {
+        if let d = description {
             let paras = d.paragraphs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
             if !paras.isEmpty {
                 out.notes = paras.joined(separator: "\n\n")
                 out.notesSource = [d.source, d.license].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
                 out.notesURL = d.url.flatMap(webURL)
             }
+        }
+        if out.notes == nil {
+            out.notes = info?.notes.flatMap(cleanNotes)
         }
         out.credits = credits(facts?.credits ?? [])
 
