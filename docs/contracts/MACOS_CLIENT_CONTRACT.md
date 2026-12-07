@@ -20,7 +20,7 @@ Out of scope: App Store distribution, Intel Macs, macOS before 26, multi-user, a
 | Target | macOS 26, Apple Silicon only. |
 | Distribution | Personal app, no App Store. Auto-update with Sparkle. Ad-hoc signed, no Developer account (section 10). |
 | Audio | `AVAudioEngine` pipeline for maximum fidelity: native decode (FLAC, ALAC, MP3, AAC, Opus), 10-band EQ, true crossfade, gapless, output at the file's sample rate where the device supports it. Original file by default; optional bitrate cap. |
-| Server access | Direct to Navidrome for library and `stream.view`; Librarian for recommendations, detail, acquisition. Same split as `ANDROID_CLIENT_CONTRACT.md` 5. |
+| Server access | Librarian for Library browsing when connected, recommendations, enrichment, and acquisition. Navidrome continues to serve `stream.view` and legacy library flows. |
 | New endpoints | None invented. Gaps are written up as contract proposals; the owner has said missing data may be created as needed, each through a proposal. |
 | Users | Single owner. |
 | Credentials | macOS Keychain. Separate Navidrome and Librarian logins. Not shared with any other app. Never logged or shown (same as Android player contract 2). |
@@ -85,6 +85,8 @@ LB-21 uses the stored [radio mix API](https://github.com/abucalip/navi-librarian
 LB-26 adds Personal and Upcoming with Album, EP and Single filters to Discover → New releases. The [Fresh Releases API](https://github.com/abucalip/navi-librarian/blob/main/docs/contracts/FRESH_RELEASES_CONTRACT.md) supplies dates, status and album IDs. Owned releases open by Navidrome ID. Other releases open by MusicBrainz release-group ID and expose Get only when the server enables acquisition. The MusicBrainz feed stays available as a fallback.
 
 LB-35 adds named swatches to Discover → Cover Color. The [Cover Color API](https://github.com/abucalip/navi-librarian/blob/main/docs/contracts/SERVER_V2_CONTRACT.md#get-apidiscoverycover-color-lb-32) supplies ranked album covers and canonical album routes. Owned matches open by Navidrome ID. Other matches open using the supplied artist and album keys.
+
+The Library tab uses Librarian for artist, album, song, and genre browsing when connected. Artist, album, and song requests use opaque cursors tied to the query and sort. Album and song covers from browse rows use the authenticated owned artwork proxy. Without a Librarian session, the existing Navidrome library and saved pages remain available. Listening history, taste drill-down, and the song Columns view continue using their existing data sources.
 
 For the planned Librarian detail migration, request `enrich=false` for the first artist or album response. Queue owned tracks with `navidrome_id` as the stream and scrobble ID. Use `artwork_url` with the Librarian session and honor its private cache headers and `ETag`. The [server contract](https://github.com/abucalip/navi-librarian/blob/main/docs/contracts/SERVER_V2_CONTRACT.md#local-first-artist-and-album-detail) defines the track fields and the follow-up enrichment request.
 

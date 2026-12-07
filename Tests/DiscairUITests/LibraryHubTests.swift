@@ -63,7 +63,7 @@ import Testing
     }
 
     @Test func openingASongFromSearchMarksItOnTheAlbum() {
-        let state = AppState()
+        let state = AppState(output: FakeOutput())
         let a = Fixtures.albums[0]
         state.open(album: a, highlighting: "After the Flood")
         #expect(state.screen == .album && state.highlightedSong == "After the Flood")

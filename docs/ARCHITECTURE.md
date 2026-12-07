@@ -28,6 +28,7 @@ Paths are relative to the repository root.
 | Cover Color | `Sources/DiscairLibrarian/CoverColor.swift`, `Sources/DiscairUI/Model/DiscoveryModel.swift`, `Sources/DiscairUI/Themes/Cupertino/CupertinoCoverColor.swift`; focused tests: `DiscoveryClientTests`, `CoverColorTests` |
 | Multilingual artist & edition identity | `Sources/DiscairLibrarian/ArtistEditionIdentity.swift`, `Sources/DiscairUI/Chrome/ArtistIdentityViews.swift`, `Sources/DiscairUI/Chrome/AlbumEditionViews.swift`; focused tests: `ArtistEditionIdentityTests`, `ArtistEditionIdentityUITests` |
 | Worker diagnostics (Settings › Worker) | `Sources/DiscairLibrarian/RuntimeDiagnostics.swift`, `Sources/DiscairUI/Model/WorkerDiagnosticsModel.swift`, `Sources/DiscairUI/Themes/Cupertino/CupertinoWorkerDiagnostics.swift`; focused tests: `RuntimeDiagnosticsTests`, `WorkerDiagnosticsModelTests` |
+| Library tab cursor browsing | `Sources/DiscairUI/Model/LibraryBrowse.swift`, `Sources/DiscairUI/Themes/Cupertino/CupertinoLibraryHub.swift`; focused tests: `LibraryBrowseTests` |
 | View models and state | `Sources/DiscairUI/Model/` |
 | Themes and Cupertino presentation | `Sources/DiscairUI/Themes/` |
 

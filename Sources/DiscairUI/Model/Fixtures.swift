@@ -19,6 +19,7 @@ public struct AlbumItem: Identifiable, Equatable, Sendable {
     public var remoteID: String? = nil
     /// Navidrome cover art id; the image is fetched through `ArtworkStore`.
     public var coverArt: String? = nil
+    public var ownedArtworkURL: URL? = nil
     /// Librarian's reason and suggested tracks, for picks.
     public var reason: String? = nil
     /// Star Operation S1c: the short "why" line (`pickReason`), shown above the longer reason.
@@ -49,6 +50,7 @@ public struct ArtistItem: Identifiable, Equatable, Sendable {
     public let name: String
     public let albumCount: Int
     public var musicBrainzID: String? = nil
+    public var artistKey: String? = nil
     /// First letter for the A-Z index ("#" for anything that is not a letter).
     public var letter: String {
         guard let c = name.folding(options: .diacriticInsensitive, locale: nil).uppercased().first, c.isLetter else { return "#" }

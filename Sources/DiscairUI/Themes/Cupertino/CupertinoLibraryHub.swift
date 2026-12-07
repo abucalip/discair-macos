@@ -25,7 +25,8 @@ struct CupertinoLibraryHub: View {
     var body: some View {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let tab = state.libraryTab
-        let request = searchRequest(query: text, tab: tab)
+        let usesBrowse = state.libraryBrowse.client != nil && tab != .overview
+        let request = searchRequest(query: usesBrowse || tab == .genres ? "" : text, tab: tab)
         let appliedQuery = !text.isEmpty && matches?.tab == tab ? matches?.query ?? "" : ""
         let filtered = text.isEmpty ? nil : (matches?.tab == tab ? matches?.rows ?? LibrarySearchResults() : LibrarySearchResults())
         let remoteQuery = tab == .overview ? text : ""
@@ -51,19 +52,20 @@ struct CupertinoLibraryHub: View {
             Group {
                 switch tab {
                 case .overview: overview
-                case .artists: CupertinoArtistsIndex(state: state, showHeader: false, filtered: filtered?.artists)
-                case .albums: CupertinoAlbumsGrid(state: state, query: appliedQuery, showHeader: false, filtered: filtered?.albums)
-                case .songs: CupertinoLibrary(state: state, query: appliedQuery, embedded: true, filtered: filtered?.songs)
+                case .artists: CupertinoArtistsIndex(state: state, query: usesBrowse ? text : "", showHeader: false, filtered: filtered?.artists)
+                case .albums: CupertinoAlbumsGrid(state: state, query: usesBrowse ? text : appliedQuery, showHeader: false, filtered: filtered?.albums)
+                case .songs: CupertinoLibrary(state: state, query: usesBrowse ? text : appliedQuery, embedded: true, filtered: filtered?.songs)
+                case .genres: CupertinoLibraryGenres(state: state, query: text)
                 }
             }
             .zIndex(1)
         }
         .onAppear(perform: syncTab)
         .onChange(of: state.screen) { _, _ in syncTab() }
-        .task(id: state.library.isLive) { await state.loadAllSongs() }
+        .task(id: tab) { if tab == .overview { await state.loadAllSongs() } }
         .task { await state.playlists.load() }
         .task(id: request) {
-            guard !text.isEmpty else { matches = nil; return }
+            guard !request.query.isEmpty else { matches = nil; return }
             let rows = await request.results()
             guard !Task.isCancelled, state.libraryTab == tab,
                   state.librarySearch.trimmingCharacters(in: .whitespacesAndNewlines) == text else { return }
@@ -110,14 +112,25 @@ struct CupertinoLibraryHub: View {
     // MARK: Overview
 
     private var overview: some View {
-        HStack(alignment: .top, spacing: 0) {
+        let client = state.libraryBrowse.client
+        let page = state.libraryBrowse.recent
+        let request = LibraryBrowseRequest(connection: state.libraryBrowse.connection, query: "", sort: "added")
+        return HStack(alignment: .top, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Recently Added").font(CU.title(20)).padding(.bottom, 16).accessibilityAddTraits(.isHeader)
-                    if state.library.phase == .loading { Text("Loading your library…").foregroundStyle(CU.textSecondary).padding(.bottom, 8) }
-                    if case .failed(let m) = state.library.phase { CUErrorLine(message: m).padding(.bottom, 8) }
+                    if client == nil, state.library.phase == .loading { Text("Loading your library…").foregroundStyle(CU.textSecondary).padding(.bottom, 8) }
+                    if client == nil, case .failed(let m) = state.library.phase { CUErrorLine(message: m).padding(.bottom, 8) }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 128, maximum: 128), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
-                        ForEach(state.visible(state.library.recent)) { a in AlbumTile(state: state, album: a) }
+                        let recent = client == nil ? state.library.recent : page.items.enumerated().map {
+                            LibraryBrowse.album($0.element, index: $0.offset)
+                        }
+                        ForEach(state.visible(recent)) { a in AlbumTile(state: state, album: a) }
+                    }
+                    if let client {
+                        LibraryBrowseFooter(page: page, request: request, fetch: {
+                            try await client.libraryAlbums(sort: "added", cursor: $0, limit: 24)
+                        }, prefetch: false)
                     }
                 }
                 .padding(.leading, CU.Space.xl).padding(.trailing, 16)
@@ -125,6 +138,10 @@ struct CupertinoLibraryHub: View {
             }
             .scrollEdgeEffectStyle(.hard, for: .top)
             LibraryRecentlyPlayed(state: state)
+        }
+        .task(id: request) {
+            guard let client else { return }
+            await page.start { try await client.libraryAlbums(sort: "added", cursor: $0, limit: 24) }
         }
     }
 

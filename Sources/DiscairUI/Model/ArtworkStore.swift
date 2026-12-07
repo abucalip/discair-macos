@@ -132,8 +132,22 @@ public final class ArtworkStore {
         await Task.detached(priority: .utility) { media.store(data: data, key: key, ext: ext) }.value
     }
 
+    /// Owned browse artwork is a relative Librarian route. Never use an arbitrary host from a payload.
+    static func ownedArtworkID(_ url: URL) -> String? {
+        let prefix = "/api/owned/artwork/"
+        guard url.scheme == nil, url.host == nil, url.query == nil, url.fragment == nil,
+              url.path.hasPrefix(prefix) else { return nil }
+        let id = String(url.path.dropFirst(prefix.count))
+        guard !id.isEmpty, id != ".", id != "..", !id.contains("/") else { return nil }
+        return id
+    }
+
     /// Synchronously returns an already-cached cover image from memory, avoiding blank flashes and async hops while scrolling.
     func cachedCover(for album: AlbumItem, px: Int) -> NSImage? {
+        if let url = album.ownedArtworkURL {
+            guard let id = Self.ownedArtworkID(url) else { return nil }
+            return cache.object(forKey: "owned|\(id)|\(choices[id] ?? 0)|\(px)" as NSString)
+        }
         if album.owned {
             let id = album.remoteID.flatMap { $0.isEmpty ? nil : $0 }
             if let id, let choice = choices[id],
@@ -477,7 +491,9 @@ struct ArtworkImage: View {
     @Environment(\.artwork) private var store
     @State private var image: NSImage?
 
-    private var pick: Int? { album.remoteID.flatMap { store?.choices[$0] } }
+    private var ownedArtworkID: String? { album.ownedArtworkURL.flatMap(ArtworkStore.ownedArtworkID) }
+    private var pick: Int? { (ownedArtworkID ?? album.remoteID).flatMap { store?.choices[$0] } }
+    private var artworkKey: String { album.ownedArtworkURL?.absoluteString ?? album.coverArt ?? album.remoteID ?? "" }
 
     var body: some View {
         let shown = image ?? store?.cachedCover(for: album, px: px)
@@ -486,14 +502,16 @@ struct ArtworkImage: View {
         Color.clear
             .overlay { if let shown { Image(nsImage: shown).resizable().scaledToFill().allowsHitTesting(false) } }
             .clipped()
-            .task(id: "\(album.coverArt ?? "")@\(px)|\(album.owned ? "" : album.artist + "|" + album.title + "|" + (album.releaseGroupMBID ?? ""))|\(store?.generation ?? 0)|\(pick ?? 0)") {
+            .task(id: "\(artworkKey)@\(px)|\(album.owned ? "" : album.artist + "|" + album.title + "|" + (album.releaseGroupMBID ?? ""))|\(store?.generation ?? 0)|\(pick ?? 0)") {
             guard let store else { image = nil; return }
             if let hit = store.cachedCover(for: album, px: px) {
                 image = hit
                 return
             }
             image = nil
-            if album.owned {
+            if album.ownedArtworkURL != nil {
+                if let ownedArtworkID { image = await store.ownedCover(albumID: ownedArtworkID, px: px) }
+            } else if album.owned {
                 // The owner's pick wins on every screen, and a missing or small cover falls back to the best front (never an artist photo).
                 image = await store.libraryCover(albumID: album.remoteID, coverArt: album.coverArt, px: px)
             } else if let id = album.coverArt {
