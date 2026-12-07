@@ -2,7 +2,7 @@ import Foundation
 
 /// The tabs of the Library page. `overview` is the landing view: Recently Added tiles and the Recently played pane.
 public enum LibraryTab: String, CaseIterable, Sendable, Identifiable {
-    case overview = "Overview", artists = "Artists", albums = "Albums", songs = "Songs"
+    case overview = "Overview", artists = "Artists", albums = "Albums", songs = "Songs", genres = "Genres"
     public var id: String { rawValue }
 }
 
@@ -47,6 +47,8 @@ struct LibrarySearchRequest: Equatable, Sendable {
                 LibrarySearchResults(albums: LibrarySearch.albums(library.visibleAlbums(), query: query))
             case .songs:
                 LibrarySearchResults(songs: LibrarySearch.songs(songs, query: query))
+            case .genres:
+                LibrarySearchResults()
             }
         }
     }

@@ -1,3 +1,4 @@
+import DiscairLibrarian
 import SwiftUI
 
 /// Library: Songs table with sortable columns and a selected row, a source segmented control, and a view switch with
@@ -9,6 +10,7 @@ struct CupertinoLibrary: View {
     /// Inside the Library page: no heading or source switch of its own.
     var embedded = false
     var filtered: [SongRow]?
+    @State private var browse = LibraryBrowsePage<LibraryTrack>()
     @State private var sortKey: SongColumn = .title
     @State private var ascending = true
     @State private var selected = 1
@@ -19,8 +21,34 @@ struct CupertinoLibrary: View {
     @State private var page = 0
     static let pageSize = 100
 
+    private var browseClient: LibrarianClient? {
+        state.tasteFilter == nil ? state.libraryBrowse.client : nil
+    }
+
+    private var browseRequest: LibraryBrowseRequest {
+        let sort: String
+        switch sortKey {
+        case .title: sort = "title"
+        case .artist: sort = "artist"
+        case .year: sort = "year"
+        case .added: sort = "added"
+        default: sort = "title"
+        }
+        return LibraryBrowseRequest(connection: state.libraryBrowse.connection, query: query,
+                                    sort: sort, ascending: ascending)
+    }
+
+    private func fetch(_ client: LibrarianClient, request: LibraryBrowseRequest, cursor: String?) async throws -> LibraryPage<LibraryTrack> {
+        try await client.librarySongs(query: request.query, sort: request.sort,
+                                      order: request.ascending ? "asc" : "desc", cursor: cursor, limit: Self.pageSize)
+    }
+
     private var rows: [SongRow] {
-        let source = filtered ?? LibrarySearch.songs(state.library.songs, query: query)
+        if browseClient != nil {
+            return browse.items.enumerated().map { LibraryBrowse.song($0.element, index: $0.offset) }
+        }
+        let source = state.tasteFilter == nil ? filtered ?? LibrarySearch.songs(state.library.songs, query: query)
+            : LibrarySearch.songs(state.library.songs, query: query)
         return SongTable.sorted(source.filter { state.tasteFilter?.matches($0) ?? true },
                                 by: sortKey, ascending: ascending, onlyMissingMBID: onlyMissingMBID)
     }
@@ -37,8 +65,10 @@ struct CupertinoLibrary: View {
                     Button { let shown = rows; if let i = shown.firstIndex(where: { $0.id == selected }) { state.play(rows: shown, startAt: i) } } label: { Label("Play", systemImage: "play.fill") }
                         .buttonStyle(CapsuleButtonStyle(primary: true, small: true)).disabled(!state.library.isLive)
                         .help("Play the selected song, then the rows below it")
-                    Toggle("No MBID", isOn: $onlyMissingMBID).toggleStyle(.button).controlSize(.small)
-                        .help("Show only songs without a MusicBrainz id")
+                    if browseClient == nil {
+                        Toggle("No MBID", isOn: $onlyMissingMBID).toggleStyle(.button).controlSize(.small)
+                            .help("Show only songs without a MusicBrainz id")
+                    }
                     CUSegmented(options: ["Table", "Grid", "Columns"], selection: $viewMode)
                 }
                 .padding(.top, 4).padding(.bottom, 16)
@@ -50,7 +80,7 @@ struct CupertinoLibrary: View {
 
                 if viewMode == "Columns" {
                     CupertinoMiller(state: state).frame(height: 460)
-                    footer
+                    legacyFooter
                 } else {
                 let all = rows
                 let pages = Self.pageCount(all.count)
@@ -95,7 +125,15 @@ struct CupertinoLibrary: View {
                 }
                 }
                 pager(total: all.count, pages: pages, current: current)
-                footer
+                if let client = browseClient {
+                    let request = browseRequest
+                    LibraryBrowseFooter(page: browse, request: request, fetch: {
+                        try await fetch(client, request: request, cursor: $0)
+                    }, prefetch: current == pages - 1)
+                    .id(current)
+                } else {
+                    legacyFooter
+                }
                 }
             }
             .padding(.horizontal, CU.Space.xl)
@@ -107,16 +145,25 @@ struct CupertinoLibrary: View {
         .onChange(of: onlyMissingMBID) { _, _ in page = 0 }
         .onChange(of: query) { _, _ in page = 0 }
         .onChange(of: viewMode) { _, _ in page = 0 }
-        .task(id: state.library.isLive) { await state.loadAllSongs() }
+        .task(id: [state.library.isLive, browseClient == nil, viewMode == "Columns"]) {
+            if browseClient == nil || viewMode == "Columns" { await state.loadAllSongs() }
+        }
+        .task(id: browseClient == nil ? nil : browseRequest) {
+            guard let client = browseClient else { return }
+            let request = browseRequest
+            await browse.start { try await fetch(client, request: request, cursor: $0) }
+        }
     }
 
     static func pageCount(_ rows: Int) -> Int { max(1, (rows + pageSize - 1) / pageSize) }
 
     private func pager(total: Int, pages: Int, current: Int) -> some View {
-        HStack(spacing: 8) {
+        let libraryTotal = browseClient == nil ? total : browse.total ?? total
+        let libraryPages = Self.pageCount(libraryTotal)
+        return HStack(spacing: 8) {
             Button { page = max(0, current - 1) } label: { Image(systemName: "chevron.left") }
                 .buttonStyle(CapsuleButtonStyle(small: true)).disabled(current == 0).accessibilityLabel("Previous page")
-            Text(total == 0 ? "No songs" : "Songs \(current * Self.pageSize + 1)–\(min(total, (current + 1) * Self.pageSize)) of \(total) · Page \(current + 1) of \(pages)")
+            Text(total == 0 ? "No songs" : "Songs \(current * Self.pageSize + 1)–\(min(total, (current + 1) * Self.pageSize)) of \(libraryTotal) · Page \(current + 1) of \(libraryPages)")
                 .font(CU.Font.callout.weighted(.regular)).monospacedDigit().foregroundStyle(CU.textSecondary)
             Button { page = min(pages - 1, current + 1) } label: { Image(systemName: "chevron.right") }
                 .buttonStyle(CapsuleButtonStyle(small: true)).disabled(current >= pages - 1).accessibilityLabel("Next page")
@@ -125,7 +172,7 @@ struct CupertinoLibrary: View {
     }
 
     /// Loading, failure and paging. Sorting only reorders the songs already loaded, and the footer says so.
-    @ViewBuilder private var footer: some View {
+    @ViewBuilder private var legacyFooter: some View {
         let lib = state.library
         if lib.isLive {
             VStack(alignment: .leading, spacing: 8) {
@@ -152,24 +199,33 @@ struct CupertinoLibrary: View {
     private var header: some View {
         HStack(spacing: 0) {
             cell(w[0]) { Text("") }
-            headCell(.title, w[1]); headCell(.artist, w[2]); headCell(.year, w[3]); headCell(.genre, w[4])
-            headCell(.format, w[5]); headCell(.bitrate, w[6]); headCell(.rating, w[7]); headCell(.plays, w[8])
-            headCell(.lastPlayed, w[9]); headCell(.added, w[10]); headCell(.mbid, w[11])
+            headCell(.title, w[1]); headCell(.artist, w[2]); headCell(.year, w[3])
+            if browseClient == nil { headCell(.genre, w[4]) }
+            headCell(.format, w[5]); headCell(.bitrate, w[6])
+            if browseClient == nil {
+                headCell(.rating, w[7]); headCell(.plays, w[8]); headCell(.lastPlayed, w[9])
+            }
+            headCell(.added, w[10])
+            if browseClient == nil { headCell(.mbid, w[11]) }
             cell(36) { EmptyView() }
         }
         .font(CU.Font.callout.weighted(.medium)).foregroundStyle(CU.textSecondary).padding(.vertical, 8)
         .overlay(alignment: .bottom) { Rectangle().fill(CU.shadowInk.opacity(0.08)).frame(height: 1) }
     }
 
-    private func headCell(_ k: SongColumn, _ width: CGFloat?) -> some View {
-        Button {
-            if sortKey == k { ascending.toggle() } else { sortKey = k; ascending = k.startsAscending }
-        } label: {
-            cell(width) { Text(sortKey == k ? "\(k.rawValue) \(ascending ? "▴" : "▾")" : k.rawValue).lineLimit(1) }
+    @ViewBuilder private func headCell(_ k: SongColumn, _ width: CGFloat?) -> some View {
+        if browseClient != nil && (k == .format || k == .bitrate) {
+            cell(width) { Text(k.rawValue) }
+        } else {
+            Button {
+                if sortKey == k { ascending.toggle() } else { sortKey = k; ascending = k.startsAscending }
+            } label: {
+                cell(width) { Text(sortKey == k ? "\(k.rawValue) \(ascending ? "▴" : "▾")" : k.rawValue).lineLimit(1) }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Sort by \(k.rawValue)")
+            .accessibilityAddTraits(sortKey == k ? .isSelected : [])
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Sort by \(k.rawValue)")
-        .accessibilityAddTraits(sortKey == k ? .isSelected : [])
     }
 
     private func row<Actions: View>(_ r: SongRow, shaded: Bool, on: Bool, @ViewBuilder actions: () -> Actions) -> some View {
@@ -178,15 +234,20 @@ struct CupertinoLibrary: View {
             cell(w[1]) { Text(r.title).lineLimit(1) }
             cell(w[2]) { Text(r.artist).lineLimit(1) }
             cell(w[3]) { Text(String(r.year)) }
-            cell(w[4]) { Text(r.genre).lineLimit(1) }
+            if browseClient == nil { cell(w[4]) { Text(r.genre).lineLimit(1) } }
             cell(w[5]) {
                 CUQualityBadge(text: r.format, surface: on ? .playing : .standard)
             }
             cell(w[6]) { Text(r.bitrate) }
-            cell(w[7]) { Text(SongTable.stars(r.rating)).font(CU.Font.caption.weighted(.regular)).accessibilityLabel(r.rating > 0 ? "\(r.rating) stars" : "Not rated") }
-            cell(w[8]) { Text(String(r.plays)) }
-            cell(w[9]) { Text(r.lastPlayed) }; cell(w[10]) { Text(r.added) }
-            cell(w[11]) { if !r.hasMBID { Text("Missing").font(CU.Font.caption.weighted(.semibold)).foregroundStyle(on ? CU.onAccent : CU.accent) } }
+            if browseClient == nil {
+                cell(w[7]) { Text(SongTable.stars(r.rating)).font(CU.Font.caption.weighted(.regular)).accessibilityLabel(r.rating > 0 ? "\(r.rating) stars" : "Not rated") }
+                cell(w[8]) { Text(String(r.plays)) }
+                cell(w[9]) { Text(r.lastPlayed) }
+            }
+            cell(w[10]) { Text(r.added) }
+            if browseClient == nil {
+                cell(w[11]) { if !r.hasMBID { Text("Missing").font(CU.Font.caption.weighted(.semibold)).foregroundStyle(on ? CU.onAccent : CU.accent) } }
+            }
             cell(36, actions)
         }
         .font(CU.Font.body.weighted(.regular)).monospacedDigit()

@@ -12,27 +12,50 @@ struct CupertinoAlbumsGrid: View {
     /// False inside the Library page, which has its own heading.
     var showHeader = true
     var filtered: [AlbumItem]?
+
+    private var request: LibraryBrowseRequest {
+        LibraryBrowseRequest(connection: state.libraryBrowse.connection, query: query,
+                             filter: state.neverPlayedOnly && !recent ? "unplayed" : nil,
+                             sort: recent ? "added" : nil)
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+        let client = state.libraryBrowse.client
+        let page = recent ? state.libraryBrowse.recent : state.libraryBrowse.albums
+        let request = request
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 if showHeader { Text(recent ? "Recently Added" : "Albums").font(CU.title(34)).padding(.top, 4).padding(.bottom, 16) }
-                if state.library.phase == .loading { Text("Loading your library…").foregroundStyle(CU.textSecondary).padding(.bottom, 8) }
-                if case .failed(let m) = state.library.phase { CUErrorLine(message: m).padding(.bottom, 8) }
+                if client == nil, state.library.phase == .loading { Text("Loading your library…").foregroundStyle(CU.textSecondary).padding(.bottom, 8) }
+                if client == nil, case .failed(let m) = state.library.phase { CUErrorLine(message: m).padding(.bottom, 8) }
                 if state.neverPlayedOnly, !recent {
-                    Button { state.neverPlayedOnly = false } label: { Label("Never played: \(state.library.neverPlayedAlbums.count.formatted()) albums", systemImage: "xmark.circle.fill") }
+                    Button { state.neverPlayedOnly = false } label: { Label("Never played: \((page.total ?? state.library.neverPlayedAlbums.count).formatted()) albums", systemImage: "xmark.circle.fill") }
                         .buttonStyle(CapsuleButtonStyle(small: true)).padding(.bottom, 16)
                         .accessibilityHint("Shows every album again")
                 }
-                let shown = filtered ?? unfilteredSource
-                if shown.isEmpty, !query.isEmpty { Text("No albums match.").foregroundStyle(CU.textSecondary) }
+                let shown = client == nil ? filtered ?? unfilteredSource : state.visible(
+                    page.items.enumerated().map { LibraryBrowse.album($0.element, index: $0.offset) }
+                )
+                if client == nil, shown.isEmpty, !query.isEmpty { Text("No albums match.").foregroundStyle(CU.textSecondary) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 128, maximum: 128), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
                     ForEach(shown) { a in AlbumTile(state: state, album: a) }
+                }
+                if let client {
+                    LibraryBrowseFooter(page: page, request: request) {
+                        try await client.libraryAlbums(query: request.query, sort: request.sort, cursor: $0, filter: request.filter)
+                    }
                 }
             }
             .padding(.horizontal, CU.Space.xl)
             .pageBottomClearance()
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
+        .task(id: request) {
+            guard let client else { return }
+            await page.start {
+                try await client.libraryAlbums(query: request.query, sort: request.sort, cursor: $0, filter: request.filter)
+            }
+        }
     }
 
     private var unfilteredSource: [AlbumItem] {

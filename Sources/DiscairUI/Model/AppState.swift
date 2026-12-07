@@ -124,6 +124,7 @@ public final class AppState {
     private let systemMedia: AnyObject?
     /// Sample data until a session connects, then the owner's library.
     public let library = LibraryModel()
+    let libraryBrowse = LibraryBrowse()
     /// The figures behind the Cupertino Home (redesign M5). Rebuilt by `refreshHomeDashboard()`; never read from the network.
     public private(set) var homeDashboard = HomeDashboard.notLoaded
     /// Precomputed state for the five Home library-rediscovery modules. Built off the main thread alongside `homeDashboard`.
@@ -244,6 +245,7 @@ public final class AppState {
             self?.radioExplore.configure(librarian: nil)
             self?.radioMix.configure(librarian: nil)
             self?.discovery.configure(librarian: nil)
+            self?.libraryBrowse.configure(nil)
         }
         session?.onConnected = { [weak self] in
             self?.radioExplore.configure(librarian: self?.session?.librarian)
@@ -269,6 +271,7 @@ public final class AppState {
         configureSavedPages()
         artwork.configure(navidrome.urls)
         artwork.configure(librarian: session.librarian)
+        libraryBrowse.configure(session.librarian)
         acquisition.configure(librarian: session.librarian)
         discovery.configure(librarian: session.librarian)
         playlistInbox.configure(librarian: session.librarian)
@@ -332,6 +335,7 @@ public final class AppState {
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(15))
             guard let self, let navidrome = self.session?.navidrome else { return }
+            self.libraryBrowse.configure(self.session?.librarian)
             await self.library.reloadNewest(navidrome: navidrome)
         }
     }
