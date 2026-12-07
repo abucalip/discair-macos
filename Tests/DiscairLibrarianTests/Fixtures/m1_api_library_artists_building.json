@@ -1,0 +1,11 @@
+{
+  "response": {
+    "body": {
+      "items": [],
+      "next_cursor": null,
+      "total": null,
+      "index_state": "building",
+      "snapshot_at": null
+    }
+  }
+}

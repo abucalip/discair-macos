@@ -1,0 +1,199 @@
+{
+  "response": {
+    "body": {
+      "capabilities": {
+        "sections": {
+          "artist": {
+            "available": true,
+            "reason": null
+          },
+          "owned_albums": {
+            "available": true,
+            "reason": null
+          },
+          "bio": {
+            "available": true,
+            "reason": null
+          },
+          "tags": {
+            "available": false,
+            "reason": "not_in_this_build"
+          },
+          "top_songs": {
+            "available": false,
+            "reason": "not_in_this_build"
+          },
+          "missing_essentials": {
+            "available": false,
+            "reason": "not_in_this_build"
+          },
+          "albums": {
+            "available": false,
+            "reason": "not_in_this_build"
+          },
+          "missing_albums": {
+            "available": false,
+            "reason": "not_in_this_build"
+          },
+          "similar": {
+            "available": false,
+            "reason": "not_in_this_build"
+          },
+          "owned_tracks": {
+            "available": true,
+            "reason": null
+          }
+        },
+        "sources": {
+          "navidrome": {
+            "available": true,
+            "reason": null
+          },
+          "musicbrainz": {
+            "available": false,
+            "reason": "not_in_this_build"
+          },
+          "lastfm": {
+            "available": false,
+            "reason": "not_in_this_build"
+          },
+          "listenbrainz": {
+            "available": false,
+            "reason": "not_in_this_build"
+          },
+          "discogs": {
+            "available": false,
+            "reason": "not_in_this_build"
+          }
+        },
+        "owned_index": {
+          "available": true,
+          "reason": null,
+          "state": "fresh"
+        }
+      },
+      "sections": {
+        "artist": {
+          "available": true,
+          "complete": true,
+          "reason": null,
+          "artist": {
+            "id": "ar3",
+            "name": "Radiohead",
+            "mbid": null,
+            "owned": true,
+            "album_count": 2,
+            "genre": null,
+            "play_count": 0,
+            "active_years": null,
+            "context_links": []
+          }
+        },
+        "owned_albums": {
+          "available": true,
+          "complete": true,
+          "reason": null,
+          "items": [
+            {
+              "name": "Kid A",
+              "year": 2000,
+              "song_count": 10,
+              "key": "radiohead/kid a",
+              "id": "al1",
+              "artwork_url": "/api/owned/artwork/al1",
+              "release_group_mbid": null
+            },
+            {
+              "name": "Airbag",
+              "year": null,
+              "song_count": 1,
+              "key": "radiohead/airbag",
+              "id": "al2",
+              "artwork_url": "/api/owned/artwork/al2",
+              "release_group_mbid": null
+            }
+          ]
+        },
+        "bio": {
+          "available": true,
+          "complete": true,
+          "reason": null,
+          "bio": {
+            "text": "Stored bio.",
+            "source": "wikidata"
+          }
+        },
+        "tags": {
+          "available": false,
+          "complete": false,
+          "reason": "not_in_this_build",
+          "items": []
+        },
+        "top_songs": {
+          "available": false,
+          "complete": false,
+          "reason": "not_in_this_build",
+          "items": []
+        },
+        "missing_essentials": {
+          "available": false,
+          "complete": false,
+          "reason": "not_in_this_build",
+          "items": []
+        },
+        "albums": {
+          "available": false,
+          "complete": false,
+          "reason": "not_in_this_build",
+          "items": []
+        },
+        "missing_albums": {
+          "available": false,
+          "complete": false,
+          "reason": "not_in_this_build",
+          "items": []
+        },
+        "similar": {
+          "available": false,
+          "complete": false,
+          "reason": "not_in_this_build",
+          "items": []
+        },
+        "influences": {
+          "available": true,
+          "complete": true,
+          "reason": null,
+          "influenced_by": [],
+          "influenced": []
+        },
+        "owned_tracks": {
+          "available": true,
+          "complete": true,
+          "reason": null,
+          "items": [
+            {
+              "navidrome_id": "s1",
+              "duration": 284,
+              "bit_rate": 1411,
+              "suffix": "flac",
+              "sampling_rate": 44100,
+              "bit_depth": 16,
+              "track_number": 1,
+              "disc_number": 1,
+              "artwork_url": "/api/owned/artwork/al1",
+              "title": "Kid A",
+              "album": "Kid A",
+              "album_id": "al1",
+              "owned": true
+            }
+          ]
+        }
+      },
+      "done": {
+        "elapsed_ms": 0,
+        "deadline_hit": false,
+        "partial": false
+      }
+    }
+  }
+}

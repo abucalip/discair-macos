@@ -1,0 +1,33 @@
+{
+  "response": {
+    "body": {
+      "id": "existing",
+      "name": "Renamed",
+      "owner": "listener",
+      "comment": "a note",
+      "public": false,
+      "track_count": 1,
+      "duration": 32,
+      "changed": "2026-12-06T12:34:56Z",
+      "artwork_url": "/api/owned/artwork/pl-cover_0123456789abcdef",
+      "tracks": [
+        {
+          "navidrome_id": "one",
+          "duration": 32,
+          "bit_rate": 950,
+          "suffix": "flac",
+          "sampling_rate": 44100,
+          "bit_depth": 16,
+          "track_number": 3,
+          "disc_number": 2,
+          "artwork_url": "/api/owned/artwork/album-id",
+          "id": "one",
+          "title": "One",
+          "artist": "Artist",
+          "album": "Record",
+          "album_id": "album-id"
+        }
+      ]
+    }
+  }
+}

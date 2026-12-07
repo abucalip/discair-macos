@@ -294,3 +294,7 @@ Per the theme rule (each theme owns its screens), the data modules would be shar
 ## Library genres
 
 Use `GET /api/library/genres` for the full genre list. Each item has `name`, `tag`, `album_count`, and `song_count`. URL-encode `tag` for `GET /api/genres/{tag}`.
+
+### Library API migration
+
+The Librarian client exposes paged artists, albums, and songs, genre counts, SSE search, artist and album detail, and general playlist CRUD. Owned detail uses `enrich=false`. A second request with `enrich=true` loads enrichment. The client preserves canonical route keys, server-relative artwork URLs, and track `navidrome_id` for playback.

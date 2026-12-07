@@ -1,0 +1,128 @@
+{
+  "response": {
+    "body": {
+      "capabilities": {
+        "sections": {
+          "artist": {
+            "available": true,
+            "reason": null
+          },
+          "owned_albums": {
+            "available": true,
+            "reason": null
+          },
+          "bio": {
+            "available": true,
+            "reason": null
+          },
+          "tags": {
+            "available": true,
+            "reason": null
+          },
+          "top_songs": {
+            "available": true,
+            "reason": null
+          },
+          "missing_essentials": {
+            "available": false,
+            "reason": "source_disabled"
+          },
+          "albums": {
+            "available": true,
+            "reason": null
+          },
+          "missing_albums": {
+            "available": true,
+            "reason": null
+          },
+          "similar": {
+            "available": false,
+            "reason": "source_disabled"
+          }
+        },
+        "sources": {
+          "navidrome": {
+            "available": true,
+            "reason": null
+          }
+        },
+        "owned_index": {
+          "available": true,
+          "reason": null,
+          "state": "fresh"
+        }
+      },
+      "sections": {
+        "artist": {
+          "available": true,
+          "complete": true,
+          "reason": null,
+          "artist": {
+            "id": null,
+            "name": "Portishead",
+            "mbid": "mb-p",
+            "owned": false,
+            "album_count": 0,
+            "genre": null
+          }
+        },
+        "owned_albums": {
+          "available": true,
+          "complete": true,
+          "reason": null,
+          "items": []
+        },
+        "bio": {
+          "available": true,
+          "complete": true,
+          "reason": null,
+          "bio": {
+            "text": "Public bio.",
+            "source": "wikidata"
+          }
+        },
+        "tags": {
+          "available": true,
+          "complete": true,
+          "reason": null,
+          "items": []
+        },
+        "top_songs": {
+          "available": false,
+          "complete": false,
+          "reason": "source_disabled",
+          "items": []
+        },
+        "missing_essentials": {
+          "available": false,
+          "complete": false,
+          "reason": "source_disabled",
+          "items": []
+        },
+        "albums": {
+          "available": false,
+          "complete": false,
+          "reason": "source_failed",
+          "items": []
+        },
+        "missing_albums": {
+          "available": false,
+          "complete": false,
+          "reason": "source_failed",
+          "items": []
+        },
+        "similar": {
+          "available": false,
+          "complete": false,
+          "reason": "source_disabled",
+          "items": []
+        }
+      },
+      "done": {
+        "elapsed_ms": 2,
+        "deadline_hit": false,
+        "partial": true
+      }
+    }
+  }
+}

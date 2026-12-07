@@ -1,0 +1,128 @@
+{
+  "response": {
+    "body": {
+      "capabilities": {
+        "sections": {
+          "album": {
+            "available": true,
+            "reason": null
+          },
+          "year": {
+            "available": true,
+            "reason": null
+          },
+          "genre": {
+            "available": false,
+            "reason": "not_in_this_build"
+          },
+          "description": {
+            "available": true,
+            "reason": null
+          },
+          "tracks": {
+            "available": true,
+            "reason": null
+          },
+          "similar_artists": {
+            "available": false,
+            "reason": "not_in_this_build"
+          },
+          "similar_albums": {
+            "available": false,
+            "reason": "not_in_this_build"
+          }
+        },
+        "sources": {},
+        "owned_index": {
+          "available": true,
+          "reason": null,
+          "state": "fresh"
+        }
+      },
+      "sections": {
+        "album": {
+          "available": true,
+          "complete": true,
+          "reason": null,
+          "album": {
+            "name": "Kid A",
+            "artist": "Radiohead",
+            "artist_key": "radiohead",
+            "artist_id": "ar3",
+            "key": "radiohead/kid a",
+            "year": 2000,
+            "owned": true,
+            "id": "al1",
+            "artwork_url": "/api/owned/artwork/al1",
+            "artwork_choice": null,
+            "release_group_mbid": null,
+            "song_count": 10,
+            "library_position": 3,
+            "library_total": 3,
+            "quality": "FLAC"
+          }
+        },
+        "year": {
+          "available": true,
+          "complete": true,
+          "reason": null,
+          "year": 2000
+        },
+        "genre": {
+          "available": false,
+          "complete": false,
+          "reason": "not_in_this_build",
+          "items": []
+        },
+        "description": {
+          "available": true,
+          "complete": true,
+          "reason": null,
+          "description": {
+            "paragraphs": [
+              "Stored notes."
+            ]
+          }
+        },
+        "tracks": {
+          "available": true,
+          "complete": true,
+          "reason": null,
+          "items": [
+            {
+              "navidrome_id": "s1",
+              "duration": 284,
+              "bit_rate": 1411,
+              "suffix": "flac",
+              "sampling_rate": 44100,
+              "bit_depth": 16,
+              "track_number": 1,
+              "disc_number": 1,
+              "artwork_url": "/api/owned/artwork/al1",
+              "title": "Kid A",
+              "duration_seconds": 284,
+              "owned": true
+            }
+          ]
+        },
+        "similar_artists": {
+          "available": false,
+          "complete": false,
+          "reason": "not_in_this_build",
+          "items": []
+        },
+        "similar_albums": {
+          "available": false,
+          "complete": false,
+          "reason": "not_in_this_build",
+          "items": []
+        }
+      },
+      "done": {
+        "elapsed_ms": 15,
+        "deadline_hit": false,
+        "partial": false
+      }
+    }
+  }
+}
