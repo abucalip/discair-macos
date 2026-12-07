@@ -207,6 +207,7 @@ struct CupertinoDownloads: View {
                 }
                 HStack(spacing: 6) {
                     ProgressView(value: min(max(track.percent / 100.0, 0), 1))
+                        .progressViewStyle(TrackProgressBarStyle())
                         .frame(width: 96)
                     Text("\(Int(track.percent))%")
                         .font(.system(size: 11, design: .monospaced))
@@ -350,5 +351,22 @@ struct CupertinoDownloads: View {
         state.library.albums.first { $0.title == j.title && $0.artist == j.artist }
             ?? AlbumItem(id: 0, title: j.album, artist: j.artist, year: 0, genre: "", format: "", owned: false, hue: LibraryModel.hue(for: j.title),
                          releaseGroupMBID: j.details?.releaseGroupMBID)
+    }
+}
+
+private struct TrackProgressBarStyle: ProgressViewStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let fraction = min(max(configuration.fractionCompleted ?? 0, 0), 1)
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(CU.bgFill)
+                if fraction > 0 {
+                    Capsule()
+                        .fill(CU.accent)
+                        .frame(width: max(4, geo.size.width * fraction))
+                }
+            }
+        }
+        .frame(height: 5)
     }
 }
