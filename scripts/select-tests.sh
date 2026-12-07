@@ -19,7 +19,7 @@ while IFS= read -r f; do
     Sources/DiscairNavidrome/*)  add Navidrome Audio UI ;;
     Tests/DiscairLibrarianTests/LibraryMigrationClientTests.swift|Tests/DiscairLibrarianTests/Fixtures/m1_*.json)
       add LibraryMigration ;;
-    Sources/DiscairUI/Themes/Cupertino/CupertinoArtists*.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoLibraryHub.swift|Tests/DiscairUITests/CupertinoArtistsTabTests.swift)
+    Sources/DiscairUI/Themes/Cupertino/CupertinoArtists*.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoLibraryHub.swift|Tests/DiscairUITests/CupertinoArtistsTabTests.swift|docs/contracts/MACOS_CLIENT_CONTRACT.md)
       add ArtistsTab ;;
     Sources/DiscairLibrarian/ArtistInsights.swift|Sources/DiscairUI/Model/ArtistListRules.swift|Tests/DiscairLibrarianTests/LibrarianClientArtistInsightsTests.swift|Tests/DiscairUITests/ArtistListRulesTests.swift|Tests/Fixtures/contract-fixtures/artist_insights_recent.json)
       add ArtistsTab ;;

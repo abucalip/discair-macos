@@ -293,6 +293,15 @@ Per the theme rule (each theme owns its screens), the data modules would be shar
 - Owner to choose a composition (or a mix), then a slice plan. Look is not owner-approved.
 
 
+## Library artists
+
+In Cupertino, Library › Artists uses circular portraits, a spotlight and ranked list, a Recently listened strip, a Rediscover shelf, and a two-column directory. Artist cards and rows open the owned Artist page. The spotlight's Play action starts the earliest owned album. Artist radio opens the mix preview when connected and an artist MusicBrainz ID is available. [Design and mockup](https://github.com/abucalip/navi-librarian/blob/main/docs/plans/artiststab.md).
+
+- **On repeat** uses `profiles.windows.{recent,mid,all_time}.dimensions.artist` from `GET /api/insights/taste`. Match normalized names to unambiguous owned artists. Show up to seven by listen count, with the count and attributed listening share on the spotlight. Show “Few listens in this period” if either the window or the artist dimension has a low sample. When no entries match, show “Most albums in your library” with album counts.
+- **Recently listened** and **Rediscover** use `GET /api/insights/artists/recent` and match `artist_id` to the owned directory. The recent strip shows up to 12 with relative timestamps, and See all expands the returned list inline. Rediscover shows up to six artists last heard more than 180 days ago. Hide empty shelves.
+- **All artists** reads the owned directory via cursor pages from `GET /api/library/artists`. It sorts A–Z, Most albums, Most played (using all-time `play_count`, when artist taste is available), or Added (when the Librarian index is available). A–Z provides letter jumps. Rows show album counts and mark artists heard in the selected window. Filtering hides the spotlight and both shelves while narrowing the directory. Without a Librarian session, use the local library and album-count ranking.
+- Load visible portraits via the artwork cache and the authenticated `GET /api/library/artists/{artist_id}/portrait` route. Use initials when artwork is unavailable. Day and Night use Cupertino palette tokens.
+
 ## Library genres
 
 | Surface | Librarian reads | Client behavior |
