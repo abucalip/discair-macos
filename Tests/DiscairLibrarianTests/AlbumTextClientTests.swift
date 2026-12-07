@@ -47,5 +47,7 @@ import DiscairCore
         let t = MockTransport { _, _ in (200, Data(#"{"sections":{},"done":{"partial":false}}"#.utf8)) }
         _ = try await client(t).artistPage(name: "Pink Floyd", id: "ar1")
         #expect(t.sent[0].url!.absoluteString.hasPrefix("https://lib.example.ts.net/api/artists/pink%20floyd?"))
+        _ = try await client(t).artistPage(name: "Miles Davis", id: "ar2", key: "miles davis")
+        #expect(t.sent[1].url!.absoluteString.hasPrefix("https://lib.example.ts.net/api/artists/miles%20davis?"))
     }
 }

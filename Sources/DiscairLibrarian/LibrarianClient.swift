@@ -441,8 +441,8 @@ public struct LibrarianClient: Sendable {
     public func artistPage(name: String, id: String? = nil, key artistKey: String? = nil) async throws -> ArtistPageRelated {
         var q = Self.nameQuery(artist: nil, name: name)
         if let id { q += "&id=" + Self.enc(id) }
-        let routeKey = (artistKey?.isEmpty == false ? artistKey! : Self.key(name))
-        let safeKey = routeKey.isEmpty ? "_" : Self.enc(routeKey)
+        let encodedKey = (artistKey?.isEmpty == false ? Self.enc(artistKey!) : Self.key(name))
+        let safeKey = encodedKey.isEmpty ? "_" : encodedKey
         let (data, http) = try await authedSend("GET", "api/artists/\(safeKey)?" + q, body: nil)
         return try decode(ArtistPageEnvelope.self, data, http).related
     }
