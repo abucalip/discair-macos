@@ -39,4 +39,46 @@ struct LibrarianClientGenreTests {
         """.utf8))
         #expect(genres.map(\.coverIDs) == [["one", "two"], []])
     }
+
+    @Test func decodesOptionalMaqamInfoInCapabilities() throws {
+        let json = """
+        {
+          "capabilities": {
+            "sections": {},
+            "sources": {},
+            "owned_index": {"state": "fresh", "available": true},
+            "maqam_info": {
+              "id": "rast",
+              "name": "maqām rāst",
+              "name_ar": "مقام راست",
+              "source": "diarmaqar",
+              "url": "https://diarmaqar.net/maqam/rast",
+              "tuning_system": {
+                "id": "cairocongresstuningcommittee_1932a",
+                "name": "Cairo Congress Tuning Committee (1932a)",
+                "name_ar": "مؤتمر القاهرة"
+              },
+              "starting_note": "rast",
+              "ascending_ajnas": [{"id": "jins_rast", "name": "jins rāst", "name_ar": "جنس راست", "degree": 1}],
+              "descending_ajnas": [{"id": "jins_nahawand", "name": "jins nahāwand", "name_ar": null, "degree": "5"}],
+              "citations": [{"source_id": "cairo_1932", "page": "42", "url": "https://diarmaqar.net/ref"}],
+              "modulation_neighbors": [{"id": "suznak", "name": "maqām suznāk", "name_ar": "مقام سوزناك"}]
+            }
+          },
+          "sections": {
+            "artists": {"available": true, "complete": true, "items": []},
+            "albums": {"available": true, "complete": true, "items": []}
+          },
+          "done": {"partial": false, "elapsed_ms": 12, "deadline_hit": false}
+        }
+        """
+        let page = try JSONDecoder().decode(GenrePage.self, from: Data(json.utf8))
+        let maqam = try #require(page.capabilities.maqamInfo)
+        #expect(maqam.id == "rast")
+        #expect(maqam.nameAr == "مقام راست")
+        #expect(maqam.tuningSystem?.id == "cairocongresstuningcommittee_1932a")
+        #expect(maqam.ascendingAjnas.map(\.degree) == ["1"])
+        #expect(maqam.descendingAjnas.map(\.degree) == ["5"])
+        #expect(maqam.modulationNeighbors.first?.genreTag == "suznāk")
+    }
 }

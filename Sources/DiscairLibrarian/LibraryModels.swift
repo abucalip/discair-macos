@@ -122,6 +122,14 @@ public struct LibraryGenre: Decodable, Sendable {
         case coverIDs = "cover_ids"
     }
 
+    public init(name: String, tag: String, albumCount: Int = 0, songCount: Int = 0, coverIDs: [String] = []) {
+        self.name = name
+        self.tag = tag
+        self.albumCount = albumCount
+        self.songCount = songCount
+        self.coverIDs = coverIDs
+    }
+
     public init(from decoder: any Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         name = try fields.decode(String.self, forKey: .name)
