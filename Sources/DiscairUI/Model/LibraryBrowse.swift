@@ -93,6 +93,25 @@ final class LibraryBrowse {
                   ownedArtworkURL: album.artworkURL, songCount: album.songCount, albumPageKeys: album.pageKeys)
     }
 
+    static func artistAlbum(_ album: LibraryArtistAlbum, artist: String, index: Int) -> AlbumItem {
+        AlbumItem(id: index, title: album.name, artist: artist, year: album.year ?? 0, genre: "",
+                  format: "", owned: true, hue: LibraryModel.hue(for: album.name), remoteID: album.id,
+                  ownedArtworkURL: album.artworkURL, songCount: album.songCount,
+                  releaseGroupMBID: album.releaseGroupMBID, albumPageKeys: album.pageKeys)
+    }
+
+    static func trackFormat(suffix: String?, bitDepth: Int?, samplingRate: Int?) -> String {
+        let ext = suffix?.uppercased() ?? ""
+        if let depth = bitDepth, depth > 0, let rate = samplingRate, rate >= 1000, !ext.isEmpty {
+            return "\(ext) \(depth)/\(rate / 1000)"
+        }
+        return ext
+    }
+
+    static func trackFormat(_ track: LibraryTrack) -> String {
+        trackFormat(suffix: track.suffix, bitDepth: track.bitDepth, samplingRate: track.samplingRate)
+    }
+
     static func song(_ song: LibraryTrack, index: Int) -> SongRow {
         let title = song.album ?? ""
         let artist = song.artist ?? "Unknown artist"
@@ -102,17 +121,26 @@ final class LibraryBrowse {
         let cover = AlbumItem(id: index, title: title, artist: artist, year: song.year ?? 0, genre: "",
                               format: "", owned: true, hue: LibraryModel.hue(for: title), remoteID: song.albumID,
                               ownedArtworkURL: song.artworkURL, albumPageKeys: keys)
-        let suffix = song.suffix?.uppercased() ?? ""
-        let format: String
-        if let depth = song.bitDepth, depth > 0, let rate = song.samplingRate, rate >= 1000, !suffix.isEmpty {
-            format = "\(suffix) \(depth)/\(rate / 1000)"
-        } else {
-            format = suffix
-        }
+        let format = trackFormat(song)
         return SongRow(id: index, album: 0, title: song.title, artist: artist, genre: "", format: format,
                        bitrate: song.bitRate.map { "\($0) kb" } ?? "", lastPlayed: "", added: LibraryModel.shortDate(song.added),
                        year: song.year ?? 0, plays: 0, remoteID: song.navidromeID, cover: cover, suffix: song.suffix,
                        seconds: Double(song.duration ?? song.durationSeconds ?? 0), track: song.trackNumber, disc: song.discNumber,
                        bitrateKbps: song.bitRate ?? 0, addedAt: LibraryModel.date(song.added))
+    }
+
+    static func searchSong(_ result: LibrarySearchResult, index: Int) -> SongRow {
+        let albumTitle = result.album ?? ""
+        let artist = result.artist ?? "Unknown artist"
+        let cover = AlbumItem(id: index, title: albumTitle, artist: artist, year: result.year ?? 0,
+                              genre: result.genre ?? "", format: "", owned: result.owned,
+                              hue: LibraryModel.hue(for: albumTitle), remoteID: result.albumID,
+                              ownedArtworkURL: result.artworkURL)
+        let format = result.quality ?? trackFormat(suffix: result.suffix, bitDepth: result.bitDepth, samplingRate: result.samplingRate)
+        return SongRow(id: index, album: 0, title: result.name, artist: artist, genre: result.genre ?? "",
+                       format: format, bitrate: result.bitRate.map { "\($0) kb" } ?? "", lastPlayed: "", added: "",
+                       year: result.year ?? 0, plays: 0, remoteID: result.id, cover: cover, suffix: result.suffix,
+                       seconds: Double(result.duration ?? 0), track: result.trackNumber, disc: nil,
+                       bitrateKbps: result.bitRate ?? 0)
     }
 }

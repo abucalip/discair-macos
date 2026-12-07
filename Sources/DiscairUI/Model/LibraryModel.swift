@@ -1,3 +1,4 @@
+import DiscairAudio
 import DiscairCore
 import DiscairLibrarian
 import DiscairNavidrome
@@ -28,6 +29,7 @@ public final class LibraryModel {
     public private(set) var tracksLoading = false
     /// Navidrome songs of the currently open owned album, kept so the Librarian's full tracklist can merge missing tracks beside them.
     @ObservationIgnored private var ownedAlbumSongs: [NavidromeSong] = []
+    @ObservationIgnored private var ownedAlbumQueueItems: [QueueItem] = []
     /// Albums of the artist last opened: owned ones from Navidrome, then picks by that artist.
     public private(set) var artistAlbums: [AlbumItem] = Fixtures.albums([12, 13, 11, 1, 0])
     public private(set) var artistOwnedCount = 3
@@ -108,7 +110,7 @@ public final class LibraryModel {
     }
 
     /// Test hook: shows these songs on the album page without a server.
-    func showTracks(_ songs: [TrackItem]) { ownedAlbumSongs = []; tracks = songs }
+    func showTracks(_ songs: [TrackItem]) { ownedAlbumSongs = []; ownedAlbumQueueItems = []; tracks = songs }
 
     private static let sampleArtistIndex: [(String, Int)] = [
         ("Talk Talk", 3), ("Tangerine Dream", 2), ("Television", 1), ("Tindersticks", 4), ("Tony Allen", 3), ("Tortoise", 5),
@@ -231,29 +233,51 @@ public final class LibraryModel {
         phase = .loaded
     }
 
-    /// Songs for an album. A live album reads Navidrome (and merges any full tracklist the Librarian already streamed
-    /// so missing songs of a partly owned album still appear); a pick shows the Librarian's suggested tracks as not owned.
+    /// Songs for an album. A live album reads Librarian's fast local detail first (falling back to Navidrome) and merges
+    /// any full tracklist the Librarian streams so missing songs of a partly owned album still appear.
     public func loadTracks(for album: AlbumItem, navidrome: NavidromeClient?, librarian: LibrarianClient? = nil, related: RelatedModel? = nil) async {
         guard isLive else { tracks = Fixtures.tracks; return }
+        if album.owned, let librarian {
+            tracksLoading = true
+            let keys = album.albumPageKeys ?? LibrarianClient.albumRouteKeys(artist: album.artist, album: album.title)
+            if let detail = try? await librarian.libraryAlbumDetail(keys: keys, id: album.remoteID),
+               let listed = detail.sections.tracks?.items {
+                let items = listed.compactMap {
+                    PlayerModel.item($0, fallbackAlbum: album.title, fallbackArtist: album.artist, fallbackAlbumID: album.remoteID)
+                }
+                if !items.isEmpty {
+                    ownedAlbumSongs = []
+                    ownedAlbumQueueItems = items
+                    tracks = (related?.tracks.isEmpty == false) ? Self.mergeTracks(owned: items, listed: related!.tracks) : Self.tracks(items)
+                    tracksLoading = false
+                    return
+                }
+            }
+            tracksLoading = false
+        }
         if let id = album.remoteID, let navidrome {
             tracksLoading = true
             defer { tracksLoading = false }
             if let detail = try? await navidrome.album(id: id) {
                 ownedAlbumSongs = detail.songs
+                ownedAlbumQueueItems = []
                 cache?.put("album-\(id)", detail.songs)
                 tracks = (related?.tracks.isEmpty == false) ? Self.mergeTracks(owned: detail.songs, listed: related!.tracks) : Self.tracks(detail.songs)
                 return
             }
             if let hit = cache?.get("album-\(id)", as: [NavidromeSong].self) {
                 ownedAlbumSongs = hit.value
+                ownedAlbumQueueItems = []
                 tracks = (related?.tracks.isEmpty == false) ? Self.mergeTracks(owned: hit.value, listed: related!.tracks) : Self.tracks(hit.value)
                 markSaved(hit.savedAt, reason: "The server did not answer.")
                 return
             }
             ownedAlbumSongs = []
+            ownedAlbumQueueItems = []
             tracks = []
         } else {
             ownedAlbumSongs = []
+            ownedAlbumQueueItems = []
             tracks = album.suggestedTracks.enumerated().map {
                 TrackItem(id: $0.offset, title: $0.element, duration: "", format: "", owned: false, playing: false)
             }
@@ -281,17 +305,80 @@ public final class LibraryModel {
         return ownedAlbumSongs.first { $0.id == id }
     }
 
-    func setOwnedAlbumSongsForTesting(_ songs: [NavidromeSong]) { ownedAlbumSongs = songs }
+    /// Resolves an owned album track to a playable `QueueItem` (Librarian-loaded first, then Navidrome fallback).
+    public func queueItem(for track: TrackItem) -> QueueItem? {
+        guard track.owned, let id = track.songID else { return nil }
+        if let item = ownedAlbumQueueItems.first(where: { $0.songID == id }) { return item }
+        return ownedAlbumSongs.first { $0.id == id }.map(PlayerModel.item)
+    }
 
-    /// Merges the Librarian's full tracklist with the owned Navidrome songs currently loaded for an album.
+    func setOwnedAlbumSongsForTesting(_ songs: [NavidromeSong]) { ownedAlbumSongs = songs; ownedAlbumQueueItems = [] }
+    func setLiveForTesting() { phase = .loaded }
+
+    /// Merges the Librarian's full tracklist with the owned songs currently loaded for an album.
     /// Preserves each owned song's Navidrome ID and quality while exposing missing songs as not owned.
     public func mergeRelatedTracks(_ listed: [RelatedTrack]) {
         guard !listed.isEmpty else { return }
+        if !ownedAlbumQueueItems.isEmpty {
+            tracks = Self.mergeTracks(owned: ownedAlbumQueueItems, listed: listed)
+            return
+        }
         guard !ownedAlbumSongs.isEmpty else {
             if tracks.isEmpty { showRelatedTracks(listed) }
             return
         }
         tracks = Self.mergeTracks(owned: ownedAlbumSongs, listed: listed)
+    }
+
+    static func tracks(_ items: [QueueItem]) -> [TrackItem] {
+        items.enumerated().map {
+            TrackItem(id: $0.offset, title: $0.element.title, duration: clock(Int($0.element.duration)),
+                      format: $0.element.quality ?? "", owned: true, playing: false,
+                      songID: $0.element.songID, trackNumber: $0.element.track)
+        }
+    }
+
+    static func mergeTracks(owned items: [QueueItem], listed: [RelatedTrack]) -> [TrackItem] {
+        guard !listed.isEmpty else { return tracks(items) }
+        guard !items.isEmpty else {
+            return listed.enumerated().map {
+                TrackItem(id: $0.offset, title: $0.element.title, duration: clock($0.element.durationSeconds), format: "", owned: false, playing: false, trackNumber: $0.element.number)
+            }
+        }
+        var unmatched = items
+        var matched: [Int: QueueItem] = [:]
+        for (i, t) in listed.enumerated() {
+            let key = LibrarySearch.fold(t.title)
+            if !key.isEmpty, let idx = unmatched.firstIndex(where: { LibrarySearch.fold($0.title) == key }) {
+                matched[i] = unmatched.remove(at: idx)
+            }
+        }
+        for (i, t) in listed.enumerated() where matched[i] == nil {
+            guard let num = t.number, let dur = t.durationSeconds, dur > 0 else { continue }
+            if let idx = unmatched.firstIndex(where: { s in
+                s.track == num && s.duration > 0 && abs(Int(s.duration) - dur) <= 3
+            }) {
+                matched[i] = unmatched.remove(at: idx)
+            }
+        }
+        for (i, t) in listed.enumerated() where matched[i] == nil && t.owned == true {
+            guard let num = t.number else { continue }
+            if let idx = unmatched.firstIndex(where: { $0.track == num }) {
+                matched[i] = unmatched.remove(at: idx)
+            }
+        }
+        var out: [TrackItem] = listed.enumerated().map { i, t in
+            if let s = matched[i] {
+                return TrackItem(id: i, title: s.title, duration: clock(Int(s.duration)), format: s.quality ?? "",
+                                 owned: true, playing: false, songID: s.songID, trackNumber: s.track ?? t.number)
+            }
+            return TrackItem(id: i, title: t.title, duration: clock(t.durationSeconds), format: "", owned: false, playing: false, songID: nil, trackNumber: t.number)
+        }
+        for s in unmatched {
+            out.append(TrackItem(id: out.count, title: s.title, duration: clock(Int(s.duration)), format: s.quality ?? "",
+                                 owned: true, playing: false, songID: s.songID, trackNumber: s.track))
+        }
+        return out
     }
 
     /// Pure merge of Navidrome owned songs with the Librarian's album tracklist (tested).
@@ -339,13 +426,23 @@ public final class LibraryModel {
         return out
     }
 
-    /// Albums for an artist: the ones in the library, then picks by the same artist (dashed, with Get).
-    public func loadArtist(_ artist: ArtistItem, navidrome: NavidromeClient?) async {
+    /// Albums for an artist: the ones in the library (Librarian fast local detail first, falling back to Navidrome),
+    /// then picks by the same artist (dashed, with Get).
+    public func loadArtist(_ artist: ArtistItem, navidrome: NavidromeClient?, librarian: LibrarianClient? = nil) async {
         guard isLive else {
             artistAlbums = Fixtures.albums([12, 13, 11, 1, 0]); artistOwnedCount = 3; artistMissingCount = 2; return
         }
-        var owned: [AlbumItem] = []
-        if let id = artist.remoteID, let navidrome {
+        var owned: [AlbumItem]?
+        if let librarian {
+            let key = artist.artistKey ?? LibrarianClient.artistRouteKey(artist.name)
+            if let detail = try? await librarian.libraryArtistDetail(key: key, id: artist.remoteID),
+               let section = detail.sections.ownedAlbums, section.available {
+                owned = section.items.enumerated().map {
+                    LibraryBrowse.artistAlbum($0.element, artist: artist.name, index: 2000 + $0.offset)
+                }.sorted { $0.year < $1.year }
+            }
+        }
+        if owned == nil, let id = artist.remoteID, let navidrome {
             var albums: [NavidromeAlbum]?
             if let detail = try? await navidrome.artist(id: id) { albums = detail.albums; cache?.put("artist-\(id)", detail.albums) }
             else if let hit = cache?.get("artist-\(id)", as: [NavidromeAlbum].self) {
@@ -354,9 +451,10 @@ public final class LibraryModel {
             owned = (albums ?? []).enumerated().map { Self.item($0.element, index: 2000 + $0.offset) }
                 .sorted { $0.year < $1.year }
         }
+        let ownedList = owned ?? []
         let missingByArtist = allPicks.filter { $0.artist.caseInsensitiveCompare(artist.name) == .orderedSame }
-        artistAlbums = owned + missingByArtist
-        artistOwnedCount = owned.count
+        artistAlbums = ownedList + missingByArtist
+        artistOwnedCount = ownedList.count
         artistMissingCount = missingByArtist.count
     }
 
