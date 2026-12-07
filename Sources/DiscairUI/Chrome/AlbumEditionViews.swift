@@ -25,10 +25,7 @@ enum AlbumEditionFormatter {
     static func trackSubtitle(for songID: String?, in edition: EditionIdentity?) -> String? {
         guard let songID, !songID.isEmpty, let recording = edition?.recordings[songID] else { return nil }
         guard let firstWork = recording.works.first else { return nil }
-        let title = firstWork.title?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let credits = workCreditSummary(firstWork)
-        let pieces = [title?.isEmpty == false ? "Work: \(title!)" : nil, credits].compactMap { $0 }
-        return pieces.isEmpty ? nil : pieces.joined(separator: " · ")
+        return workCreditSummary(firstWork)
     }
 }
 
