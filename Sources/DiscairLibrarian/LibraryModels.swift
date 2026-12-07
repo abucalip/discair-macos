@@ -37,6 +37,7 @@ public struct LibraryArtist: Decodable, Sendable {
     public let name: String
     public let albumCount: Int
     public let plays: Int?
+    public let playCount: Int
     public let added: String?
     public let artworkURL: URL?
 
@@ -46,8 +47,21 @@ public struct LibraryArtist: Decodable, Sendable {
         case name
         case albumCount = "album_count"
         case plays
+        case playCount = "play_count"
         case added
         case artworkURL = "artwork_url"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        key = try values.decode(String.self, forKey: .key)
+        name = try values.decode(String.self, forKey: .name)
+        albumCount = try values.decode(Int.self, forKey: .albumCount)
+        plays = try values.decodeIfPresent(Int.self, forKey: .plays)
+        playCount = try values.decodeIfPresent(Int.self, forKey: .playCount) ?? 0
+        added = try values.decodeIfPresent(String.self, forKey: .added)
+        artworkURL = try values.decodeIfPresent(URL.self, forKey: .artworkURL)
     }
 }
 

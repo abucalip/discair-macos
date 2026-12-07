@@ -19,6 +19,10 @@ while IFS= read -r f; do
     Sources/DiscairNavidrome/*)  add Navidrome Audio UI ;;
     Tests/DiscairLibrarianTests/LibraryMigrationClientTests.swift|Tests/DiscairLibrarianTests/Fixtures/m1_*.json)
       add LibraryMigration ;;
+    Sources/DiscairLibrarian/ArtistInsights.swift|Sources/DiscairUI/Model/ArtistListRules.swift|Tests/DiscairLibrarianTests/LibrarianClientArtistInsightsTests.swift|Tests/DiscairUITests/ArtistListRulesTests.swift|Tests/Fixtures/contract-fixtures/artist_insights_recent.json)
+      add ArtistsTab ;;
+    Sources/DiscairLibrarian/Taste.swift|Sources/DiscairLibrarian/LibraryModels.swift)
+      add Librarian UI ArtistsTab ;;
     Sources/DiscairLibrarian/GenrePage.swift|Tests/DiscairLibrarianTests/LibrarianClientGenreTests.swift|Tests/DiscairLibrarianTests/Fixtures/genre_page.json|Sources/DiscairUI/Model/GenreModel.swift|Sources/DiscairUI/Model/GenreListRules.swift|Tests/DiscairUITests/GenreModelTests.swift|Tests/DiscairUITests/GenreListRulesTests.swift)
       add Genre ;;
     Sources/DiscairLibrarian/Artwork.swift|Sources/DiscairUI/Model/ArtworkStore.swift)
@@ -71,7 +75,7 @@ fi
 # Keep the full-suite fallback for CI configuration edits outside recognized changes.
 if $config_changed; then
   case "$picked" in
-    *" Playlists "*|*" Genre "*|*" GenrePage "*|*" GenresTab "*) ;;
+    *" ArtistsTab "*|*" Playlists "*|*" Genre "*|*" GenrePage "*|*" GenresTab "*) ;;
     " RadioComponentsRenderTests "|" RadioStations "|" RadioExplore "|" RadioExplore RadioStations "|" RadioStations RadioExplore "|" Librarian UI LibraryMigration "|" LibraryMigration Librarian UI "|" LibraryMigration "|" UI LibraryBrowse "|" LibraryBrowse UI ") ;;
     *) all=true ;;
   esac
@@ -116,6 +120,9 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
   esac
   case "$picked" in
     *" Genre "*) regex="$regex${regex:+|}LibrarianClientGenreTests|GenreModelTests|GenreListRulesTests" ;;
+  esac
+  case "$picked" in
+    *" ArtistsTab "*) regex="$regex${regex:+|}LibrarianClientArtistInsightsTests|ArtistListRulesTests" ;;
   esac
   echo "tests=$regex"
 fi

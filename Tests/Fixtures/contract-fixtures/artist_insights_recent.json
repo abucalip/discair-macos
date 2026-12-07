@@ -1,0 +1,28 @@
+{
+  "request": "GET /api/insights/artists/recent",
+  "response": {
+    "data_version": "1",
+    "recent": [
+      {
+        "artist": "Adele",
+        "artist_id": "ar-1",
+        "last_listened_at": "2023-11-13T22:13:20Z",
+        "listens_7d": 2
+      },
+      {
+        "artist": "Aïwa",
+        "artist_id": "ar-9",
+        "last_listened_at": "2023-03-09T22:13:20Z",
+        "listens_7d": 0
+      }
+    ],
+    "rediscover": [
+      {
+        "all_time_count": 2,
+        "artist": "Aïwa",
+        "artist_id": "ar-9",
+        "last_listened_at": "2023-03-09T22:13:20Z"
+      }
+    ]
+  }
+}
