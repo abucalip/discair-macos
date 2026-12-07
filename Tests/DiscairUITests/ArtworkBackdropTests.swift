@@ -52,4 +52,21 @@ struct ArtworkBackdropTests {
         window.orderOut(nil)
         #expect(colours.count >= 4, "the cover should be drawn across the backdrop, not left as the grey behind it (\(colours.count) colours)")
     }
+
+    @Test func albumHasArtworkSupportsOwnedArtworkURLAndRemoteID() {
+        let bare = AlbumItem(id: 1, title: "t", artist: "a", year: 0, genre: "", format: "", owned: false, hue: 0)
+        #expect(!bare.hasArtwork)
+
+        var withOwnedURL = bare
+        withOwnedURL.ownedArtworkURL = URL(string: "https://librarian.example/api/owned/artwork/al-1")
+        #expect(withOwnedURL.hasArtwork)
+
+        var withRemoteID = bare
+        withRemoteID.remoteID = "al-1"
+        #expect(withRemoteID.hasArtwork)
+
+        var withCoverArt = bare
+        withCoverArt.coverArt = "al-1"
+        #expect(withCoverArt.hasArtwork)
+    }
 }

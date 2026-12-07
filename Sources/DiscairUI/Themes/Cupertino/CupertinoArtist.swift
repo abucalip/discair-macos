@@ -153,7 +153,7 @@ struct CupertinoArtistBanner: View {
                            center: UnitPoint(x: 0.9, y: 0.9), startRadius: 0, endRadius: 700)
             // The blurred cover is always the backdrop; the artist's own photos (band and session pictures the artwork pipeline
             // identified) lie over it as a mosaic that fills the banner, so an artist with no other photo keeps the blur.
-            if lib.isLive, let cover = lib.artistAlbums.first(where: { !($0.coverArt ?? "").isEmpty }) {
+            if lib.isLive, let cover = lib.artistAlbums.first(where: \.hasArtwork) {
                 BlurredArtwork(album: cover, radius: 24); CU.shadowInk.opacity(0.12)
             }
             if lib.isLive, !collage.entries.isEmpty {

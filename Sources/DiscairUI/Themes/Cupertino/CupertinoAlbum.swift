@@ -30,7 +30,7 @@ struct CupertinoAlbumBanner: View {
                            center: UnitPoint(x: 0.2, y: 0.1), startRadius: 0, endRadius: 800)
             RadialGradient(colors: [CU.artwork(hue: (h + 0.1).truncatingRemainder(dividingBy: 1), saturation: 0.7, brightness: 0.6).opacity(0.9), .clear],
                            center: UnitPoint(x: 0.9, y: 0.9), startRadius: 0, endRadius: 700)
-            if !(a.coverArt ?? "").isEmpty { BlurredArtwork(album: a, radius: 24); CU.shadowInk.opacity(0.12) }
+            if a.hasArtwork { BlurredArtwork(album: a, radius: 24); CU.shadowInk.opacity(0.12) }
             LinearGradient(colors: [CU.shadowInk.opacity(0.0), CU.shadowInk.opacity(0.4)], startPoint: .top, endPoint: .bottom)
             }
             .frame(height: CupertinoArtistLayout.height(progress: p)).clipped()
