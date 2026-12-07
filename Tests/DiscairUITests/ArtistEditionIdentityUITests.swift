@@ -34,7 +34,7 @@ struct ArtistEditionIdentityUITests {
         #expect(rows[2].url?.absoluteString == "https://www.discogs.com/artist/12345")
     }
 
-    @Test func trackSubtitleSummarizesWorkAndCredits() {
+    @Test func trackSubtitleSummarizesCreditsWithoutWorkTitle() {
         let work = MusicWork(
             mbid: "55555555-5555-4555-8555-555555555555",
             title: "Enta Omri",
@@ -43,6 +43,11 @@ struct ArtistEditionIdentityUITests {
                 WorkCredit(role: "lyricist", name: "Ahmad Shafik Kamel"),
             ]
         )
+        let titleOnlyWork = MusicWork(
+            mbid: "66666666-6666-4666-8666-666666666666",
+            title: "Bike",
+            credits: []
+        )
         let edition = EditionIdentity(
             status: "confirmed",
             recordings: [
@@ -50,13 +55,19 @@ struct ArtistEditionIdentityUITests {
                     recordingMBID: "44444444-4444-4444-8444-444444444444",
                     evidence: "acoustid_isrc",
                     works: [work]
-                )
+                ),
+                "song-2": RecordingIdentity(
+                    recordingMBID: "77777777-7777-4777-8777-777777777777",
+                    evidence: "tagged_recording",
+                    works: [titleOnlyWork]
+                ),
             ]
         )
         #expect(
             AlbumEditionFormatter.trackSubtitle(for: "song-1", in: edition)
-                == "Work: Enta Omri · Composer: Mohammed Abdel Wahab · Lyricist: Ahmad Shafik Kamel"
+                == "Composer: Mohammed Abdel Wahab · Lyricist: Ahmad Shafik Kamel"
         )
+        #expect(AlbumEditionFormatter.trackSubtitle(for: "song-2", in: edition) == nil)
         #expect(AlbumEditionFormatter.trackSubtitle(for: "missing", in: edition) == nil)
         #expect(AlbumEditionFormatter.evidenceLabel("acoustid_isrc") == "Fingerprint & ISRC")
     }
