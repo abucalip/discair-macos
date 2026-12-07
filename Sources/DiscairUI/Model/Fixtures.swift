@@ -37,6 +37,8 @@ public struct AlbumItem: Identifiable, Equatable, Sendable {
     /// "Artist · 1991 · Genre" without empty parts (live data may not know a year or genre).
     public func line(_ parts: [String]) -> String { parts.filter { !$0.isEmpty }.joined(separator: " · ") }
     public var yearText: String { year > 0 ? String(year) : "" }
+    /// True when the album carries any cover artwork handle (Librarian owned artwork URL, Navidrome cover id, or album id).
+    public var hasArtwork: Bool { ownedArtworkURL != nil || !(coverArt ?? "").isEmpty || !(remoteID ?? "").isEmpty }
 }
 
 public struct ArtistItem: Identifiable, Equatable, Sendable {
