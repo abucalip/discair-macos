@@ -1,6 +1,5 @@
 import DiscairCore
 import DiscairLibrarian
-import DiscairNavidrome
 import Foundation
 
 // discair-checks: the two M1 checks of docs/contracts/MACOS_CLIENT_CONTRACT.md section 9, run against the owner's servers.
@@ -9,7 +8,7 @@ import Foundation
 let usage = """
 usage:
   discair-checks playlists [--write]
-      env: DISCAIR_NAVIDROME_URL, DISCAIR_NAVIDROME_USER, DISCAIR_NAVIDROME_PASSWORD
+      env: DISCAIR_LIBRARIAN_URL, DISCAIR_LIBRARIAN_USER, DISCAIR_LIBRARIAN_PASSWORD
       Reads playlists. With --write it also creates a playlist named "discair-m1-check" with one song,
       reads it back, adds the song again, deletes it and confirms it is gone.
   discair-checks ratelimit --yes
@@ -35,40 +34,37 @@ func step(_ name: String, _ body: () async throws -> String) async -> Bool {
 }
 
 func playlistsCheck(write: Bool) async -> Bool {
-    let client: NavidromeClient
+    let client: LibrarianClient
     do {
-        let url = try AddressPolicy.validate(env("DISCAIR_NAVIDROME_URL"))
-        client = try NavidromeClient(baseURL: url, credential: Credential(username: env("DISCAIR_NAVIDROME_USER"), password: env("DISCAIR_NAVIDROME_PASSWORD")))
-    } catch { fail("the Navidrome address was rejected by the transport rules") }
+        let url = try AddressPolicy.validate(env("DISCAIR_LIBRARIAN_URL"))
+        client = try LibrarianClient(baseURL: url, credential: Credential(username: env("DISCAIR_LIBRARIAN_USER"), password: env("DISCAIR_LIBRARIAN_PASSWORD")))
+    } catch { fail("the Librarian address was rejected by the transport rules") }
 
-    var ok = await step("ping") { try await client.ping(); return "ok" }
-    ok = await step("getPlaylists (read)") { "\(try await client.playlists().count) playlists" } && ok
+    var ok = await step("GET playlists") { "\(try await client.libraryPlaylists().count) playlists" }
     guard write else { print("Read-only run. Add --write to test create, update and delete."); return ok }
 
     var songID: String?
     ok = await step("pick a song") {
-        if let album = try await client.albumList(.newest, size: 1).first {
-            songID = try await client.album(id: album.id).songs.first?.id
-        }
+        songID = try await client.librarySongs(limit: 1).items.first?.navidromeID
         guard songID != nil else { throw DiscairError.server(status: 200, message: "library is empty") }
         return "found"
     } && ok
     guard let song = songID else { return false }
 
     var created: String?
-    ok = await step("createPlaylist (write)") {
-        let p = try await client.createPlaylist(name: "discair-m1-check", songIDs: [song]); created = p.id
+    ok = await step("POST playlist") {
+        let p = try await client.createLibraryPlaylist(name: "discair-m1-check", trackIDs: [song]); created = p.id
         return "created"
     } && ok
     guard let id = created else { return false }
-    ok = await step("getPlaylist (read back)") { "\(try await client.playlistSongIDs(id: id).count) songs" } && ok
-    ok = await step("updatePlaylist (add song)") {
-        try await client.addToPlaylist(id: id, songIDs: [song])
-        return "\(try await client.playlistSongIDs(id: id).count) songs after"
+    ok = await step("GET playlist") { "\(try await client.libraryPlaylist(id: id).tracks.count) songs" } && ok
+    ok = await step("PATCH playlist") {
+        let updated = try await client.updateLibraryPlaylist(id: id, trackIDs: [song, song])
+        return "\(updated.tracks.count) songs after"
     } && ok
-    ok = await step("deletePlaylist (write)") { try await client.deletePlaylist(id: id); return "deleted" } && ok
+    ok = await step("DELETE playlist") { try await client.deleteLibraryPlaylist(id: id); return "deleted" } && ok
     ok = await step("playlist is gone") {
-        guard try await !client.playlists().contains(where: { $0.id == id }) else { throw DiscairError.server(status: 200, message: "still listed") }
+        guard try await !client.libraryPlaylists().contains(where: { $0.id == id }) else { throw DiscairError.server(status: 200, message: "still listed") }
         return "confirmed"
     } && ok
     return ok

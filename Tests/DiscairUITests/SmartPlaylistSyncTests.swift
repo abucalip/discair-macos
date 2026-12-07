@@ -9,6 +9,7 @@ private final class FakeServer: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var store: [String: [String: Any]] = [:]
     private var log: [String] = []
+    private var exports: [[String: Any]] = []
     var online = true
     var calls: [String] { lock.withLock { log } }
     var ids: Set<String> { lock.withLock { Set(store.keys) } }
@@ -31,6 +32,22 @@ private final class FakeServer: HTTPTransport, @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         let method = request.httpMethod ?? "GET", path = request.url!.path
         log.append("\(method) \(path)")
+        if path == "/api/playlists" {
+            if method == "GET" {
+                return (200, ["items": exports.map { $0.filter { $0.key != "tracks" } }])
+            }
+            let body = try #require(request.httpBody)
+            let payload = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            let ids = try #require(payload["track_ids"] as? [String])
+            let name = try #require(payload["name"] as? String)
+            let playlist: [String: Any] = [
+                "id": "p\(exports.count)", "name": name, "owner": "owner", "comment": "", "public": false,
+                "track_count": ids.count, "tracks": ids.map { ["navidrome_id": $0, "title": $0] },
+            ]
+            if name == "Mix 2" { #expect(ids == ["s2", "s1", "s2"]) }
+            exports.append(playlist)
+            return (201, playlist)
+        }
         let id = path.split(separator: "/").last.map(String.init) ?? ""
         switch method {
         case "GET": return (200, ["playlists": store.keys.sorted().map { store[$0]! }, "total": store.count])
@@ -52,6 +69,24 @@ struct SmartPlaylistSyncTests {
     }
     private func model(_ d: UserDefaults) -> SmartPlaylistModel { SmartPlaylistModel(defaults: d, debounce: .milliseconds(1)) }
     private func list(_ name: String) -> SmartPlaylist { SmartPlaylist(name: name, rules: [SmartRule(field: .playedDaysAgo, op: .atLeast, value: "30")], order: .mostPlayed, limit: 25) }
+
+    @Test func exportsOrderedSongOccurrencesThroughLibrarian() async throws {
+        let server = FakeServer()
+        let client = try librarian(server)
+        _ = try await client.createLibraryPlaylist(name: "Mix")
+        let m = model(defaults())
+        await m.loadRemote(librarian: client)
+
+        var first = SongRow(id: 1, album: 0, title: "First", artist: "A", genre: "", format: "", bitrate: "",
+                            lastPlayed: "", added: "", year: 1990, plays: 0)
+        first.remoteID = "s1"
+        var second = first
+        second.remoteID = "s2"
+        await m.save(list("Mix"), songs: [second, first, second], librarian: client)
+        #expect(server.calls == ["POST /api/playlists", "GET /api/playlists", "POST /api/playlists", "GET /api/playlists"])
+        #expect(m.remote.map(\.name) == ["Mix", "Mix 2"])
+        #expect(m.remote.last?.songCount == 3)
+    }
 
     @Test func wireFormRoundTripsAndRejectsUnknownFields() {
         let p = list("A")

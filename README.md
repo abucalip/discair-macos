@@ -32,11 +32,10 @@ Tests use no network. Client tests read the Android contract fixtures (`android/
 Logins are read from environment variables and never printed.
 
 ```sh
-export DISCAIR_NAVIDROME_URL=...  DISCAIR_NAVIDROME_USER=...  DISCAIR_NAVIDROME_PASSWORD=...
+export DISCAIR_LIBRARIAN_URL=...  DISCAIR_LIBRARIAN_USER=...  DISCAIR_LIBRARIAN_PASSWORD=...
 swift run discair-checks playlists            # read only
 swift run discair-checks playlists --write    # also create, update and delete a playlist "discair-m1-check"
 
-export DISCAIR_LIBRARIAN_URL=...
 swift run discair-checks ratelimit --yes      # sends wrong logins until 429; locks that address out for 15 minutes
 ```
 

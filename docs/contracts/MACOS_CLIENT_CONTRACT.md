@@ -300,3 +300,5 @@ Use `GET /api/library/genres` for the full genre list. Each item has `name`, `ta
 ### Library API migration
 
 The Librarian client exposes paged artists, albums, and songs, genre counts, SSE search, artist and album detail, and general playlist CRUD. Owned detail uses `enrich=false`. A second request with `enrich=true` loads enrichment. The client preserves canonical route keys, server-relative artwork URLs, and track `navidrome_id` for playback.
+
+Radio Gems and smart-playlist exports use authenticated Librarian `/api/playlists` routes backed by the configured Navidrome account. Radio Gems resolves newly indexed recordings through `/api/library/songs`. Add to playlist preserves existing order and repeated entries, then appends missing IDs. Playback uses each track’s `navidrome_id` with Navidrome streaming.

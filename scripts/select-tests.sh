@@ -14,6 +14,8 @@ while IFS= read -r f; do
   [ -z "$f" ] && continue
   case "$f" in
     Sources/DiscairCore/*)       add Core Navidrome Librarian Audio UI ;;
+    Sources/DiscairUI/Model/PlaylistsModel.swift|Sources/DiscairUI/Model/SmartPlaylist.swift|Tests/DiscairUITests/PlaylistsModelTests.swift|Tests/DiscairUITests/SmartPlaylistSyncTests.swift)
+      add Playlists UI LibraryMigration ;;
     Sources/DiscairNavidrome/*)  add Navidrome Audio UI ;;
     Tests/DiscairLibrarianTests/LibraryMigrationClientTests.swift|Tests/DiscairLibrarianTests/Fixtures/m1_*.json)
       add LibraryMigration ;;
@@ -58,6 +60,7 @@ fi
 # Keep the full-suite fallback for CI configuration edits outside recognized changes.
 if $config_changed; then
   case "$picked" in
+    *" Playlists "*) ;;
     " RadioComponentsRenderTests "|" RadioStations "|" RadioExplore "|" RadioExplore RadioStations "|" RadioStations RadioExplore "|" Librarian UI LibraryMigration "|" LibraryMigration Librarian UI "|" LibraryMigration "|" UI LibraryBrowse "|" LibraryBrowse UI ") ;;
     *) all=true ;;
   esac
@@ -87,6 +90,9 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
   case "$picked" in
     *" Librarian "*) ;;
     *" LibraryMigration "*) regex="$regex${regex:+|}LibraryMigrationClientTests" ;;
+  esac
+  case "$picked" in
+    *" Playlists "*) regex="$regex${regex:+|}PlayQueueTests|StreamURLTests|ScrobbleClientTests|ScrobbleTrackerTests" ;;
   esac
   echo "tests=$regex"
 fi
