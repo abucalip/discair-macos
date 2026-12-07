@@ -39,6 +39,8 @@ public struct TasteWindow: Decodable, Equatable, Sendable {
         self.dimensionLowSample = dimensionLowSample; self.dimensions = dimensions
     }
 
+    public var artistEntries: [TasteEntry] { entries("artist") }
+
     public func isLowSample(_ dimension: String) -> Bool { dimensionLowSample[dimension] ?? true }
     public func entries(_ dimension: String) -> [TasteEntry] { dimensions[dimension] ?? [] }
 }
