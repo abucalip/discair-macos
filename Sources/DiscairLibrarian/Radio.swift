@@ -114,6 +114,7 @@ public struct RadioNow: Decodable, Equatable, Sendable {
     public let rawTitle: String?
     public let artist: String?
     public let title: String?
+    public let album: String?
     /// Null until the song has been heard for the 30-second threshold.
     public let playID: Int?
     public let inLibrary: Bool
@@ -123,7 +124,7 @@ public struct RadioNow: Decodable, Equatable, Sendable {
     public let metadataSource: String?
 
     enum CodingKeys: String, CodingKey {
-        case state, artist, title
+        case state, artist, title, album
         case rawTitle = "raw_title", playID = "play_id", inLibrary = "in_library", coverPath = "cover_url"
         case metadataSource = "metadata_source"
     }
@@ -135,15 +136,16 @@ public struct RadioNow: Decodable, Equatable, Sendable {
             return s
         }
         state = RadioNowState(word: try? c.decode(String.self, forKey: .state))
-        rawTitle = text(.rawTitle); artist = text(.artist); title = text(.title)
+        rawTitle = text(.rawTitle); artist = text(.artist); title = text(.title); album = text(.album)
         coverPath = text(.coverPath); metadataSource = text(.metadataSource)
         playID = (try? c.decode(Int.self, forKey: .playID)) ?? (try? c.decode(Double.self, forKey: .playID)).map { Int($0) }
         inLibrary = (try? c.decode(Bool.self, forKey: .inLibrary)) ?? false
     }
 
     public init(state: RadioNowState, rawTitle: String? = nil, artist: String? = nil, title: String? = nil,
-                playID: Int? = nil, inLibrary: Bool = false, coverPath: String? = nil, metadataSource: String? = nil) {
-        self.state = state; self.rawTitle = rawTitle; self.artist = artist; self.title = title
+                album: String? = nil, playID: Int? = nil, inLibrary: Bool = false, coverPath: String? = nil,
+                metadataSource: String? = nil) {
+        self.state = state; self.rawTitle = rawTitle; self.artist = artist; self.title = title; self.album = album
         self.playID = playID; self.inLibrary = inLibrary; self.coverPath = coverPath; self.metadataSource = metadataSource
     }
 
