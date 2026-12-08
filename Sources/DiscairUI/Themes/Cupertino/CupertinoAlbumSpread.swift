@@ -73,7 +73,13 @@ struct CupertinoAlbumSpread: View {
             }
         }
         if let edition = state.related.editionIdentity {
-            AlbumEditionSection(edition: edition)
+            AlbumEditionSection(
+                edition: edition,
+                fetchWork: state.libraryBrowse.client.map { client in
+                    { mbid in try await client.work(mbid: mbid) }
+                },
+                onOpenGenre: { genre in state.open(genre: genre) }
+            )
         }
         if state.albumCredits.hasDetails {
             dossierDetails(state.albumCredits)
