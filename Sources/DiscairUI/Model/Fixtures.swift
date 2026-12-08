@@ -33,6 +33,8 @@ public struct AlbumItem: Identifiable, Equatable, Sendable {
     public var albumPageKeys: AlbumPageKeys? = nil
     /// Fresh Releases can open an album for browsing even when the server has not enabled acquisition.
     public var acquisitionRestricted = false
+    /// Marked by the server as one of the artist's essential albums (owned or missing).
+    public var essential = false
 
     /// "Artist · 1991 · Genre" without empty parts (live data may not know a year or genre).
     public func line(_ parts: [String]) -> String { parts.filter { !$0.isEmpty }.joined(separator: " · ") }

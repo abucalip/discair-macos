@@ -40,6 +40,7 @@ public final class RelatedModel {
     public private(set) var incomplete = false
     /// Albums of an artist the library does not hold (unowned artist page).
     public private(set) var artistAlbums: [AlbumItem] = []
+    public private(set) var essentialAlbumTitles: Set<String> = []
 
     public func loadAlbum(_ album: AlbumItem, librarian: LibrarianClient?, onTracks: (@MainActor ([RelatedTrack]) -> Void)? = nil) async {
         let key = "album|\(album.artist.lowercased())|\(album.title.lowercased())"
@@ -119,8 +120,9 @@ public final class RelatedModel {
             if !groups.isEmpty { ownedGroups = groups }
             let notHeld = page.albums.filter { !$0.owned }
             if !page.albums.isEmpty {
+                essentialAlbumTitles = Set(page.albums.filter(\.essential).map { AppState.albumTitleKey($0.name) })
                 artistAlbums = notHeld.enumerated().map { i, a in
-                    AlbumItem(id: 7500 + i, title: a.name, artist: name, year: a.year ?? 0, genre: "", format: "", owned: false, hue: LibraryModel.hue(for: a.name), releaseGroupMBID: a.releaseGroupMBID)
+                    AlbumItem(id: 7500 + i, title: a.name, artist: name, year: a.year ?? 0, genre: "", format: "", owned: false, hue: LibraryModel.hue(for: a.name), releaseGroupMBID: a.releaseGroupMBID, essential: a.essential)
                 }
             }
             if !page.partial { incomplete = false; return }
@@ -137,7 +139,7 @@ public final class RelatedModel {
         catch { lastError = ((error as? DiscairError)?.summary) ?? "The Librarian did not answer."; return nil }
     }
 
-    public func clear() { releaseGroupMBID = nil; editionIdentity = nil; artistIdentity = nil; ownedGroups = []; artists = []; albums = []; tracks = []; bio = nil; bioSource = nil; topSongs = []; artistAlbums = []; incomplete = false; loadedFor = nil }
+    public func clear() { releaseGroupMBID = nil; editionIdentity = nil; artistIdentity = nil; ownedGroups = []; artists = []; albums = []; tracks = []; bio = nil; bioSource = nil; topSongs = []; artistAlbums = []; essentialAlbumTitles = []; incomplete = false; loadedFor = nil }
 
     /// Test and preview seam for setting artist identity or edition identity directly.
     public func showIdentity(artist: ArtistIdentityMetadata? = nil, edition: EditionIdentity? = nil) {

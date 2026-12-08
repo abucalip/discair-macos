@@ -152,12 +152,18 @@ struct JustifiedText: NSViewRepresentable {
     }
 
     func apply(to f: NSTextField) {
+        let font = NSFont.systemFont(ofSize: size)
+        let color = NSColor(CU.text)
         let style = NSMutableParagraphStyle()
         style.alignment = alignment
         style.lineSpacing = 3
         style.lineBreakMode = .byWordWrapping
+        f.font = font
+        f.textColor = color
+        f.alignment = alignment
+        f.allowsEditingTextAttributes = true
         f.attributedStringValue = NSAttributedString(string: text, attributes: [
-            .font: NSFont.systemFont(ofSize: size), .paragraphStyle: style, .foregroundColor: NSColor(CU.text)])
+            .font: font, .paragraphStyle: style, .foregroundColor: color])
         f.maximumNumberOfLines = lineLimit
         f.usesSingleLineMode = false
         f.lineBreakMode = .byWordWrapping
