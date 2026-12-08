@@ -1184,10 +1184,18 @@ public final class AppState {
         if selectedArtistIsUnowned { return related.artistAlbums }
         guard library.isLive else { return library.artistAlbums }
         // A partly owned artist: the library's albums, then every album the Librarian lists that the library lacks
-        // (picks by the artist included), each once.
-        var seen = Set(library.artistAlbums.map { Self.albumTitleKey($0.title) })
+        // (picks by the artist included), each once, with essential albums placed first.
+        let essentialKeys = related.essentialAlbumTitles
+        let owned = library.artistAlbums.map { album -> AlbumItem in
+            var copy = album
+            copy.essential = essentialKeys.contains(Self.albumTitleKey(album.title))
+            return copy
+        }
+        var seen = Set(owned.map { Self.albumTitleKey($0.title) })
         let lacking = related.artistAlbums.filter { seen.insert(Self.albumTitleKey($0.title)).inserted }
-        return library.artistAlbums + lacking
+        let combined = owned + lacking
+        guard !essentialKeys.isEmpty else { return combined }
+        return combined.filter(\.essential) + combined.filter { !$0.essential }
     }
     public var shownArtistOwnedCount: Int { library.isLive ? shownArtistAlbums.filter(\.owned).count : library.artistOwnedCount }
     public var shownArtistMissingCount: Int { library.isLive ? shownArtistAlbums.filter { !$0.owned }.count : library.artistMissingCount }

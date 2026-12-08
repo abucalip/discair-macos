@@ -350,7 +350,7 @@ struct CupertinoArtist: View {
                         .padding(.bottom, 8)
                         .contentShape(Rectangle())
                     Text(a.title).fontWeight(.semibold).lineLimit(1)
-                    Text(a.line([a.yearText, a.owned ? "" : "Missing"])).foregroundStyle(CU.textSecondary)
+                    Text(a.line([a.essential ? "Essentials" : "", a.yearText, a.owned ? "" : "Missing"])).foregroundStyle(CU.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
