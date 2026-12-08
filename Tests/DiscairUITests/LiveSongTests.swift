@@ -311,4 +311,34 @@ private func make(proxied: Bool = true) -> (PlayerModel, FakeNowSource, RadioSta
         let plain = SystemMedia.liveInfo(stationName: "FIP", song: LiveSongLine.of(RadioNow(state: .noMetadata)), cover: nil)
         #expect(plain[MPMediaItemPropertyTitle] as? String == "FIP" && plain[MPMediaItemPropertyArtist] == nil)
     }
+
+    @Test func openLiveAlbumOpensUnownedMetadataAlbumOrFallsBackToArtist() async {
+        let state = AppState()
+        let source = FakeNowSource()
+        let station = RadioStation(id: "7", name: "FIP", proxied: true, playableURL: "/radio/stream/tok7")
+        state.player.liveBase = URL(string: "http://librarian.example.invalid:8689")
+        state.player.liveNowPause = { _ in try? await Task.sleep(for: .seconds(3600)) }
+        state.player.reconnectPause = { _ in try? await Task.sleep(for: .seconds(3600)) }
+        state.player.liveNowSource = source
+        state.player.playStation(station)
+        state.player.liveStateChanged(.playing)
+
+        // When metadata feed provides an album for an unowned track, open that album page.
+        source.answer = RadioNow(state: .ok, rawTitle: "Massive Attack - Teardrop", artist: "Massive Attack",
+                                 title: "Teardrop", album: "Mezzanine", playID: 1, inLibrary: false, metadataSource: "auto")
+        await state.player.pollLiveNow()
+        state.openLiveAlbum()
+        #expect(state.screen == .album)
+        #expect(state.selectedAlbum.title == "Mezzanine")
+        #expect(state.selectedAlbum.artist == "Massive Attack")
+        #expect(!state.selectedAlbum.owned)
+
+        // When no album is present and the song is not owned, fall back to the artist page.
+        source.answer = RadioNow(state: .ok, rawTitle: "Air - La Femme d'Argent", artist: "Air",
+                                 title: "La Femme d'Argent", album: nil, playID: 2, inLibrary: false, metadataSource: "icy")
+        await state.player.pollLiveNow()
+        state.openLiveAlbum()
+        #expect(state.screen == .artist)
+        #expect(state.selectedArtist.name == "Air")
+    }
 }

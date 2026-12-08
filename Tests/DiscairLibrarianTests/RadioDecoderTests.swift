@@ -81,8 +81,9 @@ import Foundation
         #expect(now.artist == nil && now.title == "T" && now.playID == 4 && !now.inLibrary && now.coverPath == nil && now.metadataSource == nil)
     }
 
-    @Test func nowDecodesLiveCoverAndMetadataSource() throws {
-        let now = try decode(RadioNow.self, #"{"state":"ok","artist":"FIP Artist","title":"Song","play_id":7,"in_library":false,"cover_url":"/api/radio/stations/11/now-cover?v=abc123","metadata_source":"auto"}"#)
+    @Test func nowDecodesLiveCoverAlbumAndMetadataSource() throws {
+        let now = try decode(RadioNow.self, #"{"state":"ok","artist":"FIP Artist","title":"Song","album":"Kind of Blue","play_id":7,"in_library":false,"cover_url":"/api/radio/stations/11/now-cover?v=abc123","metadata_source":"auto"}"#)
+        #expect(now.album == "Kind of Blue")
         #expect(now.coverPath == "/api/radio/stations/11/now-cover?v=abc123")
         #expect(now.metadataSource == "auto")
     }

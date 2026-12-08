@@ -1062,12 +1062,14 @@ public final class AppState {
         openArtist(named: c.artist)
     }
 
-    /// Opens the album of the live radio song playing now when found in the library, falling back to the artist page.
+    /// Opens the album of the live radio song playing now — preferring an owned library match,
+    /// then the album reported by the station's metadata feed, and falling back to the artist page.
     public func openLiveAlbum() {
         let line = player.liveLine
         guard line.hasSong else { return }
         let title = line.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let artist = line.artist?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let liveAlbum = player.liveNow?.album?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !title.isEmpty || !artist.isEmpty else { return }
 
         let allAlbums = library.allAlbums.isEmpty ? (library.albums + library.recent) : library.allAlbums
@@ -1077,6 +1079,24 @@ public final class AppState {
         }), let known = allAlbums.first(where: { $0.id == song.album }) {
             open(album: known, highlighting: song.title)
             return
+        }
+
+        func openMetadataAlbumOrArtist() {
+            if !liveAlbum.isEmpty, !artist.isEmpty {
+                if let known = allAlbums.first(where: {
+                    $0.title.localizedCaseInsensitiveCompare(liveAlbum) == .orderedSame &&
+                    $0.artist.localizedCaseInsensitiveCompare(artist) == .orderedSame
+                }) {
+                    open(album: known, highlighting: title)
+                } else {
+                    open(album: AlbumItem(id: 8002, title: liveAlbum, artist: artist, year: 0,
+                                          genre: "", format: "", owned: false,
+                                          hue: LibraryModel.hue(for: liveAlbum)),
+                         highlighting: title)
+                }
+            } else if !artist.isEmpty {
+                openArtist(named: artist)
+            }
         }
 
         if !title.isEmpty, let librarian = session?.librarian {
@@ -1103,8 +1123,8 @@ public final class AppState {
                                               ownedArtworkURL: match.artworkURL),
                              highlighting: match.name)
                     }
-                } else if !artist.isEmpty {
-                    openArtist(named: artist)
+                } else {
+                    openMetadataAlbumOrArtist()
                 }
             }
             return
@@ -1128,16 +1148,14 @@ public final class AppState {
                                               hue: LibraryModel.hue(for: albumTitle), remoteID: match.albumId, coverArt: match.coverArt),
                              highlighting: match.title)
                     }
-                } else if !artist.isEmpty {
-                    openArtist(named: artist)
+                } else {
+                    openMetadataAlbumOrArtist()
                 }
             }
             return
         }
 
-        if !artist.isEmpty {
-            openArtist(named: artist)
-        }
+        openMetadataAlbumOrArtist()
     }
 
     /// The Up Next view is the Albums grid with the inspector open, so going back from it lands on Albums.
