@@ -182,4 +182,19 @@ import DiscairLibrarian
         #expect(transliterated.range(of: #"[^\p{Latin}\p{Common}\p{Inherited}]"#, options: .regularExpression) == nil)
         #expect(!transliterated.isEmpty)
     }
+
+    @Test func artistPathReplacesTheArtistYouStartedFromWithStartArtistName() throws {
+        let json = #"""
+        {"kind":"sideman_to_leader","status":"ok","start":{"mbid":"s","canonical_name":"Sonny Rollins","type":"person","owned":true},
+         "stops":[{"entity":{"mbid":"c","canonical_name":"Clifford Brown","type":"person","owned":false},
+                   "reasons":[{"code":"sideman_on",
+                               "text":"led Jazz 'Round Midnight: Clifford Brown, a release that carries Time, a recording the artist you started from played on",
+                               "via":{"mbid":"r","canonical_name":"Jazz 'Round Midnight: Clifford Brown","type":"release","owned":false},
+                               "evidence":[{"relation":"instrument","role":"tenor saxophone","source":"MusicBrainz"}]}]}]}
+        """#
+        let a = PathAnswer(artist: try JSONDecoder().decode(KnowledgePaths.self, from: Data(json.utf8)), kind: .sidemanToLeader)
+        let reason = try #require(a.steps.first?.reasons.first)
+        #expect(!reason.text.localizedCaseInsensitiveContains("the artist you started from"))
+        #expect(reason.displayText == "led Jazz 'Round Midnight: Clifford Brown, a release that carries Time, a recording Sonny Rollins played tenor saxophone on")
+    }
 }
