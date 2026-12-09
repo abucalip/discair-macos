@@ -84,6 +84,14 @@ struct LibraryModelTests {
         #expect(m.artistMissingCount == 2 && m.artistOwnedCount == 0)
     }
 
+    @Test func moreByArtistFillsFiveDistinctTitlesInLibraryThenRecentOrder() throws {
+        let model = LibraryModel()
+        let albums = try decode([NavidromeAlbum].self, #"[{"id":"0","name":"Current","artist":"X"},{"id":"1","name":"One","artist":"X"},{"id":"2","name":"Two","artist":"X"}]"#)
+        let recent = try decode([NavidromeAlbum].self, #"[{"id":"3","name":"Two","artist":"X"},{"id":"4","name":"Three","artist":"X"},{"id":"5","name":"Four","artist":"X"},{"id":"6","name":"Five","artist":"X"},{"id":"7","name":"Six","artist":"X"}]"#)
+        model.apply(newest: recent, first: albums, artists: [], picks: [])
+        #expect(model.more(by: model.albums[0]).map(\.title) == ["One", "Two", "Three", "Four", "Five"])
+    }
+
     @Test func moreByArtistSkipsTheAlbumItself() throws {
         let m = LibraryModel()
         let list = try decode([NavidromeAlbum].self, #"[{"id":"a","name":"One","artist":"X"},{"id":"b","name":"Two","artist":"X"},{"id":"c","name":"Three","artist":"Y"}]"#)

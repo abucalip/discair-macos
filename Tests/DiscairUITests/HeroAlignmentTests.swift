@@ -1,9 +1,19 @@
+import DiscairLibrarian
 import Foundation
 import Testing
 @testable import DiscairUI
 
 @MainActor
 struct HeroAlignmentTests {
+    @Test func collageRequestTracksOnlyVisibleSourcesAndArtworkGeneration() {
+        let albums = (0..<ArtworkStore.collageAlbumLimit).map { CollageSource(title: "Album", rgid: String($0)) }
+        let request = ArtistCollageModel.Request(sources: albums, generation: 0)
+        let extra = CollageSource(title: "Another album", rgid: "extra")
+        #expect(request == .init(sources: albums + [extra], generation: 0))
+        #expect(request != .init(sources: [extra] + albums, generation: 0))
+        #expect(request != .init(sources: albums, generation: 1))
+    }
+
     @Test func albumAndArtistShareTheSameHeroInsetsAndActionRhythm() {
         #expect(CupertinoArtistLayout.heroTopInset == 76)
         #expect(CupertinoArtistLayout.heroLeadingInset == CU.Shell.contentLeading + CU.Space.xl)

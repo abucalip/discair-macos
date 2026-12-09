@@ -8,17 +8,22 @@ import SwiftUI
 @MainActor @Observable
 final class ArtistCollageModel {
     private(set) var entries: [CollageEntry] = []
-    private var loadedFor: String?
-    /// The fewest pictures that count; the Cupertino hero takes any (one is a slideshow of one).
-    var minimum = collageMinimum
+    struct Request: Equatable {
+        let sources: [CollageSource]
+        let generation: Int
 
-    func load(sources: [CollageSource], store: ArtworkStore?) async {
-        let key = sources.map(\.rgid).joined(separator: ",")
-        guard !sources.isEmpty, let store else { entries = []; loadedFor = nil; return }
-        if loadedFor == key { return }
-        let found = await store.artistCollage(sources, minimum: minimum)
+        @MainActor init(sources: [CollageSource], generation: Int) {
+            self.sources = Array(sources.prefix(ArtworkStore.collageAlbumLimit))
+            self.generation = generation
+        }
+    }
+
+    func load(_ request: Request, store: ArtworkStore?) async {
+        entries = []
+        guard !request.sources.isEmpty, let store else { return }
+        let found = await store.artistCollage(request.sources, minimum: 1)
         guard !Task.isCancelled else { return }
-        entries = found; loadedFor = key
+        entries = found
     }
 }
 
