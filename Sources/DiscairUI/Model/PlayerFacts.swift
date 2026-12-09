@@ -65,11 +65,11 @@ enum LocalFacts {
             add("album_year", age > 0 ? "\(albumName) came out in \(year), \(age) year\(age == 1 ? "" : "s") ago" : "\(albumName) came out in \(year)")
         }
         if let seconds = album?.album.duration, seconds > 0, let count = album?.album.songCount, count > 1, let albumName, !albumName.isEmpty {
-            add("album_runtime", "\(albumName) runs \(max(1, Int((Double(seconds) / 60).rounded()))) minutes over \(count) songs")
+            add("album_runtime", "\(albumName) runs \(max(1, Int((Double(seconds) / 60).rounded()))) minutes over \(count) tracks")
         }
         if let song {
             let plays = song.playCount ?? 0
-            add("plays", plays > 0 ? "You have played this \(plays) time\(plays == 1 ? "" : "s")" : "No plays of this song are recorded yet")
+            add("plays", plays > 0 ? "You have played this \(plays) time\(plays == 1 ? "" : "s")" : "No plays of this track are recorded yet")
             if let last = date(song.played), plays > 0 { add("last_played", "You last played this \(relative(last, now: now))") }
             if let added = date(song.created) { add("added", "Added to your library \(relative(added, now: now))") }
             if let file = fileLine(song) { add("file", file) }

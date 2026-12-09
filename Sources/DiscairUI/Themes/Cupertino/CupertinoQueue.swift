@@ -88,7 +88,7 @@ struct CupertinoQueueInspector: View {
             HStack {
                 segmented
                 Spacer()
-                Text(tab == .saved ? "\(state.savedQueues.queues.count) saved" : live ? liveSummary : "8 songs · 52 min")
+                Text(tab == .saved ? "\(state.savedQueues.queues.count) saved" : live ? liveSummary : "8 tracks · 52 min")
                     .foregroundStyle(CU.textSecondary)
                     .font(CU.Font.body.weighted(.regular))
                     .lineLimit(1)
@@ -101,17 +101,17 @@ struct CupertinoQueueInspector: View {
             // Two ways to add songs now (each a labelled button with what it does), then the Autoplay switch on its own line.
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top, spacing: 8) {
-                    addSongsButton("Similar artists", detail: "Adds songs by artists like this one, from your library",
-                                   symbol: "person.2.wave.2", label: "Add songs by similar artists") { state.startRadio() }
+                    addSongsButton("Similar artists", detail: "Adds tracks by artists like this one, from your library",
+                                   symbol: "person.2.wave.2", label: "Add tracks by similar artists") { state.startRadio() }
                     if state.radio.sonicAvailable {
-                        addSongsButton("Sounds alike", detail: "Adds songs that sound like this one",
-                                       symbol: "waveform", label: "Add songs that sound like this song") { state.startSonicRadio() }
+                        addSongsButton("Sounds alike", detail: "Adds tracks that sound like this one",
+                                       symbol: "waveform", label: "Add tracks that sound like this track") { state.startSonicRadio() }
                     }
                 }
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Autoplay").fontWeight(.semibold)
-                        Text(state.radio.status ?? "Keeps adding similar songs when the queue runs low")
+                        Text(state.radio.status ?? "Keeps adding similar tracks when the queue runs low")
                             .font(CU.Font.callout.weighted(.regular)).foregroundStyle(CU.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -187,7 +187,7 @@ struct CupertinoQueueInspector: View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(q.name).fontWeight(.semibold).lineLimit(1)
-                    Text("\(q.items.count) songs · \(q.minutes) min").font(CU.Font.callout.weighted(.regular)).foregroundStyle(CU.textSecondary)
+                    Text("\(q.items.count) tracks · \(q.minutes) min").font(CU.Font.callout.weighted(.regular)).foregroundStyle(CU.textSecondary)
                 }
                 Spacer(minLength: 4)
                 Button("Play") { state.playSavedQueue(q.id) }.buttonStyle(CapsuleButtonStyle())
@@ -223,7 +223,7 @@ struct CupertinoQueueInspector: View {
                 .accessibilityAction(named: "Play again") { p.jump(toPlayed: i) }
         }
         if let c = p.current { songRow(c, time: PlayerModel.clock(c.duration), playing: true).id("current-song") }
-        else { Text("Nothing playing. Play a song and what follows shows here.").foregroundStyle(CU.textSecondary).padding(8) }
+        else { Text("Nothing playing. Play a track and what follows shows here.").foregroundStyle(CU.textSecondary).padding(8) }
         let up = p.queue.upNext
         ForEach(Array(up.enumerated()), id: \.element.id) { i, item in
             ReorderRow(index: i, count: up.count, move: { p.moveUpNext(from: $0, to: $1) }) { grab in
@@ -232,7 +232,7 @@ struct CupertinoQueueInspector: View {
                     Button("Play now") { p.jump(toUpNext: i) }
                     Button("Move up") { p.moveUpNext(from: i, to: i - 1) }.disabled(i == 0)
                     Button("Move down") { p.moveUpNext(from: i, to: i + 1) }.disabled(i == up.count - 1)
-                    if state.radio.sonicAvailable { Button("Sonic path from playing song") { state.showSonicPath(to: item) } }
+                    if state.radio.sonicAvailable { Button("Sonic path from playing track") { state.showSonicPath(to: item) } }
                     Divider()
                     Button("Remove from queue", role: .destructive) { p.removeUpNext(at: i) }
                 } label: { Image(systemName: "ellipsis.circle") }

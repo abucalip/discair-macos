@@ -62,7 +62,7 @@ import Testing
 
     @Test func anEmptyListHasNoDaysAndTheEmptySentenceIsFixed() {
         #expect(HeardRules.grouped([], at: Self.now, calendar: Self.cal).isEmpty)
-        #expect(HeardRules.emptyText == "Songs you hear for 30 seconds on a relayed station are listed here.")
+        #expect(HeardRules.emptyText == "Tracks you hear for 30 seconds on a relayed station are listed here.")
     }
 
     @Test func aRowReadsArtistStationAndTime() {

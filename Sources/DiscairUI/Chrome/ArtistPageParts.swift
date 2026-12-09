@@ -193,11 +193,11 @@ struct TopSongsPanel: View {
         let songs = state.related.topSongs
         if !songs.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Top songs").font(CU.title(20))
+                Text("Top tracks").font(CU.title(20))
                     .padding(.bottom, 8).accessibilityAddTraits(.isHeader)
                 ForEach(all ? songs : Array(songs.prefix(Self.shown))) { s in row(s) }
                 if songs.count > Self.shown {
-                    action(all ? "Fewer" : "All top songs", primary: false) { all.toggle() }.padding(.top, 8)
+                    action(all ? "Fewer" : "All top tracks", primary: false) { all.toggle() }.padding(.top, 8)
                 }
             }
             .frame(width: Self.width, alignment: .leading)

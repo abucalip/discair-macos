@@ -36,7 +36,7 @@ public enum PathContext: Equatable, Sendable {
     var noun: (one: String, many: String) {
         switch self {
         case .album: ("album", "albums")
-        case .artist(.followTheMusician): ("song", "songs")
+        case .artist(.followTheMusician): ("track", "tracks")
         case .artist(.sidemanToLeader), .artist(.scenePath), .artist(.influencePath): ("artist", "artists")
         case .artist(.compositionPath): ("recording", "recordings")
         case .artist(.labelPath): ("album", "albums")

@@ -13,11 +13,11 @@ struct CupertinoHistory: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CU.Space.m) {
                 Text("History").cuRole(CU.Font.largeTitle).foregroundStyle(CU.text).padding(.top, CU.Space.xs).accessibilityAddTraits(.isHeader)
-                Text("When you last played each song. Navidrome keeps one latest play per song, so earlier plays of the same song are not shown.")
+                Text("When you last played each track. Navidrome keeps one latest play per track, so earlier plays of the same track are not shown.")
                     .cuRole(CU.Font.body).foregroundStyle(CU.textSecondary).frame(maxWidth: 620, alignment: .leading)
                 heat(songs)
                 if days.isEmpty {
-                    Text(state.library.songsLoading ? "Reading your songs…" : "No played songs yet.")
+                    Text(state.library.songsLoading ? "Reading your tracks…" : "No played tracks yet.")
                         .cuRole(CU.Font.body).foregroundStyle(CU.textSecondary)
                 }
                 ForEach(days.prefix(shownDays)) { day in section(day) }
@@ -37,14 +37,14 @@ struct CupertinoHistory: View {
                 VStack(alignment: .leading, spacing: CU.Space.xs) {
                     Text("Last 26 weeks").cuRole(CU.Font.title2).foregroundStyle(CU.text).accessibilityAddTraits(.isHeader)
                     if let first = cells.first, let last = cells.last {
-                        Text("Songs whose latest play fell on each day · \(CUChartMath.longDate(first.date, weekday: false)) to \(CUChartMath.longDate(last.date, weekday: false))")
+                        Text("Tracks whose latest play fell on each day · \(CUChartMath.longDate(first.date, weekday: false)) to \(CUChartMath.longDate(last.date, weekday: false))")
                             .cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
                     }
                 }
                 Spacer(minLength: CU.Space.m)
                 CUHeatmapKey()
             }
-            CUHeatmap(cells: cells, title: "Songs played each day, last 26 weeks")
+            CUHeatmap(cells: cells, title: "Tracks played each day, last 26 weeks")
                 .padding(.vertical, CU.Space.xs)
             Text("Click a day or move with the arrow keys to read its count. \(withPlays) of \(cells.count) days have plays.")
                 .cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
@@ -57,7 +57,7 @@ struct CupertinoHistory: View {
         CUPanel {
             HStack(alignment: .firstTextBaseline, spacing: CU.Space.s) {
                 Text(ListeningHistory.dayTitle(day.date)).cuRole(CU.Font.title2).foregroundStyle(CU.text)
-                Text("\(day.songs.count) songs").cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
+                Text("\(day.songs.count) tracks").cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary)
                 Spacer(minLength: 0)
                 Button { state.play(rows: day.songs, startAt: 0) } label: { Label("Play day", systemImage: "play.fill") }
                     .buttonStyle(CapsuleButtonStyle(small: true))

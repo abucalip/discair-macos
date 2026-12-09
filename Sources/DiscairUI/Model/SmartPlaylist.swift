@@ -363,12 +363,12 @@ public final class SmartPlaylistModel {
     public func save(_ p: SmartPlaylist, songs: [SongRow], librarian: LibrarianClient?) async {
         guard let librarian else { status = "Not connected to Librarian."; return }
         let ids = songs.compactMap(\.remoteID)
-        guard !ids.isEmpty else { status = "No songs match yet, so nothing was saved."; return }
+        guard !ids.isEmpty else { status = "No tracks match yet, so nothing was saved."; return }
         saving = true; defer { saving = false }
         let name = Self.freeName(p.name, taken: remote.map(\.name))
         do {
             _ = try await librarian.createLibraryPlaylist(name: name, trackIDs: ids)
-            status = "Saved \(ids.count) songs to Navidrome as “\(name)”."
+            status = "Saved \(ids.count) tracks to Navidrome as “\(name)”."
             await loadRemote(librarian: librarian)
         } catch { status = (error as? DiscairError).map(AcquisitionModel.text) ?? "Could not save the playlist." }
     }

@@ -10,8 +10,8 @@ enum HeardRules {
     /// The On Air panel lists the last three plays of the playing station.
     static let panelLimit = 3
 
-    static let emptyText = "Songs you hear for 30 seconds on a relayed station are listed here."
-    static let thresholdNote = "Download appears once a song has been heard for about 30 seconds."
+    static let emptyText = "Tracks you hear for 30 seconds on a relayed station are listed here."
+    static let thresholdNote = "Download appears once a track has been heard for about 30 seconds."
 
     /// A play carries the station's name, not its id, so the match is on the name (trimmed, case-insensitive).
     static func isOn(_ play: RadioPlay, station name: String) -> Bool {

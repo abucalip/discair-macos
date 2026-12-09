@@ -21,7 +21,7 @@ struct PlayerBarRefinementTests {
         let texts = LocalFacts.make(song: s, album: album, artistName: "Talk Talk", artistAlbumCount: 3, now: now).map(\.text)
         #expect(texts.contains("Track 4 of 8 on Spirit"))
         #expect(texts.contains("Spirit came out in 1988, 38 years ago"))
-        #expect(texts.contains("Spirit runs 42 minutes over 8 songs"))
+        #expect(texts.contains("Spirit runs 42 minutes over 8 tracks"))
         #expect(texts.contains("You have played this 18 times"))
         #expect(texts.contains("You last played this 1 month ago"))
         #expect(texts.contains("Added to your library 2 years ago"))
@@ -34,7 +34,7 @@ struct PlayerBarRefinementTests {
     @Test func aSongWithoutPlaysSaysSoAndSkipsTheLastPlayedLine() throws {
         let s = try song(#"{"id":"s1","title":"Song","suffix":"mp3","bitRate":320}"#)
         let texts = LocalFacts.make(song: s, album: nil, artistName: nil, artistAlbumCount: nil, now: now).map(\.text)
-        #expect(texts.contains("No plays of this song are recorded yet") && !texts.contains { $0.hasPrefix("You last played") })
+        #expect(texts.contains("No plays of this track are recorded yet") && !texts.contains { $0.hasPrefix("You last played") })
         #expect(texts.contains("This file is MP3 at 320 kbps"))
     }
 

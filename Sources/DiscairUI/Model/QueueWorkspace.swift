@@ -129,11 +129,11 @@ public final class RadioModel {
             if picked.isEmpty {
                 status = response.status == "empty" ? "No sound matches for \u{201C}\(seed.title)\u{201D} yet." : "Nothing new that sounds like \u{201C}\(seed.title)\u{201D}."
             } else {
-                status = "Added \(picked.count) songs that sound like \u{201C}\(seed.title)\u{201D}."
+                status = "Added \(picked.count) tracks that sound like \u{201C}\(seed.title)\u{201D}."
             }
             return picked
         } catch {
-            status = (error as? DiscairError).map(AcquisitionModel.text) ?? "Could not find songs that sound alike."
+            status = (error as? DiscairError).map(AcquisitionModel.text) ?? "Could not find tracks that sound alike."
             return []
         }
     }
@@ -153,10 +153,10 @@ public final class RadioModel {
             let groups = try await candidates(seed)
             var g = SystemRandomNumberGenerator()
             let picked = RadioPlanner.pick(groups: groups, exclude: queued.union([seed.songID]), count: Self.batch, using: &g)
-            status = picked.isEmpty ? "No similar artists in your library for \(seed.artist)." : "Added \(picked.count) songs like \(seed.artist)."
+            status = picked.isEmpty ? "No similar artists in your library for \(seed.artist)." : "Added \(picked.count) tracks like \(seed.artist)."
             return picked
         } catch {
-            status = (error as? DiscairError).map(AcquisitionModel.text) ?? "Could not find similar songs."
+            status = (error as? DiscairError).map(AcquisitionModel.text) ?? "Could not find similar tracks."
             return []
         }
     }

@@ -21,7 +21,7 @@ public struct URLSessionFetcher: AudioFetcher {
         let (tmp, response) = try await URLSession.shared.download(from: url)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             try? FileManager.default.removeItem(at: tmp)
-            throw AudioError("The server did not send the song.")
+            throw AudioError("The server did not send the track.")
         }
         let dest = directory.appending(path: fileName(suffix))
         try FileManager.default.moveItem(at: tmp, to: dest)

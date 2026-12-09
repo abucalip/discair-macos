@@ -23,7 +23,7 @@ public enum ServiceEditSpec {
     public static func summary(_ id: ServicesModel.ServiceID) -> String {
         switch id {
         case .navidrome: "Your library and playback, as the Librarian reaches it."
-        case .slskd: "Finds and downloads the albums and songs you Get."
+        case .slskd: "Finds and downloads the albums and tracks you Get."
         case .listenbrainz: "Listening history the server reads for taste."
         case .discogs: "Edition details. Optional."
         default: ""

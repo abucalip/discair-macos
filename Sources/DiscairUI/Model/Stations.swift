@@ -49,18 +49,18 @@ enum StationRules {
     static func status(for station: RadioStation, now live: RadioNow?, at date: Date, calendar: Calendar = .current) -> Status {
         if !station.proxied {
             let text = station.lastPlayedAt.map { playedText($0, at: date, calendar: calendar) + " · Not relayed" }
-            return Status(text: text ?? "Not relayed · no song titles", isLiveTitle: false)
+            return Status(text: text ?? "Not relayed · no track titles", isLiveTitle: false)
         }
         switch live?.state {
         case .ok:
             if let song = liveTitle(live) { return Status(text: song, isLiveTitle: true) }
-            return Status(text: "Sends no song titles", isLiveTitle: false)
+            return Status(text: "Sends no track titles", isLiveTitle: false)
         case .noMetadata, .unparsed, .unknown:
-            return Status(text: "Sends no song titles", isLiveTitle: false)
+            return Status(text: "Sends no track titles", isLiveTitle: false)
         case .unavailable:
             return Status(text: "Station unreachable", isLiveTitle: false)
         case .notProxied:
-            return Status(text: "Not relayed · no song titles", isLiveTitle: false)
+            return Status(text: "Not relayed · no track titles", isLiveTitle: false)
         case .idle, nil:
             return Status(text: playedText(station.lastPlayedAt, at: date, calendar: calendar), isLiveTitle: false)
         }

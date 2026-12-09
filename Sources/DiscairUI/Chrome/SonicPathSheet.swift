@@ -15,7 +15,7 @@ struct SonicPathSheet: View {
             case .loading:
                 ProgressView("Finding the path…").frame(maxWidth: .infinity, minHeight: 200)
             case .empty:
-                Text("No sonic path between these songs yet.").frame(maxWidth: .infinity, minHeight: 200)
+                Text("No sonic path between these tracks yet.").frame(maxWidth: .infinity, minHeight: 200)
             case .failed(let message):
                 Text(message).foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 200)
             case .ready(let steps):

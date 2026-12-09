@@ -57,7 +57,7 @@ struct CupertinoAlbumBanner: View {
                         Text(a.title).font(CU.title(34)).lineLimit(1).minimumScaleFactor(0.5)
                         Button { state.openArtist(named: a.artist) } label: { Text(a.artist).font(CU.Font.title2.weighted(.semibold)) }
                             .buttonStyle(.plain).padding(.top, 4).accessibilityLabel("Open artist \(a.artist)")
-                        Text(a.line([a.genre, a.yearText, tracks.isEmpty ? "" : "\(tracks.count) songs" + (state.library.isLive ? "" : ", 41 minutes")]))
+                        Text(a.line([a.genre, a.yearText, tracks.isEmpty ? "" : "\(tracks.count) tracks" + (state.library.isLive ? "" : ", 41 minutes")]))
                             .opacity(0.85).padding(.top, 4)
                         HStack(spacing: 8) {
                             if let q = tracks.first(where: \.owned)?.format, !q.isEmpty {
@@ -315,7 +315,7 @@ struct CupertinoAlbum: View {
                         .fixedSize()
                         .accessibilityLabel("Actions for \(track.title)")
                     } else if !state.selectedAlbum.acquisitionRestricted {
-                        Button(state.acquisition.buttonLabel(for: state.selectedAlbum, song: track.title) == "Get" ? "Get song" : state.acquisition.buttonLabel(for: state.selectedAlbum, song: track.title)) {
+                        Button(state.acquisition.buttonLabel(for: state.selectedAlbum, song: track.title) == "Get" ? "Get track" : state.acquisition.buttonLabel(for: state.selectedAlbum, song: track.title)) {
                             state.actions.getSong(album: state.selectedAlbum, title: track.title, trackNumber: track.trackNumber ?? (index + 1))
                         }
                         .buttonStyle(CapsuleButtonStyle(small: true))
@@ -348,8 +348,8 @@ struct CupertinoAlbum: View {
             Button("Play Next") { state.player.playNext(item) }
             Button("Add to Queue") { state.player.addToQueue(item) }
             if state.radio.sonicAvailable {
-                Button("Songs That Sound Like This") { state.startSonicRadio(seed: item) }
-                Button("Sonic Path from Playing Song") { state.showSonicPath(to: item) }
+                Button("Tracks That Sound Like This") { state.startSonicRadio(seed: item) }
+                Button("Sonic Path from Playing Track") { state.showSonicPath(to: item) }
             }
         }
     }

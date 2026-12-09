@@ -147,7 +147,7 @@ struct CupertinoDownloads: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: CU.Space.xs) {
                     Text(j.title).cuRole(CU.Font.headline).foregroundStyle(CU.text).lineLimit(1)
-                    Text(j.isSong ? "\(j.artist) · Song on \(j.details?.albumName ?? j.album)" : j.artist)
+                    Text(j.isSong ? "\(j.artist) · Track on \(j.details?.albumName ?? j.album)" : j.artist)
                         .cuRole(CU.Font.callout).foregroundStyle(CU.textSecondary).lineLimit(1)
                     if j.phase != .imported {
                         CUStageTracker(

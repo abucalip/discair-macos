@@ -23,8 +23,8 @@ struct CupertinoRadioSettings: View {
                 }
             }
             CUPanel {
-                row("Scrobble radio songs", detail: model.scrobblingDetail) {
-                    Toggle("Scrobble radio songs", isOn: Binding(get: { model.scrobblingOn }, set: { on in Task { await model.setScrobbling(on) } }))
+                row("Scrobble radio tracks", detail: model.scrobblingDetail) {
+                    Toggle("Scrobble radio tracks", isOn: Binding(get: { model.scrobblingOn }, set: { on in Task { await model.setScrobbling(on) } }))
                         .labelsHidden().toggleStyle(.switch).tint(CU.accent).disabled(!model.canSwitchScrobbling)
                 }
                 Divider()
@@ -35,11 +35,11 @@ struct CupertinoRadioSettings: View {
                 }
             }
             CUPanel("Menu bar") {
-                row("Show in menu bar", detail: "A menu bar item for the station or song that plays, with Stop, Download and your first four favourites.") {
+                row("Show in menu bar", detail: "A menu bar item for the station or track that plays, with Stop, Download and your first four favourites.") {
                     Toggle("Show in menu bar", isOn: $showInMenuBar).labelsHidden().toggleStyle(.switch).tint(CU.accent)
                 }
                 Divider()
-                row("Show title in menu bar", detail: "The song or station beside the symbol, cut at 30 characters. Off shows the symbol alone.") {
+                row("Show title in menu bar", detail: "The track or station beside the symbol, cut at 30 characters. Off shows the symbol alone.") {
                     Toggle("Show title in menu bar", isOn: $showTitle).labelsHidden().toggleStyle(.switch).tint(CU.accent)
                         .disabled(!showInMenuBar)
                 }

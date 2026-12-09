@@ -42,14 +42,14 @@ struct LiveSongLine: Equatable {
                 return LiveSongLine(title: title, artist: artist?.isEmpty == false ? artist : nil, sentence: nil)
             }
             if let raw = now.rawTitle { return LiveSongLine(title: raw, artist: nil, sentence: nil) }
-            return LiveSongLine(title: nil, artist: nil, sentence: "This station sends no song titles.")
+            return LiveSongLine(title: nil, artist: nil, sentence: "This station sends no track titles.")
         case .unparsed:
             return LiveSongLine(title: now.rawTitle, artist: nil,
-                                sentence: "The title could not be matched to an artist and song.")
+                                sentence: "The title could not be matched to an artist and track.")
         case .noMetadata, .unknown:
-            return LiveSongLine(title: nil, artist: nil, sentence: "This station sends no song titles.")
+            return LiveSongLine(title: nil, artist: nil, sentence: "This station sends no track titles.")
         case .notProxied:
-            return LiveSongLine(title: nil, artist: nil, sentence: "Not relayed · no song titles.")
+            return LiveSongLine(title: nil, artist: nil, sentence: "Not relayed · no track titles.")
         case .unavailable:
             return LiveSongLine(title: nil, artist: nil, sentence: "Station unreachable.")
         case .idle:

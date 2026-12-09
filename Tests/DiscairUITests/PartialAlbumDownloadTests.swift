@@ -111,7 +111,7 @@ struct PartialAlbumDownloadTests {
 
         let one = [TrackItem(id: 0, title: "Paperhouse", duration: "7:28", format: "", owned: false, playing: false, trackNumber: 1)]
         let oneAction = try #require(model.missingSongsButton(for: album, missingTracks: one))
-        #expect(oneAction.label == "Get missing song" && oneAction.enabled)
+        #expect(oneAction.label == "Get missing track" && oneAction.enabled)
 
         let three = [
             TrackItem(id: 0, title: "Paperhouse", duration: "7:28", format: "", owned: false, playing: false, trackNumber: 1),
@@ -119,7 +119,7 @@ struct PartialAlbumDownloadTests {
             TrackItem(id: 3, title: "Halleluhwah", duration: "18:32", format: "", owned: false, playing: false, trackNumber: 4),
         ]
         let threeAction = try #require(model.missingSongsButton(for: album, missingTracks: three))
-        #expect(threeAction.label == "Get 3 missing songs" && threeAction.enabled)
+        #expect(threeAction.label == "Get 3 missing tracks" && threeAction.enabled)
 
         // One already downloading on the server, two still idle -> offers the remaining 2.
         let partialJSON = """
@@ -130,7 +130,7 @@ struct PartialAlbumDownloadTests {
         struct Payload: Decodable { let acquisitions: [Acquisition] }
         model.showJobs(try JSONDecoder().decode(Payload.self, from: Data(partialJSON.utf8)).acquisitions)
         let twoLeft = try #require(model.missingSongsButton(for: album, missingTracks: three))
-        #expect(twoLeft.label == "Get 2 missing songs" && twoLeft.enabled)
+        #expect(twoLeft.label == "Get 2 missing tracks" && twoLeft.enabled)
 
         // All three requested -> disabled "Requested".
         let allRequestedJSON = """
@@ -154,7 +154,7 @@ struct PartialAlbumDownloadTests {
         """
         model.showJobs(try JSONDecoder().decode(Payload.self, from: Data(allFailedJSON.utf8)).acquisitions)
         let allFailed = try #require(model.missingSongsButton(for: album, missingTracks: three))
-        #expect(allFailed.label == "Retry 3 missing songs" && allFailed.enabled)
+        #expect(allFailed.label == "Retry 3 missing tracks" && allFailed.enabled)
     }
 
     @Test func getMissingSongsRequestsOnlyUnownedGettableTracks() throws {

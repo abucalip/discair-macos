@@ -75,19 +75,19 @@ struct CupertinoSettings: View {
     private var playback: some View {
         let player = state.player
         return CUPanel {
-            playbackRow("Crossfade between songs", detail: "Tracks that follow each other on one album always play gapless, so the fade happens between unrelated songs.") {
+            playbackRow("Crossfade between tracks", detail: "Tracks that follow each other on one album always play gapless, so the fade happens between unrelated tracks.") {
                 CUSegmented(PlayerModel.crossfadeChoices.map { (value: $0, label: $0 == 0 ? "Off" : "\($0) s") },
                             selection: Binding(get: { player.crossfadeSeconds }, set: { player.crossfadeSeconds = $0 }),
-                            accessibilityName: "Crossfade between songs")
+                            accessibilityName: "Crossfade between tracks")
             }
             Divider()
-            playbackRow("Streaming quality", detail: "Original plays the file as it is. A number is the most the server may send, in kbps. Applies to songs started afterwards.") {
+            playbackRow("Streaming quality", detail: "Original plays the file as it is. A number is the most the server may send, in kbps. Applies to tracks started afterwards.") {
                 CUSegmented(PlayerModel.qualityChoices.map { (value: $0, label: $0.map { "\($0)" } ?? "Original") },
                             selection: Binding(get: { player.qualityCap }, set: { player.qualityCap = $0 }),
                             accessibilityName: "Streaming quality")
             }
             Divider()
-            playbackRow("Match the output sample rate", detail: "Switches your Mac's output device to each song's rate when the device offers it. Put back when you switch this off or quit. A short pause between songs of different rates is normal.") {
+            playbackRow("Match the output sample rate", detail: "Switches your Mac's output device to each track's rate when the device offers it. Put back when you switch this off or quit. A short pause between tracks of different rates is normal.") {
                 switchControl("Match the output sample rate", Binding(get: { player.matchOutputRate }, set: { player.matchOutputRate = $0 }))
             }
             Divider()
@@ -99,12 +99,12 @@ struct CupertinoSettings: View {
                 switchControl("Tell me when a Get finishes", Binding(get: { state.acquisition.notifiesWhenFinished }, set: { state.acquisition.notifiesWhenFinished = $0 }))
             }
             Divider()
-            playbackRow("Keep played songs and covers", detail: "Up to 2 GB on this Mac, oldest-used removed first. Off by default; songs and covers then play and show without the server. \(state.cache.readout)") {
+            playbackRow("Keep played tracks and covers", detail: "Up to 2 GB on this Mac, oldest-used removed first. Off by default; tracks and covers then play and show without the server. \(state.cache.readout)") {
                 HStack(spacing: CU.Space.s) {
                     Button("Clear…") { confirmClearCache = true }
                         .buttonStyle(CapsuleButtonStyle(small: true, destructive: true))
-                        .accessibilityLabel("Clear the saved songs and covers")
-                    switchControl("Keep played songs and covers", Binding(get: { state.cache.isEnabled }, set: { state.cache.isEnabled = $0 }))
+                        .accessibilityLabel("Clear the saved tracks and covers")
+                    switchControl("Keep played tracks and covers", Binding(get: { state.cache.isEnabled }, set: { state.cache.isEnabled = $0 }))
                 }
             }
             Divider()
@@ -124,13 +124,13 @@ struct CupertinoSettings: View {
             Button("Cancel", role: .cancel) {}
             Button("Reset", role: .destructive) { Task { await state.resetSavedData() } }
         } message: {
-            Text("Removes saved lyrics, pages, covers and songs from this Mac. Your library on the server is not changed.")
+            Text("Removes saved lyrics, pages, covers and tracks from this Mac. Your library on the server is not changed.")
         }
-        .alert("Clear the saved songs and covers?", isPresented: $confirmClearCache) {
+        .alert("Clear the saved tracks and covers?", isPresented: $confirmClearCache) {
             Button("Cancel", role: .cancel) {}
             Button("Clear", role: .destructive) { Task { await state.cache.clear() } }
         } message: {
-            Text("Removes the songs and covers kept on this Mac. Your library on the server is not changed.")
+            Text("Removes the tracks and covers kept on this Mac. Your library on the server is not changed.")
         }
     }
 

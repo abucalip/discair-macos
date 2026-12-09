@@ -17,7 +17,7 @@ struct NowPlayingWidget: Widget {
                 .containerBackground(for: .widget) { NowPlayingBackdrop(entry: entry) }
         }
         .configurationDisplayName("Now Playing")
-        .description("The song playing in Discair.")
+        .description("The track playing in Discair.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -139,7 +139,7 @@ struct NowPlayingView: View {
             Image(systemName: "music.note").font(.system(size: 26, weight: .semibold)).foregroundStyle(accent)
             Text("Nothing playing").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
             if family == .systemMedium {
-                Text("Start a song in Discair.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                Text("Start a track in Discair.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

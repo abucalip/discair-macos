@@ -363,7 +363,7 @@ struct HomeBackCatalogSongsSection: View {
                 .background(CU.bgFill, in: Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Re-roll back catalog songs")
+            .accessibilityLabel("Re-roll back catalog tracks")
 
             Button {
                 state.player.play(songs.map { PlayerModel.item($0.song) }, startAt: 0)
@@ -380,13 +380,13 @@ struct HomeBackCatalogSongsSection: View {
                 .background(CU.accent, in: Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Play all \(songs.count) back catalog songs")
+            .accessibilityLabel("Play all \(songs.count) back catalog tracks")
         }
 
         if stacked {
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Songs from the back catalog")
+                    Text("Tracks from the back catalog")
                         .font(.system(size: 17, weight: .bold))
                         .tracking(-0.1)
                         .foregroundStyle(CU.text)
@@ -401,7 +401,7 @@ struct HomeBackCatalogSongsSection: View {
         } else {
             HStack(alignment: .center, spacing: CU.Space.s) {
                 HStack(alignment: .firstTextBaseline, spacing: CU.Space.s) {
-                    Text("Songs from the back catalog")
+                    Text("Tracks from the back catalog")
                         .font(.system(size: 17, weight: .bold))
                         .tracking(-0.1)
                         .foregroundStyle(CU.text)

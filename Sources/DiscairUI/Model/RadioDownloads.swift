@@ -59,7 +59,7 @@ public final class RadioDownloads {
                 await onSuccess()
             } else {
                 attempts[playID] = DownloadState.Attempt(requested: false, working: false, failed: true)
-                sentences[playID] = result.message ?? "The Librarian could not get this song."
+                sentences[playID] = result.message ?? "The Librarian could not get this track."
             }
         } catch {
             guard connection == self.connection else { return }

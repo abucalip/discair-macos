@@ -71,9 +71,9 @@ struct OnAirHeard: View {
             }
             if state.stations.pane != .heard {
                 Button { state.stations.pane = .heard } label: {
-                    Text("All heard songs ›").cuRole(CU.Font.callout).fontWeight(.semibold).foregroundStyle(CU.accent)
+                    Text("All heard tracks ›").cuRole(CU.Font.callout).fontWeight(.semibold).foregroundStyle(CU.accent)
                 }
-                .buttonStyle(.plain).accessibilityLabel("All heard songs")
+                .buttonStyle(.plain).accessibilityLabel("All heard tracks")
             }
         }
         .padding(14)
@@ -97,7 +97,7 @@ struct HeardList: View {
                 Button { confirmingClear = true } label: { Text("Clear list") }
                     .buttonStyle(CapsuleButtonStyle(small: true, outlined: true))
                     .accessibilityLabel("Clear list")
-                    .confirmationDialog("Clear every song from the Heard list?", isPresented: $confirmingClear) {
+                    .confirmationDialog("Clear every track from the Heard list?", isPresented: $confirmingClear) {
                         Button("Clear list", role: .destructive) { Task { await state.clearHeard() } }
                         Button("Cancel", role: .cancel) {}
                     }

@@ -49,7 +49,7 @@ public enum AlbumPathTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .studioCrew: "Albums that share a producer, engineer or mixer credit with \(album), those not in your library first."
         case .guestList: "Albums where the guests credited on \(album) also appear, those not in your library first."
-        case .coversAndSources: "Albums with another recording of a song on \(album), or of a work it comes from, those not in your library first."
+        case .coversAndSources: "Albums with another recording of a track on \(album), or of a work it comes from, those not in your library first."
         case .sameYearSameScene: "Albums from the same years as \(album), linked by a label, an area or a shared artist, those not in your library first."
         case .sameRoom: "Albums with a track made in the same studio or at the same event as a track on \(album), those not in your library first."
         case .listenThroughGaps: "Albums in your library that share a credit with \(album) and that you have played little or never."
@@ -73,7 +73,7 @@ public extension PathKind {
     /// `startType` is the start's entity type (`group`, `person`), so wording fits a band or a single musician.
     func summary(artist: String, startType: String) -> String {
         switch self {
-        case .followTheMusician: "Songs, not in your library, by musicians who also played with \(artist)."
+        case .followTheMusician: "Tracks, not in your library, by musicians who also played with \(artist)."
         case .sidemanToLeader:
             switch startType {
             case "group": "Artists whose records \(artist) appeared on as guests."

@@ -141,7 +141,7 @@ struct CupertinoStations: View {
             let stations = count == 1 ? "1 working station" : "\(count.formatted()) working stations"
             return "\(stations) · Radio Browser"
         }
-        if model.pane == .heard { let n = state.radioPlays.count; return n == 0 ? nil : (n == 1 ? "1 song heard" : "\(n) songs heard") }
+        if model.pane == .heard { let n = state.radioPlays.count; return n == 0 ? nil : (n == 1 ? "1 track heard" : "\(n) tracks heard") }
         guard model.phase == .loaded, !model.isEmpty else { return nil }
         let n = model.stations.count
         let favs = model.favourites.count
@@ -705,7 +705,7 @@ struct StationsNowPlayingHero: View {
             }
             Button { state.stations.pane = .heard } label: {
                 HStack(spacing: CU.Space.xs) {
-                    Text("All heard songs").font(CU.Font.callout.weighted(.semibold))
+                    Text("All heard tracks").font(CU.Font.callout.weighted(.semibold))
                     Image(systemName: "chevron.right").font(CU.Font.caption.weighted(.semibold)).accessibilityHidden(true)
                 }
                 .foregroundStyle(CU.textSecondary)

@@ -309,7 +309,7 @@ public struct ServicesModel: Equatable, Sendable {
         .slskd: Info(name: "slskd", role: "Finds and downloads what you Get", group: .gettingMusic, powers: ["Get", "Downloads"], optional: false, noun: "Key"),
         .listenbrainz: Info(name: "ListenBrainz", role: "Listening history for taste", group: .listeningHistory, powers: ["Taste", "Popularity", "Lenses"], optional: false, noun: "Token"),
         .musicbrainz: Info(name: "MusicBrainz data", role: "Credits stored on the server", group: .knowledge, powers: ["Connections", "Paths", "Atlas", "Timeline"], optional: false, noun: ""),
-        .sonic: Info(name: "Sonic analysis", role: "Navidrome’s analysis of each song", group: .knowledge, powers: ["Sonic paths", "Neighbours by ear"], optional: true, noun: ""),
+        .sonic: Info(name: "Sonic analysis", role: "Navidrome’s analysis of each track", group: .knowledge, powers: ["Sonic paths", "Neighbours by ear"], optional: true, noun: ""),
         .discogs: Info(name: "Discogs", role: "Edition details, optional", group: .knowledge, powers: ["Editions"], optional: true, noun: "Token"),
         .smb: Info(name: "Music folder over SMB", role: "Optional, read only", group: .onThisMac, powers: ["Quick tag reads"], optional: true, noun: ""),
     ]

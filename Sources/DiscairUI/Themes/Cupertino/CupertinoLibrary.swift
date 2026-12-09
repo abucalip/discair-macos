@@ -14,7 +14,7 @@ struct CupertinoLibrary: View {
     @State private var sortKey: SongColumn = .title
     @State private var ascending = true
     @State private var selected = 1
-    @State private var source = "Songs"
+    @State private var source = "Tracks"
     @State private var viewMode = "Table"
     @State private var onlyMissingMBID = false
     /// The table shows 100 songs at a time: drawing the whole library at once froze the window.
@@ -58,16 +58,16 @@ struct CupertinoLibrary: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 16) {
                     if !embedded {
-                        Text("Songs").font(CU.title(34))
-                        CUSegmented(options: ["Songs", "Albums", "Artists", "Missing"], selection: $source)
+                        Text("Tracks").font(CU.title(34))
+                        CUSegmented(options: ["Tracks", "Albums", "Artists", "Missing"], selection: $source)
                     }
                     Spacer()
                     Button { let shown = rows; if let i = shown.firstIndex(where: { $0.id == selected }) { state.play(rows: shown, startAt: i) } } label: { Label("Play", systemImage: "play.fill") }
                         .buttonStyle(CapsuleButtonStyle(primary: true, small: true)).disabled(!state.library.isLive)
-                        .help("Play the selected song, then the rows below it")
+                        .help("Play the selected track, then the rows below it")
                     if browseClient == nil {
                         Toggle("No MBID", isOn: $onlyMissingMBID).toggleStyle(.button).tint(CU.accent).controlSize(.small)
-                            .help("Show only songs without a MusicBrainz id")
+                            .help("Show only tracks without a MusicBrainz id")
                     }
                     CUSegmented(options: ["Table", "Grid", "Columns"], selection: $viewMode)
                 }
@@ -167,7 +167,7 @@ struct CupertinoLibrary: View {
         return HStack(spacing: 8) {
             Button { page = max(0, current - 1) } label: { Image(systemName: "chevron.left") }
                 .buttonStyle(CapsuleButtonStyle(small: true)).disabled(current == 0).accessibilityLabel("Previous page")
-            Text(total == 0 ? "No songs" : "Songs \(current * Self.pageSize + 1)–\(min(total, (current + 1) * Self.pageSize)) of \(libraryTotal) · Page \(current + 1) of \(libraryPages)")
+            Text(total == 0 ? "No tracks" : "Tracks \(current * Self.pageSize + 1)–\(min(total, (current + 1) * Self.pageSize)) of \(libraryTotal) · Page \(current + 1) of \(libraryPages)")
                 .font(CU.Font.callout.weighted(.regular)).monospacedDigit().foregroundStyle(CU.textSecondary)
             Button { page = min(pages - 1, current + 1) } label: { Image(systemName: "chevron.right") }
                 .buttonStyle(CapsuleButtonStyle(small: true)).disabled(current >= pages - 1).accessibilityLabel("Next page")
@@ -180,19 +180,19 @@ struct CupertinoLibrary: View {
         let lib = state.library
         if lib.isLive {
             VStack(alignment: .leading, spacing: 8) {
-                if lib.songsLoading { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Loading songs… \(lib.songs.count) so far") }.foregroundStyle(CU.textSecondary) }
+                if lib.songsLoading { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Loading tracks… \(lib.songs.count) so far") }.foregroundStyle(CU.textSecondary) }
                 if let e = lib.songsError {
                     Text(e).foregroundStyle(CU.textSecondary)
                     Button("Try again") { Task { await state.loadAllSongs() } }
                         .buttonStyle(CapsuleButtonStyle(small: true))
                 } else if lib.songsHaveMore && !lib.songsLoading {
-                    Button("Load more songs") { Task { await state.loadAllSongs() } }.buttonStyle(CapsuleButtonStyle(small: true))
+                    Button("Load more tracks") { Task { await state.loadAllSongs() } }.buttonStyle(CapsuleButtonStyle(small: true))
                 }
                 if !lib.songs.isEmpty {
-                    Text("\(lib.songs.count) songs loaded" + (lib.songsHaveMore ? ". Sorting reorders only these." : "."))
+                    Text("\(lib.songs.count) tracks loaded" + (lib.songsHaveMore ? ". Sorting reorders only these." : "."))
                         .font(CU.Font.callout.weighted(.regular)).foregroundStyle(CU.textSecondary)
                 }
-                if lib.songs.isEmpty && !lib.songsLoading && lib.songsError == nil { Text("No songs in the library yet.").foregroundStyle(CU.textSecondary) }
+                if lib.songs.isEmpty && !lib.songsLoading && lib.songsError == nil { Text("No tracks in the library yet.").foregroundStyle(CU.textSecondary) }
             }
             .padding(.top, 16)
         }
@@ -277,8 +277,8 @@ struct CupertinoLibrary: View {
             Button("Add to Queue") { state.player.addToQueue(item) }
             AddToPlaylistMenu(state: state, songID: item.songID)
             if state.radio.sonicAvailable {
-                Button("Songs That Sound Like This") { state.startSonicRadio(seed: item) }
-                Button("Sonic Path from Playing Song") { state.showSonicPath(to: item) }
+                Button("Tracks That Sound Like This") { state.startSonicRadio(seed: item) }
+                Button("Sonic Path from Playing Track") { state.showSonicPath(to: item) }
             }
         }
     }

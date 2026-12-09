@@ -78,8 +78,8 @@ struct DownloadButton: View {
     /// What VoiceOver reads for each state.
     static func spoken(_ state: DownloadState) -> String {
         switch state {
-        case .waiting: "Download, available once the song has been heard for about 30 seconds"
-        case .ready: "Download this song"
+        case .waiting: "Download, available once the track has been heard for about 30 seconds"
+        case .ready: "Download this track"
         case .working: "Downloading"
         case .done: "Downloaded"
         case .owned: "Owned, already in your library"
