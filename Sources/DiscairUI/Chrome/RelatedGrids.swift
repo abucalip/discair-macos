@@ -4,7 +4,9 @@ import SwiftUI
 /// A fixed random pick: the same salt gives the same order, a new salt (each visit) a new one.
 enum RandomPick {
     static func pick<T: Identifiable>(_ list: [T], _ count: Int, salt: UInt64) -> [T] {
-        Array(list.sorted { rank("\($0.id)", salt) < rank("\($1.id)", salt) }.prefix(count))
+        guard count > 0, !list.isEmpty else { return [] }
+        let ranked = list.map { (item: $0, score: rank("\($0.id)", salt)) }
+        return ranked.sorted { $0.score < $1.score }.prefix(count).map(\.item)
     }
 
     /// FNV-1a over the id, mixed with the salt.
@@ -124,6 +126,7 @@ struct ArtistSimilarRow: View {
     var body: some View {
         let list = state.related.artists
         if !list.isEmpty {
+            let picked = RandomPick.pick(list, ArtistSpacing.columns, salt: salt)
             VStack(alignment: .leading, spacing: 0) {
                 Text("Similar artists").font(CU.title(20)).padding(.top, ArtistSpacing.beforeHeading).padding(.bottom, ArtistSpacing.afterHeading)
                     .accessibilityAddTraits(.isHeader)
@@ -132,7 +135,7 @@ struct ArtistSimilarRow: View {
                     let n = ArtistSpacing.columns, gap = ArtistSpacing.gap
                     let tile = (g.size.width - gap * CGFloat(n - 1)) / CGFloat(n)
                     HStack(alignment: .top, spacing: gap) {
-                        ForEach(RandomPick.pick(list, n, salt: salt)) { a in
+                        ForEach(picked) { a in
                             SimilarArtistCircle(state: state, artist: a, size: tile).frame(width: tile)
                         }
                         Spacer(minLength: 0)

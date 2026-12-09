@@ -21,8 +21,8 @@ struct CupertinoAlbumBanner: View {
             return copy
         }()
         let tracks = state.library.tracks
-        let missing = tracks.filter { !$0.owned }
-        let owned = tracks.count - missing.count
+        let missingCount = tracks.count(where: { !$0.owned })
+        let owned = tracks.count - missingCount
         let h = a.hue / 360
         let p = CupertinoArtistLayout.progress(offset: heroScroll?.offset ?? offset, reduceMotion: reduceMotion)
         ZStack(alignment: .topLeading) {
@@ -35,10 +35,12 @@ struct CupertinoAlbumBanner: View {
             if a.hasArtwork { BlurredArtwork(album: coverAlbum, px: 300, radius: 24); CU.shadowInk.opacity(0.12) }
             LinearGradient(colors: [CU.shadowInk.opacity(0.0), CU.shadowInk.opacity(0.4)], startPoint: .top, endPoint: .bottom)
             }
-            .frame(height: CupertinoArtistLayout.height(progress: p)).clipped()
+            .frame(height: CupertinoArtistLayout.bannerHeight)
             .frame(maxWidth: .infinity, alignment: .top)
-            .heroBottomFade(progress: p)
             .frame(height: CupertinoArtistLayout.height(progress: p), alignment: .top)
+            .clipped()
+            .heroBottomFade(progress: p)
+            .allowsHitTesting(false)
 
             if p > 0.5 {
                 CupertinoCompactHero(backTitle: AppState.title(of: state.albumBack), title: a.title,
@@ -95,7 +97,7 @@ struct CupertinoAlbumBanner: View {
                                 Button { state.actions.get(album: a) } label: { Label(state.acquisition.buttonLabel(for: a) == "Get" ? "Get album" : state.acquisition.buttonLabel(for: a), systemImage: "plus") }
                                     .buttonStyle(CapsuleButtonStyle(translucent: true)).disabled(!state.acquisition.canGet(a))
                                     .help(state.acquisition.detail(for: a))
-                            } else if let action = state.acquisition.missingSongsButton(for: a, missingTracks: missing) {
+                            } else if missingCount > 0, let action = state.acquisition.missingSongsButton(for: a, missingTracks: tracks.filter { !$0.owned }) {
                                 Button { state.getMissingSongs(of: a, tracks: tracks) } label: {
                                     Label(action.label, systemImage: "plus") }
                                     .buttonStyle(CapsuleButtonStyle(translucent: true)).disabled(!action.enabled)
@@ -249,100 +251,136 @@ struct CupertinoAlbum: View {
     }
 
     private var trackTable: some View {
-        LazyVStack(spacing: 0) {
-            row(["#", "Track", "Duration", "Quality", ""], header: true, shaded: false, playing: false, missing: false)
+        let highlightedKey = state.highlightedSong.map(LibrarySearch.fold)
+        return LazyVStack(spacing: 0) {
+            headerRow
             ForEach(state.library.tracks.enumerated(), id: \.element.id) { i, t in
-                row(nil, track: t, index: i, shaded: i % 2 == 0)
-                    .overlay { if isHighlighted(t) { RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(CU.accent, lineWidth: 2).allowsHitTesting(false) } }
-                    .background { if isHighlighted(t) { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(CU.accent.opacity(0.14)) } }
+                let highlighted = highlightedKey != nil && LibrarySearch.fold(t.title) == highlightedKey
+                AlbumTrackRow(state: state, track: t, index: i, shaded: i % 2 == 0, highlighted: highlighted)
                     .id(t.id)
-                    .contentShape(Rectangle())
-                    .onTapGesture(count: 2) { if t.owned { state.playAlbum(state.selectedAlbum, startAt: i, songID: t.songID) } }
-                    .contextMenu { if t.owned { trackMenuItems(for: t, index: i) } }
-                    .help(t.owned ? "Double-click to play" : "")
             }
         }
         .accessibilityElement(children: .contain)
     }
 
-    private let cols: [CGFloat?] = [44, nil, 84, 110, 96]
+    private var headerRow: some View {
+        HStack(spacing: 0) {
+            AlbumTrackCell(width: AlbumTrackColumns.widths[0]) { Text("#") }
+            AlbumTrackCell(width: AlbumTrackColumns.widths[1]) { Text("Track") }
+            AlbumTrackCell(width: AlbumTrackColumns.widths[2]) { Text("Duration").lineLimit(1).fixedSize() }
+            AlbumTrackCell(width: AlbumTrackColumns.widths[3]) { Text("Quality") }
+            AlbumTrackCell(width: AlbumTrackColumns.widths[4]) { EmptyView() }
+        }
+        .font(CU.Font.callout.weighted(.medium))
+        .monospacedDigit()
+        .foregroundStyle(CU.textSecondary)
+        .padding(.vertical, 8)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(CU.shadowInk.opacity(0.08)).frame(height: 1)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
 
-    private func row(_ header: [String]?, header isHeader: Bool = false, track: TrackItem? = nil, index: Int = 0,
-                     shaded: Bool, playing: Bool = false, missing: Bool = false) -> some View {
-        let on = track.map(state.isCurrent) ?? false
-        let ms = track.map { !$0.owned } ?? false
-        return HStack(spacing: 0) {
-            cell(width: cols[0]) {
-                if isHeader { Text("#") }
-                else if on { PlayingBars(active: state.player.isPlaying, color: CU.onAccent, pointSize: CU.Font.body.size) }
+private enum AlbumTrackColumns {
+    static let widths: [CGFloat?] = [44, nil, 84, 110, 96]
+}
+
+/// A ZStack keeps the cell's width even when its content is empty (modifiers on an EmptyView vanish).
+private struct AlbumTrackCell<Content: View>: View {
+    let width: CGFloat?
+    var trailing = false
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ZStack(alignment: trailing ? .trailing : .leading) { Color.clear.frame(height: 1); content() }
+            .padding(.horizontal, 8)
+            .frame(width: width)
+            .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
+    }
+}
+
+/// Isolated track row so playback state (`isCurrent` / `player.isPlaying`) only invalidates track rows instead of the whole album page.
+private struct AlbumTrackRow: View {
+    let state: AppState
+    let track: TrackItem
+    let index: Int
+    let shaded: Bool
+    let highlighted: Bool
+
+    var body: some View {
+        let on = state.isCurrent(track)
+        let ms = !track.owned
+        HStack(spacing: 0) {
+            AlbumTrackCell(width: AlbumTrackColumns.widths[0]) {
+                if on { PlayingBars(active: state.player.isPlaying, color: CU.onAccent, pointSize: CU.Font.body.size) }
                 else { Text("\(index + 1)").lineLimit(1).fixedSize() }
             }
-            cell(width: cols[1]) {
-                if isHeader {
-                    Text("Track")
-                } else {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(track!.title).lineLimit(1)
-                        if let workLine = AlbumEditionFormatter.trackSubtitle(for: track!.songID, in: state.related.editionIdentity) {
-                            Text(workLine)
-                                .font(.system(size: 11))
-                                .foregroundStyle(on ? CU.onAccent.opacity(0.82) : CU.textSecondary)
-                                .lineLimit(1)
-                        }
+            AlbumTrackCell(width: AlbumTrackColumns.widths[1]) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(track.title).lineLimit(1)
+                    if let workLine = AlbumEditionFormatter.trackSubtitle(for: track.songID, in: state.related.editionIdentity) {
+                        Text(workLine)
+                            .font(.system(size: 11))
+                            .foregroundStyle(on ? CU.onAccent.opacity(0.82) : CU.textSecondary)
+                            .lineLimit(1)
                     }
                 }
             }
-            cell(width: cols[2]) { Text(isHeader ? "Duration" : track!.duration).lineLimit(1).fixedSize() }
-            cell(width: cols[3]) {
-                if isHeader { Text("Quality") }
-                else if track!.owned {
-                    CUQualityBadge(text: track!.format, surface: on ? .playing : .standard)
+            AlbumTrackCell(width: AlbumTrackColumns.widths[2]) { Text(track.duration).lineLimit(1).fixedSize() }
+            AlbumTrackCell(width: AlbumTrackColumns.widths[3]) {
+                if track.owned {
+                    CUQualityBadge(text: track.format, surface: on ? .playing : .standard)
                 } else { Text("Not owned") }
             }
-            cell(width: cols[4]) {
-                if !isHeader, let track {
-                    if track.owned {
-                        Menu {
-                            trackMenuItems(for: track, index: index)
-                        } label: {
-                            Text("···")
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .contentShape(Rectangle())
-                        }
-                        .menuStyle(.button)
-                        .buttonStyle(.plain)
-                        .menuIndicator(.hidden)
-                        .fixedSize()
-                        .accessibilityLabel("Actions for \(track.title)")
-                    } else if !state.selectedAlbum.acquisitionRestricted {
-                        Button(state.acquisition.buttonLabel(for: state.selectedAlbum, song: track.title) == "Get" ? "Get track" : state.acquisition.buttonLabel(for: state.selectedAlbum, song: track.title)) {
-                            state.actions.getSong(album: state.selectedAlbum, title: track.title, trackNumber: track.trackNumber ?? (index + 1))
-                        }
-                        .buttonStyle(CapsuleButtonStyle(small: true))
-                        .disabled(!state.acquisition.canGet(state.selectedAlbum, song: track.title))
-                        .help(state.acquisition.detail(for: state.selectedAlbum, song: track.title))
+            AlbumTrackCell(width: AlbumTrackColumns.widths[4]) {
+                if track.owned {
+                    Menu {
+                        trackMenuItems
+                    } label: {
+                        Text("···")
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .contentShape(Rectangle())
                     }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .accessibilityLabel("Actions for \(track.title)")
+                } else if !state.selectedAlbum.acquisitionRestricted {
+                    let label = state.acquisition.buttonLabel(for: state.selectedAlbum, song: track.title)
+                    Button(label == "Get" ? "Get track" : label) {
+                        state.actions.getSong(album: state.selectedAlbum, title: track.title, trackNumber: track.trackNumber ?? (index + 1))
+                    }
+                    .buttonStyle(CapsuleButtonStyle(small: true))
+                    .disabled(!state.acquisition.canGet(state.selectedAlbum, song: track.title))
+                    .help(state.acquisition.detail(for: state.selectedAlbum, song: track.title))
                 }
             }
         }
-        .font(isHeader ? CU.Font.callout.weighted(.medium) : CU.Font.body.weighted(.regular))
+        .font(CU.Font.body.weighted(.regular))
         .monospacedDigit()
-        .foregroundStyle(isHeader || ms ? CU.textSecondary : (on ? CU.onAccent : CU.text))
-        .padding(.vertical, isHeader ? 8 : 4)
+        .foregroundStyle(ms ? CU.textSecondary : (on ? CU.onAccent : CU.text))
+        .padding(.vertical, 4)
         .background {
             if on { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(CU.accent) }
             else if shaded && !ms { Rectangle().fill(CU.bgPanel) }
         }
         .overlay(alignment: .bottom) {
-            if isHeader { Rectangle().fill(CU.shadowInk.opacity(0.08)).frame(height: 1) }
-            else if ms { Rectangle().stroke(CU.textTertiary, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])).frame(height: 1.5) }
+            if ms { Rectangle().stroke(CU.textTertiary, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])).frame(height: 1.5) }
         }
+        .overlay { if highlighted { RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(CU.accent, lineWidth: 2).allowsHitTesting(false) } }
+        .background { if highlighted { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(CU.accent.opacity(0.14)) } }
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { if track.owned { state.playAlbum(state.selectedAlbum, startAt: index, songID: track.songID) } }
+        .contextMenu { if track.owned { trackMenuItems } }
+        .help(track.owned ? "Double-click to play" : "")
         .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder
-    private func trackMenuItems(for track: TrackItem, index: Int) -> some View {
+    private var trackMenuItems: some View {
         Button("Play") { state.playAlbum(state.selectedAlbum, startAt: index, songID: track.songID) }
         AddToPlaylistMenu(state: state, songID: track.songID)
         if let item = state.queueItem(for: track) {
@@ -353,13 +391,5 @@ struct CupertinoAlbum: View {
                 Button("Sonic Path from Playing Track") { state.showSonicPath(to: item) }
             }
         }
-    }
-
-    /// A ZStack keeps the cell's width even when its content is empty (modifiers on an EmptyView vanish).
-    private func cell<C: View>(width: CGFloat?, trailing: Bool = false, @ViewBuilder _ c: () -> C) -> some View {
-        ZStack(alignment: trailing ? .trailing : .leading) { Color.clear.frame(height: 1); c() }
-            .padding(.horizontal, 8)
-            .frame(width: width)
-            .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
     }
 }

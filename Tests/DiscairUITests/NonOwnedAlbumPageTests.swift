@@ -1,3 +1,4 @@
+import AppKit
 import DiscairCore
 import DiscairLibrarian
 import Foundation
@@ -257,5 +258,140 @@ struct NonOwnedAlbumPageTests {
         let pickJSON = #"{"artist":"Rush","album":"2112","release_group_mbid":"9243ac59-9390-37e1-abee-fcf31fb8035f"}"#
         let pick = try JSONDecoder().decode(DashboardPick.self, from: Data(pickJSON.utf8))
         #expect(LibraryModel.item(pick, index: 5000).releaseGroupMBID == "9243ac59-9390-37e1-abee-fcf31fb8035f")
+    }
+
+    private static func makePNG(width: Int, height: Int) -> Data {
+        let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: width,
+            pixelsHigh: height,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        )!
+        return rep.representation(using: .png, properties: [:])!
+    }
+
+    @MainActor
+    @Test func artistPhotoRequestsAreDeduplicatedAndDownsampled() async throws {
+        let oversized = Self.makePNG(width: 1200, height: 1200)
+        let transport = AlbumStreamTransport { request, _ in
+            switch request.url!.path {
+            case "/api/artist-image":
+                return (Data(#"{"artwork_url":"https://images.example/artist.png"}"#.utf8), 200, [:])
+            case "/artist.png":
+                return (oversized, 200, [:])
+            default:
+                return (Data("{}".utf8), 200, [:])
+            }
+        }
+        let client = try LibrarianClient(
+            baseURL: URL(string: "https://lib.example.ts.net")!,
+            credential: Credential(username: "owner", password: "pw"),
+            transport: transport
+        )
+        let store = ArtworkStore(transport: transport)
+        store.configure(librarian: client)
+
+        async let hero = store.image(artistName: "Talk Talk", url: nil)
+        async let compact = store.image(artistName: "Talk Talk", url: nil)
+        let (first, second) = await (hero, compact)
+
+        #expect(first != nil && first === second)
+        let rep = first?.representations.first
+        #expect(rep != nil)
+        #expect(max(rep?.pixelsWide ?? 0, rep?.pixelsHigh ?? 0) <= ArtworkStore.artistPhotoMaxPixels)
+
+        let paths = await transport.requests.compactMap { $0.url?.path }
+        #expect(paths.count(where: { $0 == "/api/artist-image" }) == 1)
+        #expect(paths.count(where: { $0 == "/artist.png" }) == 1)
+    }
+
+    @MainActor
+    @Test func concurrentArtworkIndexRequestsShareSingleFetch() async throws {
+        let indexJSON = """
+        {"status":"ok","rgid":"rg-shared","images":[{"image_id":42,"release":"rel-1","releases":["rel-1"],"edition":"1988 UK CD","types":["Back"],"comment":"","approved":true,"format":"jpg"}]}
+        """
+        let transport = AlbumStreamTransport { request, _ in
+            if request.url?.path == "/api/artwork/index" {
+                return (Data(indexJSON.utf8), 200, ["Content-Type": "application/json"])
+            }
+            return (Data("{}".utf8), 200, ["Content-Type": "application/json"])
+        }
+        let client = try LibrarianClient(
+            baseURL: URL(string: "https://lib.example.ts.net")!,
+            credential: Credential(username: "owner", password: "pw"),
+            transport: transport
+        )
+        let store = ArtworkStore(transport: transport)
+        store.configure(librarian: client)
+
+        async let flip = store.artworkIndex(rgid: "rg-shared", release: nil)
+        async let booklet = store.artworkIndex(rgid: "rg-shared", release: nil)
+        let (r1, r2) = await (flip, booklet)
+
+        if case .ready(let i1) = r1, case .ready(let i2) = r2 {
+            #expect(i1.rgid == "rg-shared" && i2.rgid == "rg-shared")
+        } else {
+            Issue.record("Expected both callers to receive .ready artwork index")
+        }
+        let indexRequests = await transport.requests.filter { $0.url?.path == "/api/artwork/index" }
+        #expect(indexRequests.count == 1)
+    }
+
+    @MainActor
+    @Test func decodedImagesPreserveIsSmallAndReportBitmapCost() async {
+        let smallData = Self.makePNG(width: 200, height: 200)
+        let largeData = Self.makePNG(width: 800, height: 800)
+
+        let smallCG = await ArtworkStore.decodeImage(smallData, maxPixelSize: 600)
+        let largeCG = await ArtworkStore.decodeImage(largeData, maxPixelSize: 600)
+        #expect(smallCG != nil && largeCG != nil)
+
+        if let smallCG, let largeCG {
+            let smallImg = ArtworkStore.makeImage(from: smallCG)
+            let largeImg = ArtworkStore.makeImage(from: largeCG)
+            #expect(ArtworkStore.isSmall(smallImg))
+            #expect(!ArtworkStore.isSmall(largeImg))
+            #expect(max(largeCG.width, largeCG.height) == 600)
+            #expect(ArtworkStore.imageCost(largeImg) >= 600 * 600 * 4)
+        }
+    }
+
+    @MainActor
+    @Test func openArtistClearsPreviousArtistDataAndAlbumTitleKeyStripsYear() throws {
+        let state = AppState(screen: .artist)
+        state.library.setLiveForTesting()
+        state.open(artist: ArtistItem(id: 1, name: "Talk Talk", albumCount: 3))
+        let identity = try JSONDecoder().decode(ArtistIdentityMetadata.self, from: Data(#"{"canonical_id":"a1"}"#.utf8))
+        state.related.showIdentity(artist: identity)
+        state.open(artist: ArtistItem(id: 2, name: "Bark Psychosis", albumCount: 2))
+        #expect(state.selectedArtist.name == "Bark Psychosis")
+        #expect(state.related.artistIdentity == nil)
+        #expect(AppState.albumTitleKey("Spirit of Eden (1988)") == "spiritofeden")
+        #expect(AppState.albumTitleKey("Hex [1994]") == "hex")
+    }
+
+    @MainActor
+    @Test func albumCreditsSkipsDuplicateFetchWhenNavidromeIDAlreadyResolved() async throws {
+        let knowledgeJSON = """
+        {"album":{"mbid":"rel-1","canonical_name":"Kind of Blue","type":"release","owned":true},"release_family":{"editions":[]},"tracks":[],"people":[],"labels":[],"recording_places":[],"credits_truncated":false,"sources":{"musicbrainz_dump":{"coverage":"loaded"}},"not_loaded":[]}
+        """
+        let transport = AlbumStreamTransport { _, _ in
+            (Data(knowledgeJSON.utf8), 200, ["Content-Type": "application/json"])
+        }
+        let client = try LibrarianClient(
+            baseURL: URL(string: "https://lib.example.ts.net")!,
+            credential: Credential(username: "owner", password: "pw"),
+            transport: transport
+        )
+        let credits = AlbumCreditsModel()
+        await credits.load(navidromeID: "al-1", rgid: nil, librarian: client)
+        await credits.load(navidromeID: "al-1", rgid: "rg-1", librarian: client)
+        #expect(await transport.requests.count == 1)
     }
 }

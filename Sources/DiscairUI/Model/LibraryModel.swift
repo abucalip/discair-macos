@@ -21,19 +21,35 @@ public final class LibraryModel {
     public private(set) var missing: [AlbumItem] = Fixtures.albums([7, 8, 9, 10, 11])
     /// The first page of the library alphabetically (Albums grid).
     public private(set) var albums: [AlbumItem] = Fixtures.albums([0, 1, 2, 3, 4, 5, 6, 13, 12, 11])
-    public private(set) var artists: [ArtistItem] = LibraryModel.sampleArtists
+    public private(set) var artists: [ArtistItem] = LibraryModel.sampleArtists {
+        didSet { rebuildArtistIndex() }
+    }
+    @ObservationIgnored private var artistsByLowercasedName: [String: ArtistItem] = Dictionary(
+        LibraryModel.sampleArtists.map { ($0.name.lowercased(), $0) },
+        uniquingKeysWith: { first, _ in first }
+    )
     public private(set) var totalAlbumsText = "Library 4,812 albums"
 
     /// Songs of the album last opened.
     public private(set) var tracks: [TrackItem] = Fixtures.tracks
     public private(set) var tracksLoading = false
     /// Navidrome songs of the currently open owned album, kept so the Librarian's full tracklist can merge missing tracks beside them.
-    @ObservationIgnored private var ownedAlbumSongs: [NavidromeSong] = []
-    @ObservationIgnored private var ownedAlbumQueueItems: [QueueItem] = []
+    @ObservationIgnored private var ownedAlbumSongs: [NavidromeSong] = [] {
+        didSet { ownedAlbumSongsByID = Dictionary(ownedAlbumSongs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }) }
+    }
+    @ObservationIgnored private var ownedAlbumSongsByID: [String: NavidromeSong] = [:]
+    @ObservationIgnored private var ownedAlbumQueueItems: [QueueItem] = [] {
+        didSet { ownedAlbumQueueItemsByID = Dictionary(ownedAlbumQueueItems.map { ($0.songID, $0) }, uniquingKeysWith: { first, _ in first }) }
+    }
+    @ObservationIgnored private var ownedAlbumQueueItemsByID: [String: QueueItem] = [:]
     /// Albums of the artist last opened: owned ones from Navidrome, then picks by that artist.
     public private(set) var artistAlbums: [AlbumItem] = Fixtures.albums([12, 13, 11, 1, 0])
     public private(set) var artistOwnedCount = 3
     public private(set) var artistMissingCount = 2
+
+    private func rebuildArtistIndex() {
+        artistsByLowercasedName = Dictionary(artists.map { ($0.name.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+    }
 
     /// The Gap radar: artists with albums missing from the library (sample data until live).
     public private(set) var gapRadar: [GapArtist] = LibraryModel.sampleGap
@@ -302,14 +318,21 @@ public final class LibraryModel {
     /// Resolves an owned album track to its loaded Navidrome song (nil for missing or sample tracks).
     public func ownedSong(for track: TrackItem) -> NavidromeSong? {
         guard track.owned, let id = track.songID else { return nil }
-        return ownedAlbumSongs.first { $0.id == id }
+        return ownedAlbumSongsByID[id]
     }
 
     /// Resolves an owned album track to a playable `QueueItem` (Librarian-loaded first, then Navidrome fallback).
     public func queueItem(for track: TrackItem) -> QueueItem? {
         guard track.owned, let id = track.songID else { return nil }
-        if let item = ownedAlbumQueueItems.first(where: { $0.songID == id }) { return item }
-        return ownedAlbumSongs.first { $0.id == id }.map(PlayerModel.item)
+        if let item = ownedAlbumQueueItemsByID[id] { return item }
+        return ownedAlbumSongsByID[id].map(PlayerModel.item)
+    }
+
+    public func clearArtistAlbums() {
+        guard isLive else { return }
+        artistAlbums = []
+        artistOwnedCount = 0
+        artistMissingCount = 0
     }
 
     func setOwnedAlbumSongsForTesting(_ songs: [NavidromeSong]) { ownedAlbumSongs = songs; ownedAlbumQueueItems = [] }
@@ -495,7 +518,7 @@ public final class LibraryModel {
     }
 
     public func artist(named name: String) -> ArtistItem? {
-        artists.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+        artistsByLowercasedName[name.lowercased()]
     }
 
     // MARK: Mapping (pure, tested)
