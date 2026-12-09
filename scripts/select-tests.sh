@@ -19,6 +19,7 @@ while IFS= read -r f; do
     Sources/DiscairNavidrome/*)  add Navidrome Audio UI ;;
     Tests/DiscairLibrarianTests/LibraryMigrationClientTests.swift|Tests/DiscairLibrarianTests/Fixtures/m1_*.json)
       add LibraryMigration ;;
+    Sources/DiscairUI/Model/RelatedModel.swift|Tests/DiscairUITests/NonOwnedAlbumPageTests.swift) add DetailPages ;;
     Sources/DiscairUI/Themes/Cupertino/CupertinoArtist.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoAlbum.swift|Sources/DiscairUI/Chrome/ArtistCollage.swift|Sources/DiscairUI/Chrome/CoverView.swift|Tests/DiscairUITests/HeroAlignmentTests.swift)
       add DetailPages ;;
     Sources/DiscairUI/Themes/Cupertino/CupertinoLibraryHub.swift|Tests/DiscairUITests/LibraryHubTests.swift)
@@ -136,7 +137,7 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
     *" Player "*) regex="$regex${regex:+|}PlayerModelTests|GrowingFailureTests|WaveformPlaybackTests|PlaylistInboxPlaybackTests|LiveSessionTests|ReconnectModelTests" ;;
   esac
   case "$picked" in
-    *" DetailPages "*) regex="$regex${regex:+|}HeroAlignmentTests|NonOwnedAlbumPageTests|CollageLayoutTests|ArtworkStoreTests|ArtworkBackdropTests|ArtistAlbumHitTests|LibraryModelTests" ;;
+    *" DetailPages "*) regex="$regex${regex:+|}HeroAlignmentTests|NonOwnedAlbumPageTests|UnownedArtistAndRetryTests|LibraryDetailAndSearchTests|CollageLayoutTests|ArtworkStoreTests|ArtworkBackdropTests|ArtistAlbumHitTests|LibraryModelTests" ;;
   esac
   case "$picked" in
     *" Artwork "*) regex="$regex${regex:+|}StationLogoStoreTests|D58RadioStationLogoTests|RadioLiveUITests|ArtworkStoreTests|LibraryModelTests|CupertinoGenresTabTests|LibraryMigrationClientTests|CacheModelTests|ArtworkBackdropTests|NowPlayingArtworkUITests|PlayerBarRefinementTests" ;;

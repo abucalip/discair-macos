@@ -86,7 +86,7 @@ public final class RelatedModel {
                 AlbumItem(id: 7000 + i, title: a.name, artist: a.artist, year: a.year ?? 0, genre: "", format: "", owned: false, hue: LibraryModel.hue(for: a.name), releaseGroupMBID: a.releaseGroupMBID)
             }
         }
-        if !page.tracks.isEmpty {
+        if !page.tracks.isEmpty, page.tracks != tracks {
             tracks = page.tracks
             onTracks?(page.tracks)
         }
@@ -101,6 +101,7 @@ public final class RelatedModel {
         if loadedFor != key { clear() }
         loadedFor = key; loading = true; incomplete = false
         defer { loading = false; if Task.isCancelled { loadedFor = nil } }
+        var previousAlbums: [ArtistAlbumEntry] = []
         for attempt in 1...Self.attempts {
             guard let page = await ask({ try await librarian.artistPage(name: name, id: remoteID, key: artistKey) }) else {
                 if attempt == Self.attempts { incomplete = true }
@@ -114,14 +115,14 @@ public final class RelatedModel {
             if let b = page.bio { bio = b; bioSource = page.bioSource }
             if !page.topSongs.isEmpty { topSongs = page.topSongs }
             if let idMeta = page.identity { artistIdentity = idMeta }
-            // Albums the server does not mark as held: the whole list for an unowned artist, the missing ones for a partly owned one.
-            let groups = page.albums.compactMap { a -> CollageSource? in
-                guard a.owned, let rg = a.releaseGroupMBID else { return nil }
-                return CollageSource(title: a.name, rgid: rg)
-            }
-            if !groups.isEmpty { ownedGroups = groups }
-            let notHeld = page.albums.filter { !$0.owned }
-            if !page.albums.isEmpty {
+            if !page.albums.isEmpty, page.albums != previousAlbums {
+                previousAlbums = page.albums
+                let groups = page.albums.compactMap { a -> CollageSource? in
+                    guard a.owned, let rg = a.releaseGroupMBID else { return nil }
+                    return CollageSource(title: a.name, rgid: rg)
+                }
+                if !groups.isEmpty { ownedGroups = groups }
+                let notHeld = page.albums.filter { !$0.owned }
                 essentialAlbumTitles = Set(page.albums.filter(\.essential).map { AppState.albumTitleKey($0.name) })
                 artistAlbums = notHeld.enumerated().map { i, a in
                     AlbumItem(id: 7500 + i, title: a.name, artist: name, year: a.year ?? 0, genre: "", format: "", owned: false, hue: LibraryModel.hue(for: a.name), releaseGroupMBID: a.releaseGroupMBID, essential: a.essential)

@@ -144,18 +144,62 @@ struct NonOwnedAlbumPageTests {
         await library.loadTracks(for: album, navidrome: nil, librarian: nil, related: model)
         #expect(library.tracks.map(\.title) == ["Provisional"])
 
+        var updates = 0
         await model.loadAlbum(album, librarian: client) { listed in
+            updates += 1
             library.showRelatedTracks(listed)
         }
 
         let requests = await transport.requests
         #expect(requests.count == 1)
+        #expect(updates == 1)
         #expect(!model.incomplete)
         #expect(model.releaseGroupMBID == "rg-1")
         #expect(model.artists.map(\.name) == ["Talk Talk"])
         #expect(model.albums.map(\.title) == ["Spirit of Eden"])
         #expect(library.tracks.map(\.title) == ["Track One", "Track Two"])
         #expect(library.tracks.map(\.duration) == ["3:00", "3:30"])
+    }
+
+    @MainActor
+    @Test func catalogAlbumWithoutSuggestionsUsesOneRequestForTracksAndDetails() async throws {
+        let transport = AlbumStreamTransport { _, _ in
+            let json = #"{"sections":{"tracks":{"items":[{"title":"First song","track_number":1}]}},"done":{"partial":false}}"#
+            return (Data(json.utf8), 200, ["Content-Type": "application/json"])
+        }
+        let client = try LibrarianClient(baseURL: URL(string: "https://lib.example.ts.net")!,
+                                         credential: Credential(username: "owner", password: "pw"), transport: transport)
+        let library = LibraryModel()
+        library.apply(newest: [], first: [], artists: [], picks: [])
+        let album = AlbumItem(id: 7000, title: "Hex", artist: "Bark Psychosis", year: 1994, genre: "", format: "", owned: false, hue: 10)
+        let model = RelatedModel()
+        await library.loadTracks(for: album, navidrome: nil, librarian: client, related: model)
+        await model.loadAlbum(album, librarian: client) { library.showRelatedTracks($0) }
+        #expect(await transport.requests.count == 1)
+        #expect(library.tracks.map(\.title) == ["First song"])
+    }
+
+    @MainActor
+    @Test func catalogCoverAndBackdropShareLookupAndBitmap() async throws {
+        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aX8AAAAASUVORK5CYII=")!
+        let transport = AlbumStreamTransport { request, _ in
+            switch request.url!.path {
+            case "/api/artwork": return (Data(#"{"artwork_url":"https://covers.example/cover.png"}"#.utf8), 200, [:])
+            case "/cover.png": return (png, 200, [:])
+            default: return (Data("{}".utf8), 200, [:])
+            }
+        }
+        let client = try LibrarianClient(baseURL: URL(string: "https://lib.example.ts.net")!,
+                                         credential: Credential(username: "owner", password: "pw"), transport: transport)
+        let store = ArtworkStore(transport: transport)
+        store.configure(librarian: client)
+        async let cover = store.image(artist: "A", album: "B", px: 300)
+        async let backdrop = store.image(artist: "A", album: "B", px: 300)
+        let (first, second) = await (cover, backdrop)
+        #expect(first != nil && first === second)
+        let paths = await transport.requests.compactMap { $0.url?.path }
+        #expect(paths.count(where: { $0 == "/api/artwork" }) == 1)
+        #expect(paths.count(where: { $0 == "/cover.png" }) == 1)
     }
 
     @MainActor

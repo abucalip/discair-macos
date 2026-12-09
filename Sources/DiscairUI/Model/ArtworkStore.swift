@@ -257,35 +257,34 @@ public final class ArtworkStore {
         let cleanRGID = rgid?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
         let key = Self.lookupCacheKey(artist: artist, album: album, rgid: rgid)
         if let hit = cache.object(forKey: key as NSString) { return hit }
-        let diskKey = "cover2|\(key)"
-        if let data = await readDiskData(key: diskKey, ext: "img"), let image = NSImage(data: data) {
-            cache.setObject(image, forKey: key as NSString); return image
-        }
-        guard !isBlocked(key), let librarian else { return nil }
-        let lookup: LibrarianClient.ArtworkLookup
-        var resolved: LibrarianClient.ArtworkLookup?
-        let retryDelaysNs: [UInt64] = [1_500_000_000, 3_000_000_000]
-        for attempt in 0...retryDelaysNs.count {
-            guard !Task.isCancelled else { return nil }
-            guard let reply = try? await librarian.artworkLookup(artist: artist, album: album, rgid: cleanRGID.isEmpty ? nil : cleanRGID) else {
-                return nil
+        let connection = generation
+        return await sharedImageLoad(key: "\(key)|\(connection)") { [self] in
+            let diskKey = "cover2|\(key)"
+            let cached = await readDiskData(key: diskKey, ext: "img")
+            guard generation == connection, !Task.isCancelled else { return nil }
+            if let cached, let image = NSImage(data: cached) {
+                cache.setObject(image, forKey: key as NSString)
+                return image
             }
-            resolved = reply
-            if reply.url != nil || !reply.retryable || attempt == retryDelaysNs.count { break }
-            try? await Task.sleep(nanoseconds: retryDelaysNs[attempt])
-        }
-        guard let found = resolved else { return nil }
-        lookup = found
-        guard let url = lookup.url else {
-            if !lookup.retryable { block(key) }
+            guard !isBlocked(key), let librarian else { return nil }
+            let delays: [Duration] = [.milliseconds(1500), .seconds(3)]
+            for attempt in 0...delays.count {
+                guard let lookup = try? await librarian.artworkLookup(artist: artist, album: album, rgid: cleanRGID),
+                      generation == connection, !Task.isCancelled else { return nil }
+                if let url = lookup.url {
+                    guard let (data, image) = await fetchRemoteImage(url),
+                          generation == connection, !Task.isCancelled else { return nil }
+                    cache.setObject(image, forKey: key as NSString)
+                    await writeDiskData(data, key: diskKey, ext: "img")
+                    return image
+                }
+                if !lookup.retryable { block(key); return nil }
+                guard attempt < delays.count else { return nil }
+                try? await Task.sleep(for: delays[attempt])
+                guard generation == connection, !Task.isCancelled else { return nil }
+            }
             return nil
         }
-        guard let (data, image) = await fetchRemoteImage(url) else {
-            return nil
-        }
-        cache.setObject(image, forKey: key as NSString)
-        await writeDiskData(data, key: diskKey, ext: "img")
-        return image
     }
 
     func coverColorThumbnail(_ url: URL) async -> NSImage? {
