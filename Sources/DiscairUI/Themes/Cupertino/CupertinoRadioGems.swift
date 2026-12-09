@@ -37,7 +37,7 @@ struct CupertinoRadioGems: View {
                 if loading {
                     ProgressView().controlSize(.small)
                 } else if songs.isEmpty && playlists.pending.isEmpty && error == nil && playlists.loadError == nil {
-                    Text("Songs you download from radio will appear here.")
+                    Text("Tracks you download from radio will appear here.")
                         .foregroundStyle(CU.textSecondary)
                 } else {
                     LazyVStack(alignment: .leading, spacing: 0) {
@@ -74,7 +74,7 @@ struct CupertinoRadioGems: View {
                 self.songs = songs
             } catch {
                 guard !Task.isCancelled else { return }
-                self.error = "Could not load songs from Navidrome."
+                self.error = "Could not load tracks from Navidrome."
             }
         }
     }

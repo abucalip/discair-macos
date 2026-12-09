@@ -470,7 +470,7 @@ public final class PlayerModel {
             } catch {
                 guard let self, self.loadGeneration == mine else { return }
                 self.scrobbler.end()
-                self.phase = .failed((error as? AudioError)?.description ?? "The song could not be played.")
+                self.phase = .failed((error as? AudioError)?.description ?? "The track could not be played.")
             }
         }
     }
@@ -513,7 +513,7 @@ public final class PlayerModel {
     /// A growing song whose download broke plays what arrived and then ends. Say so, instead of ending without a word.
     private func noteBrokenDownload() {
         guard cutShort == nil, let download = growing, !download.isComplete, download.failure != nil else { return }
-        let title = queue.current?.title ?? "The song"
+        let title = queue.current?.title ?? "The track"
         cutShort = "“\(title)” stopped downloading, so it ended early."
         notice = cutShort
     }

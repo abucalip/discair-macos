@@ -43,7 +43,7 @@ public protocol AudioOutput: AnyObject {
 
 public extension AudioOutput {
     func openGrowing(_ download: GrowingDownload, expectedDuration: Double) throws {
-        throw AudioError("Playing while the song downloads is not available.")
+        throw AudioError("Playing while the track downloads is not available.")
     }
     var isGrowing: Bool { false }
     func setMatchOutputRate(_ on: Bool) {}
@@ -467,10 +467,10 @@ public final class EngineOutput: AudioOutput {
     // MARK: Preload, gapless and crossfade
 
     public func preload(file url: URL, transition: Transition) throws {
-        guard !isGrowing else { throw AudioError("The next song waits until this one has downloaded.") }
+        guard !isGrowing else { throw AudioError("The next track waits until this one has downloaded.") }
         guard let now = cur.file else { return }
         let next: AVAudioFile
-        do { next = try AVAudioFile(forReading: url) } catch { throw AudioError("The next song could not be opened.") }
+        do { next = try AVAudioFile(forReading: url) } catch { throw AudioError("The next track could not be opened.") }
         cancelPreload()
         let sameFormat = next.processingFormat.sampleRate == now.processingFormat.sampleRate
             && next.processingFormat.channelCount == now.processingFormat.channelCount

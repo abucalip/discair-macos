@@ -208,7 +208,7 @@ import DiscairLibrarian
         #expect(PathTrail.countText(shown: 4, of: 4, context: .album(.studioCrew)) == "4 albums")
         #expect(PathTrail.countText(shown: 1, of: 1, context: .album(.studioCrew)) == "1 album")
         #expect(PathTrail.countText(shown: 2, of: 4, context: .album(.studioCrew)) == "2 of 4 albums")
-        #expect(PathTrail.countText(shown: 3, of: 3, context: .artist(.followTheMusician)) == "3 songs")
+        #expect(PathTrail.countText(shown: 3, of: 3, context: .artist(.followTheMusician)) == "3 tracks")
         #expect(PathTrail.countText(shown: 2, of: 2, context: .artist(.sidemanToLeader)) == "2 artists")
         #expect(PathTrail.countText(shown: 2, of: 2, context: .artist(.scenePath)) == "2 artists")
         #expect(PathTrail.countText(shown: 1, of: 1, context: .artist(.compositionPath)) == "1 recording")

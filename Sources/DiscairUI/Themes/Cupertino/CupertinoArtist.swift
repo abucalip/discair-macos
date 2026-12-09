@@ -214,7 +214,7 @@ struct CupertinoArtistBanner: View {
                             if state.canShowArtistPaths {
                                 Button { state.showArtistPaths() } label: { Label("Paths", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
                                     .buttonStyle(CapsuleButtonStyle(translucent: true))
-                                    .help("Songs, albums and artists linked to this artist by credits, labels, compositions and scene")
+                                    .help("Tracks, albums and artists linked to this artist by credits, labels, compositions and scene")
                             }
                         }
                     }
@@ -272,7 +272,7 @@ struct CupertinoArtist: View {
             VStack(alignment: .leading, spacing: 0) {
                 Color.clear.frame(height: CupertinoArtistLayout.span)   // the room the full hero takes above the compact one
                 if !state.library.isLive {   // top songs need a Navidrome call the client does not have yet
-                    Text("Top songs").font(CU.title(20)).padding(.top, 24).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
+                    Text("Top tracks").font(CU.title(20)).padding(.top, 24).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 24), GridItem(.flexible())], spacing: 0) {
                         ForEach(Array(top.enumerated()), id: \.offset) { _, t in songRow(t) }
                     }
@@ -310,7 +310,7 @@ struct CupertinoArtist: View {
     }
 
     @ViewBuilder private var relatedStatus: some View {
-        Text(state.related.loading ? "Still looking for the biography and top songs…" : (state.related.lastError ?? "The Librarian had not finished.") + " Reopen the page to ask again.")
+        Text(state.related.loading ? "Still looking for the biography and top tracks…" : (state.related.lastError ?? "The Librarian had not finished.") + " Reopen the page to ask again.")
             .font(CU.Font.callout.weighted(.regular)).foregroundStyle(CU.textSecondary).padding(.top, 8)
     }
 

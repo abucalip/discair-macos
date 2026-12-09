@@ -167,7 +167,7 @@ struct CupertinoLibraryHub: View {
                     }
                 }
                 if !r.songs.isEmpty {
-                    sectionTitle("Songs")
+                    sectionTitle("Tracks")
                     ForEach(r.songs) { s in
                         resultRow(cover: s.albumItem, title: s.title, detail: "\(s.artist) — \(s.albumItem.title)") {
                             close(); state.open(album: s.albumItem, highlighting: s.title)
@@ -220,7 +220,7 @@ private struct LibraryRecentlyPlayed: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text("Recently played").font(CU.title(20)).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
             if songs.isEmpty {
-                Text(state.library.songsLoading ? "Reading your songs…" : "Nothing played yet.").foregroundStyle(CU.textSecondary)
+                Text(state.library.songsLoading ? "Reading your tracks…" : "Nothing played yet.").foregroundStyle(CU.textSecondary)
             }
             ScrollView {
                 VStack(spacing: 0) {

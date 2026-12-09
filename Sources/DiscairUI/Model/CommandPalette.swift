@@ -49,7 +49,7 @@ struct PaletteCommand: Identifiable, Sendable {
 /// Works out what the palette lists and in what order. Pure: no window, no player, so a test can drive it.
 enum PaletteCatalog {
     static let screens: [(Screen, String)] = [
-        (.home, "Home"), (.recent, "Recently Added"), (.artists, "Artists"), (.albums, "Albums"), (.library, "Songs"), (.queue, "Queue"), (.nowPlaying, "Now Playing"),
+        (.home, "Home"), (.recent, "Recently Added"), (.artists, "Artists"), (.albums, "Albums"), (.library, "Tracks"), (.queue, "Queue"), (.nowPlaying, "Now Playing"),
         (.discover, "Discover"), (.mixes, "Mixes"), (.gapRadar, "Gap Radar"), (.connections, "Connections"), (.timeline, "Timeline"), (.atlas, "Atlas"), (.smartPlaylists, "Smart Playlists"), (.history, "History"), (.insights, "Insights"), (.downloads, "Downloads"), (.equalizer, "Equalizer"), (.settings, "Settings"),
     ]
 
@@ -63,8 +63,8 @@ enum PaletteCatalog {
         }
         list += [
             play("playpause", playing ? "Pause" : "Play", .playPause),
-            play("next", "Next song", .next),
-            play("previous", "Previous song", .previous),
+            play("next", "Next track", .next),
+            play("previous", "Previous track", .previous),
             play("shuffle", "Toggle shuffle", .toggleShuffle),
             play("repeat", "Change repeat mode", .cycleRepeat),
         ]
@@ -95,7 +95,7 @@ enum PaletteCatalog {
     static func songs(_ rows: [SongRow]) -> [PaletteCommand] {
         rows.compactMap { s in
             guard let id = s.remoteID else { return nil }
-            return PaletteCommand(id: "song-\(id)", title: "Open \(s.title) · \(s.artist)", hint: "Song", kind: .song, action: .openSong(s),
+            return PaletteCommand(id: "song-\(id)", title: "Open \(s.title) · \(s.artist)", hint: "Track", kind: .song, action: .openSong(s),
                                   name: s.title, detail: "\(s.artist) — \(s.albumItem.title)", song: s, secondary: .playSong(s), secondaryLabel: "Play",
                                   searchText: "\(s.title) \(s.artist) \(s.albumItem.title)")
         }
@@ -142,7 +142,7 @@ enum PaletteCatalog {
             let key = ownedKey(h.artist, h.album, h.name)
             guard songsSeen.insert(key).inserted else { continue }
             let a = albumItem(h, title: h.album)
-            out.append(PaletteCommand(id: "cat-song-\(key)", title: "Open \(h.name) · \(h.artist)", hint: "Song", kind: .song, action: .openAlbum(a),
+            out.append(PaletteCommand(id: "cat-song-\(key)", title: "Open \(h.name) · \(h.artist)", hint: "Track", kind: .song, action: .openAlbum(a),
                                       name: h.name, detail: "\(h.artist) — \(h.album)", album: a, searchText: "\(h.name) \(h.artist) \(h.album)", notInLibrary: true))
             songCount += 1
             if songCount >= songLimit { break }
@@ -251,7 +251,7 @@ enum PaletteCatalog {
             let s = index < server.songs.count ? Int.max - index : score(foldedTitle: fold(searchText), fullQuery: foldedQuery, words: queryWords)
             if s > 0 {
                 let cmd = PaletteCommand(
-                    id: "song-\(id)", title: "Open \(row.title) · \(row.artist)", hint: "Song", kind: .song, action: .openSong(row),
+                    id: "song-\(id)", title: "Open \(row.title) · \(row.artist)", hint: "Track", kind: .song, action: .openSong(row),
                     name: row.title, detail: "\(row.artist) — \(row.albumItem.title)", song: row, secondary: .playSong(row), secondaryLabel: "Play",
                     searchText: searchText)
                 scored.append((s, order, cmd))

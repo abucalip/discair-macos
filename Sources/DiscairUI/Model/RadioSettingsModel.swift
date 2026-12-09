@@ -52,7 +52,7 @@ public final class RadioSettingsModel {
         switch scrobbling {
         case nil: "Reading the server's setting…"
         case .some(let s) where !s.configured: "ListenBrainz is not set up on the server"
-        case .some: "Songs heard for 30 seconds on a relayed station are sent to ListenBrainz by the server. Off sends nothing."
+        case .some: "Tracks heard for 30 seconds on a relayed station are sent to ListenBrainz by the server. Off sends nothing."
         }
     }
     /// "Not set" when the server has no address, so the row never shows an empty value.

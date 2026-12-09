@@ -39,7 +39,7 @@ struct CommandPaletteView: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                TextField("Search artists, albums, songs and pages", text: query)
+                TextField("Search artists, albums, tracks and pages", text: query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 16))
                     .focused($focused)

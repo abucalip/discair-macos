@@ -91,7 +91,7 @@ struct GenreListRow: View {
     @State private var hovered = false
 
     private var albumCount: String { genreCount(genre.albumCount, "album") }
-    private var songCount: String { genreCount(genre.songCount, "song") }
+    private var songCount: String { genreCount(genre.songCount, "track") }
 
     var body: some View {
         Button { open(genre) } label: {

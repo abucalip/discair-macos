@@ -11,7 +11,7 @@ struct CupertinoSmartPlaylists: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Smart Playlists").font(CU.title(34)).padding(.top, 4).accessibilityAddTraits(.isHeader)
-                Text("Rules pick songs from your library. Save a result to Navidrome to play it anywhere.").foregroundStyle(CU.textSecondary)
+                Text("Rules pick tracks from your library. Save a result to Navidrome to play it anywhere.").foregroundStyle(CU.textSecondary)
                 picker
                 if let list = smart.selected {
                     editor(list)
@@ -81,7 +81,7 @@ struct CupertinoSmartPlaylists: View {
                 }
             }
             if b.wrappedValue.rules.contains(where: { $0.field.isInsight }) {
-                Text("Insight rules are worked out by the server. This app lists every song for them.").font(.caption).foregroundStyle(CU.textSecondary)
+                Text("Insight rules are worked out by the server. This app lists every track for them.").font(.caption).foregroundStyle(CU.textSecondary)
             }
             HStack(spacing: 8) {
                 Button("Add rule") { b.wrappedValue.rules.append(SmartRule(field: .artist, op: .contains, value: "")) }
@@ -104,8 +104,8 @@ struct CupertinoSmartPlaylists: View {
         let songs = state.smartSongs(list)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text("\(songs.count) songs").font(CU.title(20))
-                if state.library.songsHaveMore { Text("(first \(state.library.songs.count) songs read)").foregroundStyle(CU.textSecondary) }
+                Text("\(songs.count) tracks").font(CU.title(20))
+                if state.library.songsHaveMore { Text("(first \(state.library.songs.count) tracks read)").foregroundStyle(CU.textSecondary) }
                 Spacer(minLength: 8)
                 Button("Play") { state.play(rows: songs, startAt: 0) }.buttonStyle(CapsuleButtonStyle(primary: true, small: true)).disabled(songs.isEmpty)
                 Button(smart.saving ? "Saving…" : "Save to Navidrome") { state.saveSmart(list, songs: songs) }
@@ -113,7 +113,7 @@ struct CupertinoSmartPlaylists: View {
             }
             if let s = smart.status { Text(s).foregroundStyle(CU.textSecondary).font(CU.Font.callout.weighted(.regular)) }
             if songs.isEmpty {
-                Text(state.library.songsLoading ? "Reading your songs…" : "No songs match these rules.").foregroundStyle(CU.textSecondary)
+                Text(state.library.songsLoading ? "Reading your tracks…" : "No tracks match these rules.").foregroundStyle(CU.textSecondary)
             }
             ForEach(Array(songs.prefix(previewLimit).enumerated()), id: \.offset) { i, s in
                 Button { state.play(rows: songs, startAt: i) } label: {
@@ -135,7 +135,7 @@ struct CupertinoSmartPlaylists: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("On Navidrome").font(CU.title(20))
             ForEach(smart.remote) { p in
-                HStack { Text(p.name).lineLimit(1); Spacer(); Text("\(p.songCount) songs").foregroundStyle(CU.textSecondary) }
+                HStack { Text(p.name).lineLimit(1); Spacer(); Text("\(p.songCount) tracks").foregroundStyle(CU.textSecondary) }
             }
         }
     }

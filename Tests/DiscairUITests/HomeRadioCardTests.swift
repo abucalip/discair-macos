@@ -24,7 +24,7 @@ import Testing
         let line = LiveSongLine.of(RadioNow(state: .noMetadata), phase: .playing)
         guard case .onAir(_, _, let shown)? = HomeRadioCard.of(live: live("1"), line: line, lastStationID: nil, stations: [], at: at(14), calendar: cal)
         else { Issue.record("expected the on-air card"); return }
-        #expect(!shown.hasSong && shown.sentence == "This station sends no song titles.")
+        #expect(!shown.hasSong && shown.sentence == "This station sends no track titles.")
     }
 
     @Test func aPlayingStationNeedsNoListEntry() {

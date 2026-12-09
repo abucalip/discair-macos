@@ -57,7 +57,7 @@ struct CupertinoMiller: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(e.name), \(e.count) songs")
+                        .accessibilityLabel("\(e.name), \(e.count) tracks")
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }

@@ -209,7 +209,7 @@ struct CupertinoNowPlaying: View {
             switch lyr.state {
             case .idle, .loading:
                 HStack(spacing: 8) { ProgressView().controlSize(.small).tint(CU.onMedia); Text("Loading lyrics…") }.font(CU.Font.title2.weighted(.semibold)).opacity(0.7)
-            case .none: Text("No lyrics for this song.").font(CU.Font.title2.weighted(.semibold)).opacity(0.7)
+            case .none: Text("No lyrics for this track.").font(CU.Font.title2.weighted(.semibold)).opacity(0.7)
             case .unsupported: Text("Your Navidrome doesn't provide lyrics.").font(CU.Font.title2.weighted(.semibold)).opacity(0.7)
             case .failed(let m):
                 Text(m).font(CU.Font.title2.weighted(.semibold)).opacity(0.8)

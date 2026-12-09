@@ -73,7 +73,7 @@ struct CupertinoGenreBanner: View {
     }
 
     private var stats: String {
-        var parts = [genreCount(genre.albumCount, "album"), genreCount(genre.songCount, "song")]
+        var parts = [genreCount(genre.albumCount, "album"), genreCount(genre.songCount, "track")]
         if model.page != nil { parts.append(genreCount(model.artists.count, "artist")) }
         return parts.joined(separator: " · ")
     }

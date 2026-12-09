@@ -560,7 +560,7 @@ struct CupertinoRadioExplore: View {
     }
 
     private func stationOptions(_ station: RadioExploreStation) -> some View {
-        let relayHelp = station.hls ? "HLS streams support direct playback only." : "Song titles & Download when supported"
+        let relayHelp = station.hls ? "HLS streams support direct playback only." : "Track titles & Download when supported"
         let relayOption = Toggle("Librarian relay", isOn: station.hls ? .constant(false) : $relay)
             .disabled(station.hls)
             .help(relayHelp)

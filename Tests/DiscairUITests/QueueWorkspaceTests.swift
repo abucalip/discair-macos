@@ -38,7 +38,7 @@ struct RadioPlannerTests {
         let seed = song("seed", "A")
         let out = await radio.songs(like: seed, queued: ["q1"]) { _ in [[song("seed"), song("q1"), song("n1", "B")]] }
         #expect(out.map(\.songID) == ["n1"])
-        #expect(radio.status == "Added 1 songs like A.")
+        #expect(radio.status == "Added 1 tracks like A.")
         #expect(!radio.busy)
     }
 
@@ -54,7 +54,7 @@ struct RadioPlannerTests {
         let radio = RadioModel(defaults: defaults())
         let out = await radio.songs(like: song("s"), queued: []) { _ in throw Boom() }
         #expect(out.isEmpty)
-        #expect(radio.status == "Could not find similar songs.")
+        #expect(radio.status == "Could not find similar tracks.")
     }
 
     @Test func autoplayIsRemembered() {
@@ -129,7 +129,7 @@ struct RadioPlannerTests {
         }
         #expect(out.map(\.songID) == ["n2", "n1"])
         #expect(out.first?.title == "Tn2" && out.first?.duration == 200)
-        #expect(radio.status?.hasPrefix("Added 2 songs") == true && !radio.busy)
+        #expect(radio.status?.hasPrefix("Added 2 tracks") == true && !radio.busy)
     }
 
     @Test func emptyAnswerSaysTheSongHasNoMatches() async throws {
@@ -142,7 +142,7 @@ struct RadioPlannerTests {
         let radio = RadioModel(defaults: defaults())
         struct Boom: Error {}
         let out = await radio.sonicSongs(like: song("seed"), queued: []) { _, _ in throw Boom() }
-        #expect(out.isEmpty && radio.status == "Could not find songs that sound alike." && !radio.busy)
+        #expect(out.isEmpty && radio.status == "Could not find tracks that sound alike." && !radio.busy)
     }
 
     @Test func availabilityStartsOffUntilTheServerSaysSo() {

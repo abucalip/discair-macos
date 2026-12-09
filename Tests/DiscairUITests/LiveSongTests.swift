@@ -92,9 +92,9 @@ private func make(proxied: Bool = true) -> (PlayerModel, FakeNowSource, RadioSta
     @Test func everyStateHasWordsAndOnlyOkIsASong() {
         #expect(LiveSongLine.of(song("Air", "La Femme d'Argent")).songText == "Air – La Femme d'Argent")
         #expect(LiveSongLine.of(song("Air", "La Femme d'Argent")).hasSong)
-        #expect(LiveSongLine.of(RadioNow(state: .noMetadata)).sentence == "This station sends no song titles.")
-        #expect(LiveSongLine.of(RadioNow(state: .unknown)).sentence == "This station sends no song titles.")
-        #expect(LiveSongLine.of(RadioNow(state: .notProxied)).sentence == "Not relayed · no song titles.")
+        #expect(LiveSongLine.of(RadioNow(state: .noMetadata)).sentence == "This station sends no track titles.")
+        #expect(LiveSongLine.of(RadioNow(state: .unknown)).sentence == "This station sends no track titles.")
+        #expect(LiveSongLine.of(RadioNow(state: .notProxied)).sentence == "Not relayed · no track titles.")
         #expect(LiveSongLine.of(RadioNow(state: .unavailable)).sentence == "Station unreachable.")
         #expect(LiveSongLine.of(RadioNow(state: .idle)).sentence == "On air")
         #expect(LiveSongLine.of(nil).sentence == "On air")
@@ -103,7 +103,7 @@ private func make(proxied: Bool = true) -> (PlayerModel, FakeNowSource, RadioSta
     @Test func anUnmatchedTitleIsShownRawWithTheReason() {
         let line = LiveSongLine.of(RadioNow(state: .unparsed, rawTitle: "Jingle 7"))
         #expect(!line.hasSong && line.title == "Jingle 7")
-        #expect(line.sentence == "The title could not be matched to an artist and song.")
+        #expect(line.sentence == "The title could not be matched to an artist and track.")
     }
 
     @Test func theConnectionStateComesBeforeTheTitle() {
@@ -119,7 +119,7 @@ private func make(proxied: Bool = true) -> (PlayerModel, FakeNowSource, RadioSta
         let withSong = LiveSongLine.of(song("Air", "Playground Love"))
         #expect(withSong.headline(station: "FIP") == "Playground Love" && withSong.detail == "Air")
         let without = LiveSongLine.of(RadioNow(state: .noMetadata))
-        #expect(without.headline(station: "FIP") == "FIP" && without.detail == "This station sends no song titles.")
+        #expect(without.headline(station: "FIP") == "FIP" && without.detail == "This station sends no track titles.")
     }
 
     // MARK: The 5 s poll
@@ -175,7 +175,7 @@ private func make(proxied: Bool = true) -> (PlayerModel, FakeNowSource, RadioSta
         p.playStation(station)
         p.liveStateChanged(.playing)
         await p.pollLiveNow()
-        #expect(p.liveNow?.state == .notProxied && p.liveLine.sentence == "Not relayed · no song titles.")
+        #expect(p.liveNow?.state == .notProxied && p.liveLine.sentence == "Not relayed · no track titles.")
         #expect(source.asked.isEmpty)
     }
 
@@ -297,7 +297,7 @@ private func make(proxied: Bool = true) -> (PlayerModel, FakeNowSource, RadioSta
         let c = MiniPlayerContent(current: nil, upNext: [], live: live, liveNow: song("Air", "Playground Love"))
         #expect(c.title == "Playground Love" && c.artist == "Air · FIP" && c.isLive)
         let none = MiniPlayerContent(current: nil, upNext: [], live: live, liveNow: RadioNow(state: .noMetadata))
-        #expect(none.title == "FIP" && none.artist == "This station sends no song titles.")
+        #expect(none.title == "FIP" && none.artist == "This station sends no track titles.")
     }
 
     @Test func theSystemGetsTitleArtistAndTheStationAsAlbum() {

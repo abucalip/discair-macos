@@ -198,7 +198,7 @@ public final class AcquisitionModel {
         guard !a.acquisitionRestricted, !missingTracks.isEmpty else { return nil }
         if missingTracks.count == 1, let only = missingTracks.first {
             let base = buttonLabel(for: a, song: only.title)
-            return (base == "Get" ? "Get missing song" : base, canGet(a, song: only.title), detail(for: a, song: only.title))
+            return (base == "Get" ? "Get missing track" : base, canGet(a, song: only.title), detail(for: a, song: only.title))
         }
         let states = missingTracks.map { state(for: a, song: $0.title) }
         let gettableCount = states.filter { if case .idle = $0 { return true }; if case .failed = $0 { return true }; return false }.count
@@ -206,13 +206,13 @@ public final class AcquisitionModel {
             let allFailed = states.allSatisfy { if case .failed = $0 { return true }; return false }
             let label: String
             if allFailed {
-                label = gettableCount == 1 ? "Retry missing song" : "Retry \(gettableCount) missing songs"
+                label = gettableCount == 1 ? "Retry missing track" : "Retry \(gettableCount) missing tracks"
             } else {
-                label = gettableCount == 1 ? "Get missing song" : "Get \(gettableCount) missing songs"
+                label = gettableCount == 1 ? "Get missing track" : "Get \(gettableCount) missing tracks"
             }
             let detail = allFailed
-                ? (states.compactMap { if case .failed(let m) = $0 { return m }; return nil }.first ?? "Retry the remaining songs")
-                : "Download the remaining \(gettableCount) \(gettableCount == 1 ? "song" : "songs") into this album"
+                ? (states.compactMap { if case .failed(let m) = $0 { return m }; return nil }.first ?? "Retry the remaining tracks")
+                : "Download the remaining \(gettableCount) \(gettableCount == 1 ? "track" : "tracks") into this album"
             return (label, true, detail)
         }
         let anyPending = states.contains { if case .pending = $0 { return true }; return false }

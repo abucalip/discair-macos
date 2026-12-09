@@ -2,7 +2,7 @@ import Foundation
 
 /// The tabs of the Library page. `overview` is the landing view: Recently Added tiles and the Recently played pane.
 public enum LibraryTab: String, CaseIterable, Sendable, Identifiable {
-    case overview = "Overview", artists = "Artists", albums = "Albums", songs = "Songs", genres = "Genres"
+    case overview = "Overview", artists = "Artists", albums = "Albums", songs = "Tracks", genres = "Genres"
     public var id: String { rawValue }
 }
 

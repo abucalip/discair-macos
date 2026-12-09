@@ -1014,7 +1014,7 @@ struct CURankedBars: View {
 /// or the arrow keys (← → move a week, ↑ ↓ a day); its count and date appear in a tooltip. Never hover-only.
 struct CUHeatmap: View {
     let cells: [CUHeatCell]
-    var format = CUValueFormat(unit: "songs", singular: "song")
+    var format = CUValueFormat(unit: "tracks", singular: "track")
     var calendar: Calendar = .current
     var title = "Heatmap"
     var initialSelection: Int?

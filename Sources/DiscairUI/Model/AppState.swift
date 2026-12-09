@@ -590,7 +590,7 @@ public final class AppState {
     func addToPlaylist(songID: String, playlist: LibraryPlaylist?) {
         Task {
             if !(await playlists.add(songID: songID, to: playlist)) {
-                acquisition.report("Could not add the song to the playlist. Try again.")
+                acquisition.report("Could not add the track to the playlist. Try again.")
             }
         }
     }

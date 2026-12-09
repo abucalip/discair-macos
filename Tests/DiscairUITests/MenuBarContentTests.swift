@@ -24,7 +24,7 @@ struct MenuBarContentTests {
 
     @Test func aStationWithNoSongShowsItsName() {
         let c = MenuBarContent(live: live(), liveNow: RadioNow(state: .noMetadata), current: nil, showTitle: true)
-        #expect(c.labelTitle == "FIP" && c.headline == "FIP" && c.detail == "This station sends no song titles.")
+        #expect(c.labelTitle == "FIP" && c.headline == "FIP" && c.detail == "This station sends no track titles.")
     }
 
     @Test func aLibrarySongShowsTheNoteAndArtistDashTitle() {

@@ -238,7 +238,7 @@ struct CupertinoHome: View {
                 Image(systemName: a.owned ? "play.fill" : "arrow.down").font(CU.Icon.small(.semibold)).foregroundStyle(.white)
                     .frame(width: 32, height: 32).background(Color.white.opacity(0.2), in: Circle())
             }
-            .buttonStyle(.plain).accessibilityLabel(a.owned ? "Play \(title)" : "Get the song \(title)")
+            .buttonStyle(.plain).accessibilityLabel(a.owned ? "Play \(title)" : "Get the track \(title)")
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).cu(CU.Font.headline).lineLimit(1)
                 Text("Suggested track").cu(CU.Font.callout)

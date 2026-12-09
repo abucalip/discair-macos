@@ -20,14 +20,14 @@ import Testing
         #expect(status(station(), RadioNow(state: .ok, rawTitle: "Jingle")).text == "Jingle")
     }
     @Test func aStationThatIsNotRelayedHasNoTitles() {
-        #expect(status(station(proxied: false), RadioNow(state: .ok, title: "x")).text == "Not relayed · no song titles")
+        #expect(status(station(proxied: false), RadioNow(state: .ok, title: "x")).text == "Not relayed · no track titles")
         #expect(status(station(proxied: false, played: at(14, 9, 5)), nil).text == "Played today, 09:05 · Not relayed")
     }
     @Test func noTitlesUnreachableAndUnknownWordsAreHonest() {
-        #expect(status(station(), RadioNow(state: .noMetadata)).text == "Sends no song titles")
-        #expect(status(station(), RadioNow(state: .unparsed)).text == "Sends no song titles")
-        #expect(status(station(), RadioNow(state: .unknown)).text == "Sends no song titles")
-        #expect(status(station(), RadioNow(state: .ok)).text == "Sends no song titles")
+        #expect(status(station(), RadioNow(state: .noMetadata)).text == "Sends no track titles")
+        #expect(status(station(), RadioNow(state: .unparsed)).text == "Sends no track titles")
+        #expect(status(station(), RadioNow(state: .unknown)).text == "Sends no track titles")
+        #expect(status(station(), RadioNow(state: .ok)).text == "Sends no track titles")
         #expect(status(station(), RadioNow(state: .unavailable)).text == "Station unreachable")
         #expect(!status(station(), RadioNow(state: .unavailable)).isLiveTitle)
     }

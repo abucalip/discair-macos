@@ -68,7 +68,7 @@ private func stubConfiguration() -> URLSessionConfiguration {
         let download = GrowingDownload(file: file, configuration: stubConfiguration())
         try download.start(URL(string: "https://stub.invalid/stream")!)
         for _ in 0..<300 where download.failure == nil { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(download.failure == "The server did not send the song.")
+        #expect(download.failure == "The server did not send the track.")
         #expect(!download.isComplete)
     }
 
@@ -89,7 +89,7 @@ private func stubConfiguration() -> URLSessionConfiguration {
         #expect(download.failure != nil)
         #expect(!download.isComplete)
         #expect(completed == nil)
-        #expect(download.failure == "The song could not be streamed.")
+        #expect(download.failure == "The track could not be streamed.")
         // URLSession may drop the chunk still queued when the error arrives, so only a partial, non-empty file is certain;
         // what matters is that the byte counter matches the file the player reads.
         #expect(download.bytesOnDisk > 0 && download.bytesOnDisk <= 192 * 1024)

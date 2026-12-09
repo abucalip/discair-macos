@@ -33,7 +33,7 @@ public final class GrowingDownload: NSObject, URLSessionDataDelegate, @unchecked
     /// Starts the transfer. The URL carries the login token, so it is never put in an error.
     public func start(_ url: URL) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        guard FileManager.default.createFile(atPath: file.path, contents: nil) else { throw AudioError("The song could not be saved.") }
+        guard FileManager.default.createFile(atPath: file.path, contents: nil) else { throw AudioError("The track could not be saved.") }
         handle = try FileHandle(forWritingTo: file)
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1
@@ -58,7 +58,7 @@ public final class GrowingDownload: NSObject, URLSessionDataDelegate, @unchecked
         if let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
             completionHandler(.allow)
         } else {
-            fail("The server did not send the song.")
+            fail("The server did not send the track.")
             completionHandler(.cancel)
         }
     }
@@ -69,7 +69,7 @@ public final class GrowingDownload: NSObject, URLSessionDataDelegate, @unchecked
             try handle.write(contentsOf: data)
             lock.withLock { written += Int64(data.count) }
         } catch {
-            fail("The song could not be saved.")
+            fail("The track could not be saved.")
             task?.cancel()
         }
     }
@@ -81,7 +81,7 @@ public final class GrowingDownload: NSObject, URLSessionDataDelegate, @unchecked
             lock.withLock { complete = true }
             onComplete?(file)
         } else {
-            fail("The song could not be streamed.")
+            fail("The track could not be streamed.")
         }
         session.finishTasksAndInvalidate()
         self.session = nil
