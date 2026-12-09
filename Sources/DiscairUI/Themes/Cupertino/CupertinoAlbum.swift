@@ -1,3 +1,4 @@
+import DiscairLibrarian
 import SwiftUI
 
 /// Album: artwork, bold sans title, red artist name, large Play capsule, zebra track table; the missing song is a
@@ -134,6 +135,9 @@ struct CupertinoAlbum: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Color.clear.frame(height: CupertinoArtistLayout.span)   // the room the full hero takes above the compact one
+                if state.related.albumArtists.count >= 2 {
+                    albumArtistsRow(state.related.albumArtists).padding(.top, 16)
+                }
                 tabBar.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 16)
                 switch tab {
                 case .tracks: tracksTab(a)
@@ -154,6 +158,39 @@ struct CupertinoAlbum: View {
         .onChange(of: state.library.tracks) { _, tracks in
             if let t = tracks.first(where: { isHighlighted($0) }) { tab = .tracks; withAnimation { proxy.scrollTo(t.id, anchor: .center) } }
         }
+        }
+    }
+
+    private func albumArtistsRow(_ artists: [SimilarArtistEntry]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Artists on this album")
+                .font(CU.Font.caption.weighted(.semibold))
+                .foregroundStyle(CU.textSecondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(artists) { entry in
+                        Button { state.openArtist(named: entry.name) } label: {
+                            HStack(spacing: 8) {
+                                ZStack {
+                                    Circle().fill(CU.accent.opacity(0.16))
+                                    Text(String(entry.name.prefix(1)).uppercased())
+                                        .font(CU.Font.caption.weighted(.semibold))
+                                        .foregroundStyle(CU.accent)
+                                }
+                                .frame(width: 26, height: 26)
+                                Text(entry.name)
+                                    .font(CU.Font.body.weighted(.medium))
+                                    .foregroundStyle(CU.text)
+                                    .lineLimit(1)
+                            }
+                            .padding(.leading, 6).padding(.trailing, 12).padding(.vertical, 6)
+                            .background(CU.bgFill, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(entry.name)
+                    }
+                }
+            }
         }
     }
 

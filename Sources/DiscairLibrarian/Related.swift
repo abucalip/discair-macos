@@ -97,6 +97,7 @@ struct PageDone: Decodable { let partial: Bool? }
 
 public struct AlbumPageRelated: Equatable, Sendable {
     public var partial = false
+    public var albumArtists: [SimilarArtistEntry] = []
     public var similarArtists: [SimilarArtistEntry] = []
     public var similarAlbums: [SimilarAlbumEntry] = []
     public var tracks: [RelatedTrack] = []
@@ -110,6 +111,7 @@ struct Section<T: Decodable>: Decodable { let items: [T]? }
 
 struct AlbumPageEnvelope: Decodable {
     struct Sections: Decodable {
+        let albumArtists: Section<SimilarArtistEntry>?
         let similarArtists: Section<SimilarArtistEntry>?
         let similarAlbums: Section<SimilarAlbumEntry>?
         let tracks: Section<RelatedTrack>?
@@ -130,12 +132,12 @@ struct AlbumPageEnvelope: Decodable {
             let album: Info?
         }
         let album: AlbumBlock?
-        enum CodingKeys: String, CodingKey { case album, similarArtists = "similar_artists", similarAlbums = "similar_albums", tracks }
+        enum CodingKeys: String, CodingKey { case album, albumArtists = "album_artists", similarArtists = "similar_artists", similarAlbums = "similar_albums", tracks }
     }
     let sections: Sections
     let done: PageDone?
     var related: AlbumPageRelated {
-        AlbumPageRelated(partial: done?.partial ?? false, similarArtists: sections.similarArtists?.items ?? [], similarAlbums: (sections.similarAlbums?.items ?? []).filter { !$0.owned && !$0.name.isEmpty },
+        AlbumPageRelated(partial: done?.partial ?? false, albumArtists: sections.albumArtists?.items ?? [], similarArtists: sections.similarArtists?.items ?? [], similarAlbums: (sections.similarAlbums?.items ?? []).filter { !$0.owned && !$0.name.isEmpty },
                          tracks: sections.tracks?.items ?? [],
                          releaseGroupMBID: sections.album?.album?.releaseGroupMBID.flatMap { $0.isEmpty ? nil : $0 },
                          editionIdentity: sections.album?.album?.editionIdentity)
@@ -160,6 +162,10 @@ extension AlbumPageRelated {
         case "tracks":
             if let items = (try? decoder.decode(Section<RelatedTrack>.self, from: data))?.items, !items.isEmpty {
                 tracks = items
+            }
+        case "album_artists":
+            if let items = (try? decoder.decode(Section<SimilarArtistEntry>.self, from: data))?.items, !items.isEmpty {
+                albumArtists = items
             }
         case "similar_artists":
             if let items = (try? decoder.decode(Section<SimilarArtistEntry>.self, from: data))?.items, !items.isEmpty {
