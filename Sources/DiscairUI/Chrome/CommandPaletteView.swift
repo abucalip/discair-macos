@@ -1,14 +1,28 @@
 import DiscairLibrarian
 import SwiftUI
 
+struct PaletteMatches {
+    private(set) var rows: [PaletteCommand] = []
+    private var query: String?
+
+    func isCurrent(_ text: String) -> Bool { query == text }
+
+    mutating func update(query: String, rows: [PaletteCommand], waitingForRemote: Bool) -> Bool {
+        // Keep the last list mounted until the new query can replace it.
+        guard !rows.isEmpty || !waitingForRemote else { return false }
+        self.query = query
+        self.rows = rows
+        return true
+    }
+}
+
 /// The ⌘K palette: a search field over a short list. Type, arrow up or down, Return to run, Escape to close.
 /// Rounded and translucent, in the Cupertino look.
 struct CommandPaletteView: View {
     @Bindable var state: AppState
     @FocusState private var focused: Bool
     @Environment(\.colorScheme) private var colorScheme
-    @State private var matches: [PaletteCommand] = []
-    @State private var matchedQuery: String?
+    @State private var matches = PaletteMatches()
     @State private var submittedQuery: String?
     @State private var remoteHits: (query: String, hits: PaletteRemoteHits)?
     private var query: Binding<String> { Binding(get: { state.palette.query }, set: { state.palette.query = $0 }) }
@@ -16,10 +30,10 @@ struct CommandPaletteView: View {
     var body: some View {
         let text = state.palette.query
         let activeRemote = remoteHits?.query == text ? remoteHits?.hits : nil
-        let request = state.paletteSearchRequest(query: text, songs: activeRemote?.songs ?? [],
-                                                 catalog: activeRemote?.catalog ?? CatalogHits())
-        let isEmptyQuery = text.trimmingCharacters(in: .whitespaces).isEmpty
-        let results = isEmptyQuery ? Array(PaletteCatalog.fixed(playing: request.playing).prefix(9)) : (matchedQuery == text ? matches : [])
+        let request = state.paletteSearchRequest(query: text, remote: activeRemote)
+        let isEmptyQuery = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let canActivate = isEmptyQuery || matches.isCurrent(text)
+        let results = isEmptyQuery ? Array(PaletteCatalog.fixed(playing: request.playing).prefix(9)) : matches.rows
         let notice = activeRemote?.error ?? activeRemote?.indexUnavailable ?? activeRemote?.status
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         VStack(spacing: 0) {
@@ -31,17 +45,17 @@ struct CommandPaletteView: View {
                     .focused($focused)
                     .accessibilityLabel("Command palette")
                     .onSubmit {
-                        if isEmptyQuery || matchedQuery == text { run(results) }
+                        if canActivate { run(results) }
                         else { submittedQuery = text }
                     }
-                    .onKeyPress(.downArrow) { state.palette.move(1, count: results.count); return .handled }
-                    .onKeyPress(.upArrow) { state.palette.move(-1, count: results.count); return .handled }
+                    .onKeyPress(.downArrow) { if canActivate { state.palette.move(1, count: results.count) }; return .handled }
+                    .onKeyPress(.upArrow) { if canActivate { state.palette.move(-1, count: results.count) }; return .handled }
                     .onKeyPress(.escape) { state.palette.close(); return .handled }
             }
             .padding(14)
             Divider()
             if results.isEmpty {
-                let emptyMessage = activeRemote?.error ?? activeRemote?.indexUnavailable ?? (matchedQuery == text ? "Nothing matches “\(text)”" : "Searching…")
+                let emptyMessage = notice ?? (canActivate ? "Nothing matches “\(text)”" : "Searching…")
                 Text(emptyMessage).foregroundStyle(activeRemote?.error != nil ? CU.danger : .secondary).padding(20)
             } else {
                 ScrollView {
@@ -61,6 +75,9 @@ struct CommandPaletteView: View {
                         }
                     }
                     .padding(6)
+                    .disabled(!canActivate)
+                    .allowsHitTesting(canActivate)
+                    .accessibilityHidden(!canActivate)
                 }
                 .frame(maxHeight: 460).fixedSize(horizontal: false, vertical: true)
             }
@@ -82,18 +99,19 @@ struct CommandPaletteView: View {
             }
         }
         .task(id: request) {
-            guard !isEmptyQuery else { matchedQuery = nil; return }
+            guard !isEmptyQuery else { matches = PaletteMatches(); return }
             let found = await request.results()
             guard !Task.isCancelled, state.palette.query == text else { return }
-            matches = found
-            matchedQuery = text
+            let highlight = state.palette.highlight
+            let selectedID = matches.isCurrent(text) && matches.rows.indices.contains(highlight) ? matches.rows[highlight].id : nil
+            guard matches.update(query: text, rows: found, waitingForRemote: request.waitingForRemote) else { return }
+            state.palette.highlight = found.firstIndex { $0.id == selectedID } ?? 0
             if submittedQuery == text {
                 submittedQuery = nil
                 run(found)
             }
         }
         .task(id: text) {
-            remoteHits = nil
             await state.streamPaletteSearch(text) { hits in
                 guard state.palette.query == text else { return }
                 remoteHits = (text, hits)

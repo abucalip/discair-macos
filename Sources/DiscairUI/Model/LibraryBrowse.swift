@@ -127,6 +127,19 @@ final class LibraryBrowse {
                        bitrateKbps: song.bitRate ?? 0, addedAt: LibraryModel.date(song.added))
     }
 
+    static func searchArtist(_ result: LibrarySearchResult, index: Int) -> ArtistItem {
+        ArtistItem(id: index, remoteID: result.id, name: result.name, albumCount: result.albumCount ?? 0,
+                   musicBrainzID: result.mbid, artistKey: result.key)
+    }
+
+    static func searchAlbum(_ result: LibrarySearchResult, index: Int) -> AlbumItem {
+        let keys = result.artistKey.map { AlbumPageKeys(artist: $0, album: result.key.split(separator: "/", maxSplits: 1).last.map(String.init) ?? result.key) }
+        return AlbumItem(id: index, title: result.name, artist: result.artist ?? "Unknown artist",
+                         year: result.year ?? 0, genre: result.genre ?? "", format: "", owned: true,
+                         hue: LibraryModel.hue(for: result.name), remoteID: result.id,
+                         ownedArtworkURL: result.artworkURL, releaseGroupMBID: result.releaseGroupMBID, albumPageKeys: keys)
+    }
+
     static func searchSong(_ result: LibrarySearchResult, index: Int) -> SongRow {
         let albumTitle = result.album ?? ""
         let artist = result.artist ?? "Unknown artist"

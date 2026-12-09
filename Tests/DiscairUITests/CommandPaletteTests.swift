@@ -78,7 +78,7 @@ struct CommandPaletteTests {
         let state = AppState(themeID: .cupertino, screen: .home)
         state.palette.open()
         state.palette.query = "settings"
-        let request = state.paletteSearchRequest(query: state.palette.query, songs: [], catalog: CatalogHits())
+        let request = state.paletteSearchRequest(query: state.palette.query)
         let results = await request.results()
         let first = try #require(results.first)
         state.perform(first)
@@ -95,6 +95,42 @@ struct CommandPaletteTests {
         #expect(rows.first?.action == .openAlbum(owned))
         #expect(!rows.contains { $0.action == .openAlbum(dismissed) })
         #expect(rows.contains { $0.name == "Third" && $0.notInLibrary })
+    }
+
+    @Test func serverMatchesKeepTheirRankAndStableIdentityWhenLocalRowsOverlap() async {
+        var first = album(1, "Another title", "Miles Davis")
+        first.remoteID = "a1"
+        var second = album(2, "Best title", "Miles Davis")
+        second.remoteID = "a2"
+        let localCopy = AlbumItem(id: 99, title: second.title, artist: second.artist, year: second.year,
+                              genre: "", format: "", owned: true, hue: 10, remoteID: second.remoteID)
+        let artist = ArtistItem(id: 3, remoteID: "miles", name: "Miles Davis", albumCount: 1)
+        let song = SongRow(id: 4, album: 1, title: "Blue in Green", artist: "Miles Davis", genre: "", format: "",
+                           bitrate: "", lastPlayed: "", added: "", year: 1959, plays: 0, remoteID: "s1")
+        let server = LibrarySearchResults(artists: [artist], albums: [first, second], songs: [song])
+        let request = PaletteSearchRequest(query: "alias", playing: false, library: SearchLibrarySnapshot(albums: [localCopy]),
+                                           server: server)
+        let rows = await request.results()
+        #expect(rows.map(\.name) == ["Miles Davis", "Another title", "Best title", "Blue in Green"])
+        let local = PaletteCatalog.results(query: "best title", playing: false, albums: [localCopy], artists: [])
+        #expect(rows.first { $0.name == second.title }?.id == local.first?.id)
+    }
+
+    @Test func aPendingQueryKeepsRowsVisibleWithoutMakingThemCurrent() {
+        let oldRows = PaletteCatalog.results(query: "settings", playing: false, albums: [], artists: [])
+        var matches = PaletteMatches()
+        let didShowOldRows = matches.update(query: "settings", rows: oldRows, waitingForRemote: false)
+        #expect(didShowOldRows)
+
+        let didReplaceWhilePending = matches.update(query: "new query", rows: [], waitingForRemote: true)
+        #expect(!didReplaceWhilePending)
+        #expect(matches.rows.map(\.id) == oldRows.map(\.id))
+        #expect(!matches.isCurrent("new query"))
+
+        let didReplaceAfterCompletion = matches.update(query: "new query", rows: [], waitingForRemote: false)
+        #expect(didReplaceAfterCompletion)
+        #expect(matches.rows.isEmpty)
+        #expect(matches.isCurrent("new query"))
     }
 
     @Test func highlightWrapsAndResetsOnTyping() {

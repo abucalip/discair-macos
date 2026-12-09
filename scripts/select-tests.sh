@@ -49,6 +49,8 @@ while IFS= read -r f; do
       add GenresTab ;;
     Sources/DiscairUI/Model/LibraryBrowse.swift|Tests/DiscairUITests/LibraryBrowseTests.swift|Tests/DiscairUITests/LibraryDetailAndSearchTests.swift)
       add LibraryBrowse UI ;;
+    Sources/DiscairUI/Chrome/CommandPaletteView.swift|Sources/DiscairUI/Model/CommandPalette.swift|Tests/DiscairUITests/CommandPaletteTests.swift)
+      add CommandPaletteTests ;;
     Sources/DiscairUI/Model/AppState.swift|Tests/DiscairUITests/CupertinoPagesRenderTests.swift)
       radio_shared_changed=true ;;
     Sources/DiscairUI/*)         add UI ;;
@@ -77,7 +79,7 @@ fi
 # Keep the full-suite fallback for CI configuration edits outside recognized changes.
 if $config_changed; then
   case "$picked" in
-    *" ArtistsTab "*|*" Playlists "*|*" Genre "*|*" GenrePage "*|*" GenresTab "*) ;;
+    *" CommandPaletteTests "*|*" ArtistsTab "*|*" Playlists "*|*" Genre "*|*" GenrePage "*|*" GenresTab "*) ;;
     " RadioComponentsRenderTests "|" RadioStations "|" RadioExplore "|" RadioExplore RadioStations "|" RadioStations RadioExplore "|" Librarian UI LibraryMigration "|" LibraryMigration Librarian UI "|" LibraryMigration "|" UI LibraryBrowse "|" LibraryBrowse UI ") ;;
     *) all=true ;;
   esac
@@ -89,6 +91,9 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
   for t in Core Navidrome Librarian Audio UI; do
     case "$picked" in *" $t "*) regex="$regex${regex:+|}Discair${t}Tests" ;; esac
   done
+  case "$picked" in
+    *" CommandPaletteTests "*) regex="$regex${regex:+|}CommandPaletteTests" ;;
+  esac
   case "$picked" in
     *" RadioComponentsRenderTests "*|*" RadioExplore "*) regex="$regex${regex:+|}RadioComponentsRenderTests" ;;
   esac
