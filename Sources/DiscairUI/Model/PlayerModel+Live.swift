@@ -134,10 +134,12 @@ extension PlayerModel {
     /// Starts a station. A library song that was playing is paused and the queue stays as it is.
     public func playStation(_ station: RadioStation) {
         if let refusal = Self.playlistRefusal(for: station) { notice = refusal; return }
-        guard let url = URL(string: station.playableURL, relativeTo: liveBase)?.absoluteURL, url.scheme?.hasPrefix("http") == true else {
+        guard let url = URL(string: station.playableURL, relativeTo: liveBase)?.absoluteURL, let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https", url.host?.isEmpty == false else {
             notice = "This station cannot be played."; return
         }
         stopPreview()
+        cancelReconnectWork()
         notice = nil
         loadTask?.cancel(); loadGeneration += 1
         if phase == .playing || phase == .loading { pauseLibrarySongForStation() }
@@ -148,8 +150,10 @@ extension PlayerModel {
         defaults.set(station.id, forKey: Self.lastStationKey)
         liveURL = url
         reconnectPolicy.reset()
-        liveOutput.start(url: url)
-        armSilenceWatchdog()
+        if !systemAsleep {
+            liveOutput.start(url: url)
+            armSilenceWatchdog()
+        }
         startLiveNowPolling(for: station)
         onNowPlayingChange?()
     }
@@ -203,17 +207,20 @@ extension PlayerModel {
     private func startLiveNowPolling(for station: RadioStation) {
         stopLiveNowPolling()
         if !station.proxied { applyLiveNow(RadioNow(state: .notProxied), for: station.id); return }
-        guard liveNowSource != nil else { return }
+        guard liveNowSource != nil, !systemAsleep else { return }
+        let pause = liveNowPause
         liveNowTask = Task { [weak self] in
             while !Task.isCancelled {
-                guard let self else { return }
-                await self.pollLiveNow()
-                await self.liveNowPause(Self.liveNowInterval)
+                guard self != nil else { return }
+                await self?.pollLiveNow()
+                guard !Task.isCancelled else { return }
+                await pause(Self.liveNowInterval)
             }
         }
     }
 
     private func stopLiveNowPolling() {
+        liveNowGeneration += 1
         liveNowTask?.cancel(); liveNowTask = nil
         liveNow = nil; liveSongKey = nil; liveSongSince = nil
     }
@@ -221,8 +228,12 @@ extension PlayerModel {
     /// One read. A failed read keeps what was shown; an answer for a station that is no longer playing is dropped. Public so a
     /// test can drive it without the timer.
     public func pollLiveNow() async {
-        guard let id = live?.stationID, stationByLive?.proxied == true, let source = liveNowSource else { return }
-        guard let answer = try? await source.radioNow(station: id) else { return }
+        guard !systemAsleep, let session = live, session.phase != .unreachable,
+              stationByLive?.proxied == true, let source = liveNowSource else { return }
+        let generation = liveNowGeneration
+        let id = session.stationID
+        guard let answer = try? await source.radioNow(station: id),
+              !Task.isCancelled, liveNowGeneration == generation else { return }
         applyLiveNow(answer, for: id)
     }
 
@@ -285,6 +296,7 @@ extension PlayerModel {
         switch reconnectPolicy.drop() {
         case .giveUp:
             liveOutput.stop()
+            stopLiveNowPolling()
             live?.phase = .unreachable
             live?.reconnect = nil
         case .retry(let delay, let attempt):
@@ -332,6 +344,7 @@ extension PlayerModel {
     }
 
     private func freshRound(url: URL) {
+        guard !systemAsleep, let station = stationByLive else { return }
         cancelReconnectWork()
         reconnectPolicy.reset()
         live?.phase = .connecting
@@ -339,6 +352,7 @@ extension PlayerModel {
         liveOutput.stop()
         liveOutput.start(url: url)
         armSilenceWatchdog()
+        startLiveNowPolling(for: station)
         onNowPlayingChange?()
     }
 
@@ -349,7 +363,10 @@ extension PlayerModel {
         stopPreview()
         systemAsleep = true
         cancelReconnectWork()
-        if live != nil { liveOutput.stop() }
+        if live != nil {
+            liveOutput.stop()
+            stopLiveNowPolling()
+        }
     }
 
     /// On wake, one fresh round if a station was playing (including one that had been given up on).

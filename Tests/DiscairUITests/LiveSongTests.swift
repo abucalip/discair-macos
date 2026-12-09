@@ -24,6 +24,29 @@ final class FakeNowSource: LiveNowSource, @unchecked Sendable {
     }
 }
 
+private actor DelayedNowSource: LiveNowSource {
+    private var release: CheckedContinuation<RadioNow, Never>?
+    private var started: CheckedContinuation<Void, Never>?
+
+    func radioNow(station: String) async throws -> RadioNow {
+        await withCheckedContinuation {
+            release = $0
+            started?.resume()
+            started = nil
+        }
+    }
+
+    func waitForRequest() async {
+        guard release == nil else { return }
+        await withCheckedContinuation { started = $0 }
+    }
+
+    func finish(with answer: RadioNow) {
+        release?.resume(returning: answer)
+        release = nil
+    }
+}
+
 final class FakeGetSource: RadioGetSource, @unchecked Sendable {
     private let lock = NSLock()
     private var _result = RadioGetResult.make(ok: true, message: "Requested “Moon Safari”.")
@@ -187,6 +210,42 @@ private func make(proxied: Bool = true) -> (PlayerModel, FakeNowSource, RadioSta
         #expect(p.liveNow == nil && p.liveSongSince == nil)
         await p.pollLiveNow()                      // nothing plays: nothing is asked
         #expect(p.liveNow == nil)
+    }
+
+    @Test func anInFlightAnswerFromBeforeRetuningIsDiscarded() async {
+        let (p, freshSource, station) = make()
+        p.liveNowSource = nil
+        p.playStation(station)
+        let delayedSource = DelayedNowSource()
+        p.liveNowSource = delayedSource
+        let poll = Task { await p.pollLiveNow() }
+        await delayedSource.waitForRequest()
+
+        p.liveNowSource = freshSource
+        freshSource.answer = song("Air", "Current")
+        p.playStation(station)
+        await p.pollLiveNow()
+        await delayedSource.finish(with: song("Air", "Stale"))
+        await poll.value
+        #expect(p.liveNow?.title == "Current")
+        p.stopStation()
+    }
+
+    @Test func metadataPollingStopsAtSleepAndResumesOnWake() async {
+        let (p, source, station) = make()
+        p.playStation(station)
+        #expect(p.liveNowTask != nil)
+        p.systemWillSleep()
+        let count = source.asked.count
+        await p.pollLiveNow()
+        #expect(p.liveNowTask == nil && source.asked.count == count)
+
+        p.systemDidWake()
+        #expect(p.liveNowTask != nil)
+        source.answer = song("Air", "Current")
+        await p.pollLiveNow()
+        #expect(p.liveNow?.title == "Current")
+        p.stopStation()
     }
 
     @Test func anotherStationStartsWithoutTheOldSong() async {
