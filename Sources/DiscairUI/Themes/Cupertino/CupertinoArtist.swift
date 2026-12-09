@@ -143,6 +143,7 @@ struct CupertinoArtistBanner: View {
     }
     var body: some View {
         let lib = state.library
+        let request = ArtistCollageModel.Request(sources: state.related.ownedGroups, generation: artwork?.generation ?? 0)
         let h = (lib.isLive ? LibraryModel.hue(for: state.selectedArtist.name) : Fixtures.albums[1].hue) / 360
         let p = CupertinoArtistLayout.progress(offset: heroScroll?.offset ?? offset, reduceMotion: reduceMotion)
         ZStack(alignment: .topLeading) {
@@ -155,7 +156,7 @@ struct CupertinoArtistBanner: View {
             // The blurred cover is always the backdrop; the artist's own photos (band and session pictures the artwork pipeline
             // identified) lie over it as a mosaic that fills the banner, so an artist with no other photo keeps the blur.
             if lib.isLive, let cover = lib.artistAlbums.first(where: \.hasArtwork) {
-                BlurredArtwork(album: cover, radius: 24); CU.shadowInk.opacity(0.12)
+                BlurredArtwork(album: cover, px: 300, radius: 24); CU.shadowInk.opacity(0.12)
             }
             if lib.isLive, !collage.entries.isEmpty {
                 CollageHeroBackdrop(entries: collage.entries).transition(.opacity)
@@ -188,7 +189,7 @@ struct CupertinoArtistBanner: View {
                             Text(state.selectedArtist.name).font(CU.Font.heroMetric.weighted(.bold)).tracking(-1.5).lineLimit(1).minimumScaleFactor(0.5)
                             artistMenu.offset(y: -6)
                         }
-                        Text(state.selectedArtistIsUnowned ? "Not in your library" : lib.isLive ? "\(state.shownArtistOwnedCount) of \(state.shownArtistOwnedCount + state.shownArtistMissingCount) albums owned" : "3 of 5 albums owned · Post-rock, Synth-pop").opacity(0.85).padding(.top, 8).padding(.bottom, 16)
+                        ArtistOwnershipLabel(state: state).opacity(0.85).padding(.top, 8).padding(.bottom, 16)
                         HStack(spacing: CupertinoArtistLayout.actionGap) {
                             if !state.selectedArtistIsUnowned {
                             Button { state.actions.play(album: lib.artistAlbums.first ?? Fixtures.albums[1]) } label: { Label("Play", systemImage: "play.fill") }
@@ -251,9 +252,23 @@ struct CupertinoArtistBanner: View {
         // Clipping only limits drawing; the hero must not receive presses in the albums below it.
         .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
-        .task(id: "\(state.related.ownedGroups.map(\.rgid))|\(artwork?.generation ?? 0)") {
-            collage.minimum = 1
-            await collage.load(sources: state.related.ownedGroups, store: artwork)
+        .task(id: request) {
+            await collage.load(request, store: artwork)
+        }
+    }
+}
+
+private struct ArtistOwnershipLabel: View {
+    let state: AppState
+
+    var body: some View {
+        if state.selectedArtistIsUnowned {
+            Text("Not in your library")
+        } else if state.library.isLive {
+            let albums = state.shownArtistAlbums
+            Text("\(albums.count(where: \.owned)) of \(albums.count) albums owned")
+        } else {
+            Text("3 of 5 albums owned · Post-rock, Synth-pop")
         }
     }
 }

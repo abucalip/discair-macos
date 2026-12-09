@@ -19,6 +19,9 @@ while IFS= read -r f; do
     Sources/DiscairNavidrome/*)  add Navidrome Audio UI ;;
     Tests/DiscairLibrarianTests/LibraryMigrationClientTests.swift|Tests/DiscairLibrarianTests/Fixtures/m1_*.json)
       add LibraryMigration ;;
+    Sources/DiscairUI/Model/RelatedModel.swift|Tests/DiscairUITests/NonOwnedAlbumPageTests.swift) add DetailPages ;;
+    Sources/DiscairUI/Themes/Cupertino/CupertinoArtist.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoAlbum.swift|Sources/DiscairUI/Chrome/ArtistCollage.swift|Sources/DiscairUI/Chrome/CoverView.swift|Tests/DiscairUITests/HeroAlignmentTests.swift)
+      add DetailPages ;;
     Sources/DiscairUI/Themes/Cupertino/CupertinoLibraryHub.swift|Tests/DiscairUITests/LibraryHubTests.swift)
       add LibraryHub ArtistsTab ;;
     Sources/DiscairUI/Themes/Cupertino/CupertinoArtists*.swift|Tests/DiscairUITests/CupertinoArtistsTabTests.swift|docs/contracts/MACOS_CLIENT_CONTRACT.md)
@@ -88,7 +91,7 @@ fi
 # Keep the full-suite fallback for CI configuration edits outside recognized changes.
 if $config_changed; then
   case "$picked" in
-    *" MediaCache "*|*" Artwork "*|*" Player "*|*" RadioPlayback "*|*" CommandPaletteTests "*|*" ArtistsTab "*|*" LibraryHub "*|*" Playlists "*|*" Genre "*|*" GenrePage "*|*" GenresTab "*) ;;
+    *" DetailPages "*|*" MediaCache "*|*" Artwork "*|*" Player "*|*" RadioPlayback "*|*" CommandPaletteTests "*|*" ArtistsTab "*|*" LibraryHub "*|*" Playlists "*|*" Genre "*|*" GenrePage "*|*" GenresTab "*) ;;
     " RadioComponentsRenderTests "|" RadioStations "|" RadioExplore "|" RadioExplore RadioStations "|" RadioStations RadioExplore "|" Librarian UI LibraryMigration "|" LibraryMigration Librarian UI "|" LibraryMigration "|" UI LibraryBrowse "|" LibraryBrowse UI ") ;;
     *) all=true ;;
   esac
@@ -132,6 +135,9 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
   esac
   case "$picked" in
     *" Player "*) regex="$regex${regex:+|}PlayerModelTests|GrowingFailureTests|WaveformPlaybackTests|PlaylistInboxPlaybackTests|LiveSessionTests|ReconnectModelTests" ;;
+  esac
+  case "$picked" in
+    *" DetailPages "*) regex="$regex${regex:+|}HeroAlignmentTests|NonOwnedAlbumPageTests|UnownedArtistAndRetryTests|LibraryDetailAndSearchTests|CollageLayoutTests|ArtworkStoreTests|ArtworkBackdropTests|ArtistAlbumHitTests|LibraryModelTests" ;;
   esac
   case "$picked" in
     *" Artwork "*) regex="$regex${regex:+|}StationLogoStoreTests|D58RadioStationLogoTests|RadioLiveUITests|ArtworkStoreTests|LibraryModelTests|CupertinoGenresTabTests|LibraryMigrationClientTests|CacheModelTests|ArtworkBackdropTests|NowPlayingArtworkUITests|PlayerBarRefinementTests" ;;

@@ -869,7 +869,9 @@ public final class AppState {
 
     public func loadSelectedArtist() async {
         async let relatedLoad: Void = related.loadArtist(name: selectedArtist.name, remoteID: selectedArtist.remoteID, artistKey: selectedArtist.artistKey, librarian: session?.librarian)
-        await library.loadArtist(selectedArtist, navidrome: session?.navidrome, librarian: session?.librarian)
+        // Catalog pages use the public discography. Keep local picks available for the backdrop.
+        let ownedSession = selectedArtistIsUnowned ? nil : session
+        await library.loadArtist(selectedArtist, navidrome: ownedSession?.navidrome, librarian: ownedSession?.librarian)
         await relatedLoad
     }
 

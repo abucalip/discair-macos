@@ -284,7 +284,7 @@ public final class LibraryModel {
             // A pick (or a similar album) with no suggested songs: the server lists the album's songs from public sources.
             if let related, !related.tracks.isEmpty {
                 showRelatedTracks(related.tracks)
-            } else if tracks.isEmpty, let librarian {
+            } else if related == nil, tracks.isEmpty, let librarian {
                 let year: Int? = album.year > 0 ? album.year : nil
                 let listed = (try? await librarian.albumPage(artist: album.artist, album: album.title, year: year, mbid: album.releaseGroupMBID, keys: album.albumPageKeys))?.tracks ?? []
                 showRelatedTracks(listed)
@@ -481,9 +481,17 @@ public final class LibraryModel {
     /// Other albums by the same artist among those already loaded.
     public func more(by album: AlbumItem) -> [AlbumItem] {
         guard isLive else { return Fixtures.albums([1, 13, 11]) }
-        return (albums + recent).filter { $0.artist == album.artist && $0.id != album.id && $0.title != album.title }
-            .reduce(into: [AlbumItem]()) { acc, a in if !acc.contains(where: { $0.title == a.title }) { acc.append(a) } }
-            .prefix(5).map { $0 }
+        var matches: [AlbumItem] = []
+        var titles: Set<String> = []
+        for collection in [albums, recent] {
+            for candidate in collection where candidate.artist == album.artist && candidate.id != album.id && candidate.title != album.title {
+                if titles.insert(candidate.title).inserted {
+                    matches.append(candidate)
+                    if matches.count == 5 { return matches }
+                }
+            }
+        }
+        return matches
     }
 
     public func artist(named name: String) -> ArtistItem? {

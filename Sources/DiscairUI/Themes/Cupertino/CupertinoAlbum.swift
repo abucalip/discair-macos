@@ -21,7 +21,8 @@ struct CupertinoAlbumBanner: View {
             return copy
         }()
         let tracks = state.library.tracks
-        let owned = tracks.filter(\.owned).count
+        let missing = tracks.filter { !$0.owned }
+        let owned = tracks.count - missing.count
         let h = a.hue / 360
         let p = CupertinoArtistLayout.progress(offset: heroScroll?.offset ?? offset, reduceMotion: reduceMotion)
         ZStack(alignment: .topLeading) {
@@ -31,7 +32,7 @@ struct CupertinoAlbumBanner: View {
                            center: UnitPoint(x: 0.2, y: 0.1), startRadius: 0, endRadius: 800)
             RadialGradient(colors: [CU.artwork(hue: (h + 0.1).truncatingRemainder(dividingBy: 1), saturation: 0.7, brightness: 0.6).opacity(0.9), .clear],
                            center: UnitPoint(x: 0.9, y: 0.9), startRadius: 0, endRadius: 700)
-            if a.hasArtwork { BlurredArtwork(album: a, radius: 24); CU.shadowInk.opacity(0.12) }
+            if a.hasArtwork { BlurredArtwork(album: coverAlbum, px: 300, radius: 24); CU.shadowInk.opacity(0.12) }
             LinearGradient(colors: [CU.shadowInk.opacity(0.0), CU.shadowInk.opacity(0.4)], startPoint: .top, endPoint: .bottom)
             }
             .frame(height: CupertinoArtistLayout.height(progress: p)).clipped()
@@ -94,7 +95,7 @@ struct CupertinoAlbumBanner: View {
                                 Button { state.actions.get(album: a) } label: { Label(state.acquisition.buttonLabel(for: a) == "Get" ? "Get album" : state.acquisition.buttonLabel(for: a), systemImage: "plus") }
                                     .buttonStyle(CapsuleButtonStyle(translucent: true)).disabled(!state.acquisition.canGet(a))
                                     .help(state.acquisition.detail(for: a))
-                            } else if let action = state.acquisition.missingSongsButton(for: a, missingTracks: tracks.filter { !$0.owned }) {
+                            } else if let action = state.acquisition.missingSongsButton(for: a, missingTracks: missing) {
                                 Button { state.getMissingSongs(of: a, tracks: tracks) } label: {
                                     Label(action.label, systemImage: "plus") }
                                     .buttonStyle(CapsuleButtonStyle(translucent: true)).disabled(!action.enabled)
@@ -156,7 +157,7 @@ struct CupertinoAlbum: View {
         .onChange(of: "\(a.id)|\(a.remoteID ?? "")|\(a.artist)|\(a.title)") { _, _ in tab = .tracks }
         // A song opened from a Library search is marked and scrolled into view once the tracks arrive.
         .onChange(of: state.library.tracks) { _, tracks in
-            if let t = tracks.first(where: { isHighlighted($0) }) { tab = .tracks; withAnimation { proxy.scrollTo(t.id, anchor: .center) } }
+            if state.highlightedSong != nil, let t = tracks.first(where: { isHighlighted($0) }) { tab = .tracks; withAnimation { proxy.scrollTo(t.id, anchor: .center) } }
         }
         }
     }
@@ -248,9 +249,9 @@ struct CupertinoAlbum: View {
     }
 
     private var trackTable: some View {
-        VStack(spacing: 0) {
+        LazyVStack(spacing: 0) {
             row(["#", "Track", "Duration", "Quality", ""], header: true, shaded: false, playing: false, missing: false)
-            ForEach(Array(state.library.tracks.enumerated()), id: \.element.id) { i, t in
+            ForEach(state.library.tracks.enumerated(), id: \.element.id) { i, t in
                 row(nil, track: t, index: i, shaded: i % 2 == 0)
                     .overlay { if isHighlighted(t) { RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(CU.accent, lineWidth: 2).allowsHitTesting(false) } }
                     .background { if isHighlighted(t) { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(CU.accent.opacity(0.14)) } }

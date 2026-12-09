@@ -25,10 +25,11 @@ public struct CoverView: View {
 /// `RenderMode.offscreenScreenshot`, where it does not render.
 struct BlurredArtwork: View {
     let album: AlbumItem
+    var px = 600
     var radius: CGFloat = 28
     var body: some View {
         GeometryReader { g in
-            ArtworkImage(album: album, px: 600)
+            ArtworkImage(album: album, px: px)
                 .frame(width: g.size.width, height: g.size.height)
                 .scaleEffect(1.2)                                   // pushes the blurred edges out of view
                 .blur(radius: RenderMode.offscreenScreenshot ? 0 : radius)
