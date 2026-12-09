@@ -149,6 +149,7 @@ public final class PlayerModel {
     public internal(set) var liveSongSince: Date?
     @ObservationIgnored public var liveNowSource: (any LiveNowSource)?
     @ObservationIgnored var liveNowTask: Task<Void, Never>?
+    @ObservationIgnored var liveNowGeneration = 0
     @ObservationIgnored var liveSongKey: String?
     @ObservationIgnored var onStationPlayed: ((String) -> Void)?
     /// Called when the playing station's `play_id` changes (a new song crossed 30 s), so the Heard list is read again (S2.5).

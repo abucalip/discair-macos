@@ -39,6 +39,8 @@ while IFS= read -r f; do
       add GenrePage ;;
     Sources/DiscairUI/Themes/Cupertino/RadioComponents.swift|Tests/DiscairUITests/RadioComponentsRenderTests.swift)
       add RadioComponentsRenderTests ;;
+    Sources/DiscairUI/Model/PlayerModel+Live.swift|Tests/DiscairUITests/LiveSessionTests.swift|Tests/DiscairUITests/LiveSongTests.swift|Tests/DiscairUITests/ReconnectModelTests.swift)
+      add RadioPlayback ;;
     Sources/DiscairUI/Model/Stations.swift|Sources/DiscairUI/Model/StationsModel.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoStations.swift|Tests/DiscairUITests/D59RadioOnAirAddStationTests.swift|Tests/DiscairUITests/StationsModelTests.swift|Tests/DiscairUITests/D4SidebarHeaderTests.swift)
       add RadioStations ;;
     Sources/DiscairUI/Model/RadioExploreModel.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoRadioExplore.swift|Tests/DiscairUITests/RadioExplore*Tests.swift)
@@ -81,7 +83,7 @@ fi
 # Keep the full-suite fallback for CI configuration edits outside recognized changes.
 if $config_changed; then
   case "$picked" in
-    *" CommandPaletteTests "*|*" ArtistsTab "*|*" LibraryHub "*|*" Playlists "*|*" Genre "*|*" GenrePage "*|*" GenresTab "*) ;;
+    *" RadioPlayback "*|*" CommandPaletteTests "*|*" ArtistsTab "*|*" LibraryHub "*|*" Playlists "*|*" Genre "*|*" GenrePage "*|*" GenresTab "*) ;;
     " RadioComponentsRenderTests "|" RadioStations "|" RadioExplore "|" RadioExplore RadioStations "|" RadioStations RadioExplore "|" Librarian UI LibraryMigration "|" LibraryMigration Librarian UI "|" LibraryMigration "|" UI LibraryBrowse "|" LibraryBrowse UI ") ;;
     *) all=true ;;
   esac
@@ -98,6 +100,9 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
   esac
   case "$picked" in
     *" RadioComponentsRenderTests "*|*" RadioExplore "*) regex="$regex${regex:+|}RadioComponentsRenderTests" ;;
+  esac
+  case "$picked" in
+    *" RadioPlayback "*) regex="$regex${regex:+|}LiveSessionTests|LiveSongTests|ReconnectModelTests|RadioExplorePlaybackTests|RadioLiveUITests" ;;
   esac
   case "$picked" in
     *" RadioStations "*) regex="$regex${regex:+|}StationsModelTests|StationRulesTests|D59RadioOnAirAddStationTests|D4SidebarHeaderTests/compactSidebarShrinksTheRadioArtworkAndMovesThePlayerIntoTheFreedSpace|CupertinoPagesRenderTests/(rendersStationFilters|rendersStationsGridAndList|rendersStationPlaying|rendersHeard)|LiveSessionTests|LiveSongTests" ;;

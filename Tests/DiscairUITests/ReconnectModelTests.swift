@@ -83,6 +83,17 @@ struct ReconnectModelTests {
         #expect(p.live?.phase == .playing && p.live?.reconnect == nil)
     }
 
+    @Test func retuningTheSameStationCancelsItsPendingRetry() async throws {
+        let (p, live, gate, _) = try make()
+        p.playStation(fip)
+        live.report(.failed)
+        p.playStation(fip)
+        await gate.release(2)
+        #expect(live.started.count == 2)
+        p.stopStation()
+        await gate.release(20)
+    }
+
     @Test func eachFailureWaitsLongerAndTheSixthIsUnreachable() async throws {
         let (p, live, gate, _) = try make()
         p.playStation(fip)
