@@ -153,4 +153,48 @@ import DiscairLibrarian
         let s = PathAnswer(artist: try JSONDecoder().decode(KnowledgePaths.self, from: Data(json.utf8)), kind: .scenePath)
         #expect(s.steps.first?.target == .artist(name: "Time Further Out") && s.steps.first?.detail == "Artist")
     }
+
+    @Test func albumPathStoryCapsTracksAtThreeAndUsesLatinName() throws {
+        let json = #"""
+        {"kind":"album_guests","status":"ok","start":{"mbid":"s","canonical_name":"Horn Culture","type":"release","owned":true},
+         "stops":[{"entity":{"mbid":"t","canonical_name":"The Cutting Edge","type":"release","owned":true},
+                   "presentation":{"album_artist":"Sonny Rollins"},
+                   "reasons":[
+                     {"code":"guest_on","text":"guest","via":{"mbid":"v","canonical_name":"増尾好秋","sort_name":"Masuo, Yoshiaki","type":"person","owned":false},"anchor":{"mbid":"a1","canonical_name":"Good Morning Heartache","type":"recording","owned":true},"target":{"mbid":"t","canonical_name":"The Cutting Edge","type":"release","owned":true},"evidence":[{"relation":"instrument","role":"guitar","source":"MusicBrainz"}]},
+                     {"code":"guest_on","text":"guest","via":{"mbid":"v","canonical_name":"増尾好秋","sort_name":"Masuo, Yoshiaki","type":"person","owned":false},"anchor":{"mbid":"a2","canonical_name":"Sais","type":"recording","owned":true},"target":{"mbid":"t","canonical_name":"The Cutting Edge","type":"release","owned":true},"evidence":[{"relation":"instrument","role":"guitar","source":"MusicBrainz"}]},
+                     {"code":"guest_on","text":"guest","via":{"mbid":"v","canonical_name":"増尾好秋","sort_name":"Masuo, Yoshiaki","type":"person","owned":false},"anchor":{"mbid":"a3","canonical_name":"Picture in the Reflection of a Golden Horn","type":"recording","owned":true},"target":{"mbid":"t","canonical_name":"The Cutting Edge","type":"release","owned":true},"evidence":[{"relation":"instrument","role":"guitar","source":"MusicBrainz"}]},
+                     {"code":"guest_on","text":"guest","via":{"mbid":"v","canonical_name":"増尾好秋","sort_name":"Masuo, Yoshiaki","type":"person","owned":false},"anchor":{"mbid":"a4","canonical_name":"Notes for Eddie","type":"recording","owned":true},"target":{"mbid":"t","canonical_name":"The Cutting Edge","type":"release","owned":true},"evidence":[{"relation":"instrument","role":"guitar","source":"MusicBrainz"}]},
+                     {"code":"guest_on","text":"guest","via":{"mbid":"v","canonical_name":"増尾好秋","sort_name":"Masuo, Yoshiaki","type":"person","owned":false},"anchor":{"mbid":"a5","canonical_name":"Love Man","type":"recording","owned":true},"target":{"mbid":"t","canonical_name":"The Cutting Edge","type":"release","owned":true},"evidence":[{"relation":"instrument","role":"guitar","source":"MusicBrainz"}]}
+                   ]}]}
+        """#
+        let a = PathAnswer(album: try JSONDecoder().decode(KnowledgePaths.self, from: Data(json.utf8)))
+        let text = a.steps.first?.story.first?.map(\.text).joined()
+        #expect(text == "Yoshiaki Masuo played guitar on Good Morning Heartache, Sais, Picture in the Reflection of a Golden Horn and 2 more from Horn Culture and also appears on The Cutting Edge.")
+    }
+
+    @Test func pathStoryLatinNameFallsBackAndPreservesLatin() throws {
+        func entity(_ json: String) throws -> KnowledgeEntity {
+            try JSONDecoder().decode(KnowledgeEntity.self, from: Data(json.utf8))
+        }
+        #expect(PathStory.latinName(for: try entity(#"{"mbid":"1","canonical_name":"Björk","type":"person","owned":false}"#)) == "Björk")
+        #expect(PathStory.latinName(for: try entity(#"{"mbid":"2","canonical_name":"増尾好秋","sort_name":"Masuo, Yoshiaki","type":"person","owned":false}"#)) == "Yoshiaki Masuo")
+        let transliterated = PathStory.latinName(for: try entity(#"{"mbid":"3","canonical_name":"Чайковский","type":"person","owned":false}"#))
+        #expect(transliterated.range(of: #"[^\p{Latin}\p{Common}\p{Inherited}]"#, options: .regularExpression) == nil)
+        #expect(!transliterated.isEmpty)
+    }
+
+    @Test func artistPathReplacesTheArtistYouStartedFromWithStartArtistName() throws {
+        let json = #"""
+        {"kind":"sideman_to_leader","status":"ok","start":{"mbid":"s","canonical_name":"Sonny Rollins","type":"person","owned":true},
+         "stops":[{"entity":{"mbid":"c","canonical_name":"Clifford Brown","type":"person","owned":false},
+                   "reasons":[{"code":"sideman_on",
+                               "text":"led Jazz 'Round Midnight: Clifford Brown, a release that carries Time, a recording the artist you started from played on",
+                               "via":{"mbid":"r","canonical_name":"Jazz 'Round Midnight: Clifford Brown","type":"release","owned":false},
+                               "evidence":[{"relation":"instrument","role":"tenor saxophone","source":"MusicBrainz"}]}]}]}
+        """#
+        let a = PathAnswer(artist: try JSONDecoder().decode(KnowledgePaths.self, from: Data(json.utf8)), kind: .sidemanToLeader)
+        let reason = try #require(a.steps.first?.reasons.first)
+        #expect(!reason.text.localizedCaseInsensitiveContains("the artist you started from"))
+        #expect(reason.displayText == "led Jazz 'Round Midnight: Clifford Brown, a release that carries Time, a recording Sonny Rollins played tenor saxophone on")
+    }
 }

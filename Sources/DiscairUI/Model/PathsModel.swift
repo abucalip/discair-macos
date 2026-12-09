@@ -280,13 +280,23 @@ public struct PathAnswer: Equatable, Sendable {
         seeds = of
     }
 
+    /// Replaces the server placeholder "the artist you started from" with the actual starting artist's name.
+    static func replacingStartArtist(in text: String, with artist: String) -> String {
+        let name = artist.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return text }
+        return text.replacingOccurrences(of: "the artist you started from", with: name, options: .caseInsensitive)
+    }
+
     /// An artist path. A step is a song (Follow the Musician), an artist (Sideman, Scene), an album (Label) or a recording
     /// (Composition); the columns follow the Android rows.
     public init(artist p: KnowledgePaths, kind: PathKind) {
+        let startArtist = p.start.name
         steps = p.stops.enumerated().map { i, stop in
             let first = stop.reasons.first
             let name = stop.entity.name
-            let reasons = stop.reasons.map { PathStepReason(code: $0.code, text: $0.text, via: $0.via?.name, evidence: $0.evidence) }
+            let reasons = stop.reasons.map {
+                PathStepReason(code: $0.code, text: Self.replacingStartArtist(in: $0.text, with: startArtist), via: $0.via?.name, evidence: $0.evidence)
+            }
             let owned = stop.entity.owned
             func step(_ n: String, _ detail: String, _ why: String, symbol: String, cover: PathStep.AlbumCover? = nil,
                       target: PathTarget?, artist: String?) -> PathStep {
@@ -300,7 +310,8 @@ public struct PathAnswer: Equatable, Sendable {
             case .followTheMusician:
                 let album = stop.album ?? "", by = stop.albumArtist ?? ""
                 let who = stop.reasons.first(where: { ["artist", "person", "group"].contains($0.via?.type ?? "") })?.via?.name
-                return step(name, [album, by].filter { !$0.isEmpty }.joined(separator: " · "), who ?? first?.text ?? "", symbol: "music.note",
+                return step(name, [album, by].filter { !$0.isEmpty }.joined(separator: " · "),
+                            who ?? first.map { Self.replacingStartArtist(in: $0.text, with: startArtist) } ?? "", symbol: "music.note",
                             cover: album.isEmpty || by.isEmpty ? nil : .init(title: album, artist: by, albumID: nil, coverArt: nil),
                             target: !album.isEmpty && !by.isEmpty ? .album(title: album, artist: by, albumID: nil) : (by.isEmpty ? nil : .artist(name: by)),
                             artist: by.isEmpty ? nil : by)
