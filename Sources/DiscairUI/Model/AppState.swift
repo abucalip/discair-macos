@@ -1254,11 +1254,18 @@ extension AppState {
     }
 
     /// Capture value snapshots here, without copying or ranking the album collection on the main actor.
-    func paletteSearchRequest(query: String, songs: [SongRow], catalog: CatalogHits) -> PaletteSearchRequest {
+    func paletteSearchRequest(query: String, remote: PaletteRemoteHits? = nil) -> PaletteSearchRequest {
         let playing = player.isPlaying
-        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return PaletteSearchRequest(query: query, playing: playing) }
+        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return PaletteSearchRequest(query: query, playing: playing)
+        }
         return PaletteSearchRequest(query: query, playing: playing, library: searchLibrarySnapshot(), missing: library.missing,
-                                    songs: songs, catalog: catalog)
+                                    server: remote?.owned ?? LibrarySearchResults(), catalog: remote?.catalog ?? CatalogHits(),
+                                    waitingForRemote: canStreamPaletteSearch(query) && remote?.isComplete != true)
+    }
+
+    func canStreamPaletteSearch(_ query: String) -> Bool {
+        library.isLive && (session?.librarian != nil || session?.navidrome != nil) && LibrarySearch.fold(query).count >= 2
     }
 
     /// Asks the server for owned songs matching `query` after a short pause; a newer query cancels this one (call it from `.task(id:)`).
@@ -1289,18 +1296,29 @@ extension AppState {
     /// Streams owned songs and catalog hits beyond the library from one `/api/search` request after a short pause,
     /// delivering incremental updates as events arrive so results appear immediately instead of waiting for the full stream.
     func streamPaletteSearch(_ query: String, onUpdate: @MainActor @escaping (PaletteRemoteHits) -> Void) async {
-        let trimmed = query.trimmingCharacters(in: .whitespaces)
-        let q = LibrarySearch.fold(trimmed)
-        guard q.count >= 2, library.isLive else { return }
-        try? await Task.sleep(for: .milliseconds(250))
-        guard !Task.isCancelled else { return }
+        let trimmed = String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+        guard canStreamPaletteSearch(trimmed) else {
+            onUpdate(PaletteRemoteHits(isComplete: true))
+            return
+        }
+        do {
+            try await Task.sleep(for: .milliseconds(250))
+        } catch {
+            return
+        }
 
         if let librarian = session?.librarian {
             var snapshot = PaletteRemoteHits()
             var sourceProblem = false
-            var sawDone = false
-            var pendingFlush = false
-            var lastFlush = ContinuousClock.now
+            var sawOwned = false
+            var sawCatalog = false
+            var flushTask: Task<Void, Never>?
+            defer { flushTask?.cancel() }
+            func flush() {
+                flushTask?.cancel()
+                flushTask = nil
+                if !Task.isCancelled { onUpdate(snapshot) }
+            }
             do {
                 for try await event in librarian.librarySearch(trimmed, types: [.artist, .album, .song], ownedOnly: false, limit: 8) {
                     if Task.isCancelled { return }
@@ -1310,26 +1328,27 @@ extension AppState {
                             snapshot.indexUnavailable = caps.ownedIndex.state == .building
                                 ? "Library index is building…"
                                 : "Library index is unavailable."
-                            onUpdate(snapshot)
+                            flush()
                         }
                     case .result(let hit):
-                        var changed = false
-                        if hit.owned && hit.type == .song {
-                            snapshot.songs.append(LibraryBrowse.searchSong(hit, index: 2_000_000 + snapshot.songs.count))
-                            changed = true
-                        } else if !hit.owned {
-                            changed = snapshot.catalog.append(hit)
+                        if hit.owned {
+                            let index = 2_000_000 + snapshot.owned.artists.count + snapshot.owned.albums.count + snapshot.owned.songs.count
+                            switch hit.type {
+                            case .artist: snapshot.owned.artists.append(LibraryBrowse.searchArtist(hit, index: index))
+                            case .album: snapshot.owned.albums.append(LibraryBrowse.searchAlbum(hit, index: index))
+                            case .song: snapshot.owned.songs.append(LibraryBrowse.searchSong(hit, index: index))
+                            case .genre: continue
+                            }
+                            if !sawOwned { sawOwned = true; flush(); continue }
+                        } else {
+                            guard snapshot.catalog.append(hit) else { continue }
+                            if !sawCatalog { sawCatalog = true; flush(); continue }
                         }
-                        if changed {
-                            let now = ContinuousClock.now
-                            let firstHit = (snapshot.songs.count == 1 && hit.owned)
-                                || (snapshot.catalog.artists.count + snapshot.catalog.albums.count + snapshot.catalog.songs.count == 1 && !hit.owned)
-                            if firstHit || now - lastFlush >= .milliseconds(60) {
-                                lastFlush = now
-                                pendingFlush = false
-                                onUpdate(snapshot)
-                            } else {
-                                pendingFlush = true
+                        if flushTask == nil {
+                            flushTask = Task { @MainActor in
+                                do { try await Task.sleep(for: .milliseconds(60)) } catch { return }
+                                flushTask = nil
+                                flush()
                             }
                         }
                     case .source(let src):
@@ -1337,31 +1356,28 @@ extension AppState {
                             sourceProblem = true
                         }
                     case .done(let done):
-                        sawDone = true
                         if done.partial || sourceProblem {
                             snapshot.status = "Some sources did not answer, so results may be incomplete."
                         }
-                        pendingFlush = false
-                        onUpdate(snapshot)
+                        snapshot.isComplete = true
+                        flush()
+                        return
                     }
                 }
-                if !Task.isCancelled && (pendingFlush || !sawDone) {
-                    if !sawDone && snapshot.status == nil {
-                        snapshot.status = "Search ended early, so results may be incomplete."
-                    }
-                    onUpdate(snapshot)
-                }
+                snapshot.status = "Search ended early, so results may be incomplete."
             } catch {
-                guard !Task.isCancelled else { return }
                 snapshot.error = ErrorMapping.map(error).summary
-                onUpdate(snapshot)
             }
+            snapshot.isComplete = true
+            flush()
             return
         }
 
-        guard let nav = session?.navidrome, let found = try? await nav.searchSongs(q, count: 8), !Task.isCancelled else { return }
+        let q = LibrarySearch.fold(trimmed)
+        let found = (try? await session?.navidrome?.searchSongs(q, count: 8)) ?? []
+        guard !Task.isCancelled else { return }
         let rows = found.enumerated().map { LibraryModel.row($0.element, id: 2_000_000 + $0.offset) }
-        onUpdate(PaletteRemoteHits(songs: rows))
+        onUpdate(PaletteRemoteHits(owned: LibrarySearchResults(songs: rows), isComplete: true))
     }
 
     /// Asks the Librarian for music beyond the library matching `query`, after a pause longer than the song search's, because the

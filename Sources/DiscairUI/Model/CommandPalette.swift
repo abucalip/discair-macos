@@ -191,7 +191,7 @@ enum PaletteCatalog {
 
     /// With no query: screens and playback. With one: the best matches, grouped as artists, albums, songs, then pages and
     /// settings (playback commands count with pages), then what the Librarian found beyond the library.
-    static func results(query: String, playing: Bool, albums: [AlbumItem], artists: [ArtistItem], songs rows: [SongRow] = [], catalog: CatalogHits = CatalogHits(), limit: Int = 9) -> [PaletteCommand] {
+    static func results(query: String, playing: Bool, albums: [AlbumItem], artists: [ArtistItem], songs rows: [SongRow] = [], catalog: CatalogHits = CatalogHits(), server: LibrarySearchResults = LibrarySearchResults(), limit: Int = 9) -> [PaletteCommand] {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         let fixed = fixed(playing: playing)
         if trimmed.isEmpty { return Array(fixed.prefix(limit)) }
@@ -202,21 +202,27 @@ enum PaletteCatalog {
         var scored: [(Int, Int, PaletteCommand)] = []
         var order = 0
         var seenAlbums = Set<String>()
+        var seenAlbumIDs = Set<String>()
+        var seenArtistIDs = Set<String>()
+        var seenSongIDs = Set<String>()
         var known = Set<String>()
         known.reserveCapacity(artists.count + albums.count)
 
-        for a in albums {
+        for (index, a) in (server.albums + albums).enumerated() {
             if Task.isCancelled { return [] }
             let artistFold = fold(a.artist)
             let titleFold = fold(a.title)
             let key = "\(artistFold)|\(titleFold)"
             known.insert(key)
-            guard seenAlbums.insert("\(a.artist.lowercased())|\(a.title.lowercased())").inserted else { continue }
+            let fromServer = index < server.albums.count
+            if let id = a.remoteID, !seenAlbumIDs.insert(id).inserted { continue }
+            let newName = seenAlbums.insert("\(a.artist.lowercased())|\(a.title.lowercased())").inserted
+            guard fromServer || newName else { continue }
             let foldedText = titleFold.isEmpty ? artistFold : (artistFold.isEmpty ? titleFold : "\(titleFold) \(artistFold)")
-            let s = score(foldedTitle: foldedText, fullQuery: foldedQuery, words: queryWords)
+            let s = fromServer ? Int.max - index : score(foldedTitle: foldedText, fullQuery: foldedQuery, words: queryWords)
             if s > 0 {
                 let cmd = PaletteCommand(
-                    id: "open-album-\(a.id)-\(a.title)", title: "Open \(a.title) · \(a.artist)", hint: "Album", kind: .album, action: .openAlbum(a),
+                    id: "open-album-\(a.remoteID ?? "\(a.id)-\(a.title)")", title: "Open \(a.title) · \(a.artist)", hint: "Album", kind: .album, action: .openAlbum(a),
                     name: a.title, detail: [a.artist, a.year > 0 ? String(a.year) : ""].filter { !$0.isEmpty }.joined(separator: " · "), album: a,
                     secondary: a.owned ? .play(a) : .get(a), secondaryLabel: a.owned ? "Play" : "Get",
                     searchText: "\(a.title) \(a.artist)", notInLibrary: !a.owned)
@@ -224,24 +230,25 @@ enum PaletteCatalog {
             }
             order += 1
         }
-        for a in artists {
+        for (index, a) in (server.artists + artists).enumerated() {
             if Task.isCancelled { return [] }
             let nameFold = fold(a.name)
             known.insert(nameFold)
-            let s = score(foldedTitle: nameFold, fullQuery: foldedQuery, words: queryWords)
+            if let id = a.remoteID, !seenArtistIDs.insert(id).inserted { continue }
+            let s = index < server.artists.count ? Int.max - index : score(foldedTitle: nameFold, fullQuery: foldedQuery, words: queryWords)
             if s > 0 {
                 let cmd = PaletteCommand(
-                    id: "artist-\(a.id)-\(a.name)", title: "Open \(a.name)", hint: "Artist", kind: .artist, action: .openArtist(a),
+                    id: "artist-\(a.remoteID ?? "\(a.id)-\(a.name)")", title: "Open \(a.name)", hint: "Artist", kind: .artist, action: .openArtist(a),
                     name: a.name, detail: a.albumCount == 1 ? "1 album" : "\(a.albumCount) albums", artist: a, searchText: a.name)
                 scored.append((s, order, cmd))
             }
             order += 1
         }
-        for row in rows {
+        for (index, row) in (server.songs + rows).enumerated() {
             if Task.isCancelled { return [] }
-            guard let id = row.remoteID else { continue }
+            guard let id = row.remoteID, seenSongIDs.insert(id).inserted else { continue }
             let searchText = "\(row.title) \(row.artist) \(row.albumItem.title)"
-            let s = score(foldedTitle: fold(searchText), fullQuery: foldedQuery, words: queryWords)
+            let s = index < server.songs.count ? Int.max - index : score(foldedTitle: fold(searchText), fullQuery: foldedQuery, words: queryWords)
             if s > 0 {
                 let cmd = PaletteCommand(
                     id: "song-\(id)", title: "Open \(row.title) · \(row.artist)", hint: "Song", kind: .song, action: .openSong(row),
@@ -273,11 +280,12 @@ enum PaletteCatalog {
 }
 
 struct PaletteRemoteHits: Equatable, Sendable {
-    var songs: [SongRow] = []
+    var owned = LibrarySearchResults()
     var catalog = CatalogHits()
     var status: String?
     var error: String?
     var indexUnavailable: String?
+    var isComplete = false
 }
 
 struct PaletteSearchRequest: Equatable, Sendable {
@@ -285,13 +293,18 @@ struct PaletteSearchRequest: Equatable, Sendable {
     let playing: Bool
     var library = SearchLibrarySnapshot()
     var missing: [AlbumItem] = []
-    var songs: [SongRow] = []
+    var server = LibrarySearchResults()
     var catalog = CatalogHits()
+    var waitingForRemote = false
 
     func results() async -> [PaletteCommand] {
         await LibrarySearch.inBackground {
-            PaletteCatalog.results(query: query, playing: playing, albums: library.visibleAlbums(including: missing),
-                                   artists: library.artists, songs: songs, catalog: catalog)
+            var visibleServer = server
+            visibleServer.albums = server.albums.filter {
+                !library.dismissed.contains(AcquisitionModel.key($0)) && !library.dismissedArtists.contains($0.artist.lowercased())
+            }
+            return PaletteCatalog.results(query: query, playing: playing, albums: library.visibleAlbums(including: missing),
+                                   artists: library.artists, catalog: catalog, server: visibleServer)
         }
     }
 }
