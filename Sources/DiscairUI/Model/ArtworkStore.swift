@@ -113,18 +113,18 @@ public final class ArtworkStore {
     func ownedArtistPortrait(id: String) async -> NSImage? {
         await browseImage(key: "portrait|\(id)|\(generation)") { librarian in
             let data = try await librarian.ownedArtistPortrait(id: id)
-            guard let thumbnail = await Self.artistThumbnail(data) else { return nil }
+            guard let thumbnail = await Self.thumbnail(data, maxPixelSize: 224) else { return nil }
             return NSImage(cgImage: thumbnail, size: .zero)
         }
     }
 
     @concurrent
-    private static func artistThumbnail(_ data: Data) async -> CGImage? {
+    static func thumbnail(_ data: Data, maxPixelSize: Int) async -> CGImage? {
         guard !Task.isCancelled, let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         return CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 224,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
             kCGImageSourceShouldCacheImmediately: true,
         ] as CFDictionary)
     }

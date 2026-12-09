@@ -32,7 +32,16 @@ public final class StationLogoStore {
     @ObservationIgnored var now: () -> Date = { .now }
     static let retryAfter: TimeInterval = 300
 
-    public init(media: MediaCache? = nil) { self.media = media }
+    public init(media: MediaCache? = nil) {
+        self.media = media
+        cache.countLimit = 128
+        cache.totalCostLimit = 24 * 1024 * 1024
+    }
+
+    private func cacheLogo(_ image: NSImage, data: Data, key: String) {
+        let pixels = image.representations.map { max(0, $0.pixelsWide) * max(0, $0.pixelsHigh) }.max() ?? 0
+        cache.setObject(image, forKey: key as NSString, cost: max(data.count, pixels * 4))
+    }
 
     public func configure(source: (any StationLogoSource)?) {
         self.source = source
@@ -83,7 +92,7 @@ public final class StationLogoStore {
         let key = Self.key(station, size)
         if let hit = cache.object(forKey: key as NSString) { return hit }
         if let data = await readDiskData(key: key), let image = NSImage(data: data) {
-            cache.setObject(image, forKey: key as NSString, cost: data.count); return image
+            cacheLogo(image, data: data, key: key); return image
         }
         if let at = failed[key] {
             if now().timeIntervalSince(at) < Self.retryAfter { return nil }
@@ -113,15 +122,24 @@ public final class StationLogoStore {
         if let hit = cache.object(forKey: key as NSString) { return hit }
         if failed[key] != nil { return nil }
         guard let source else { return nil }
-        guard let got = try? await source.radioCover(path: path), let image = NSImage(data: got.data) else { failed[key] = now(); return nil }
-        cache.setObject(image, forKey: key as NSString, cost: got.data.count)
+        let connection = generation
+        guard let got = try? await source.radioCover(path: path),
+              let thumbnail = await ArtworkStore.thumbnail(got.data, maxPixelSize: 512) else {
+            if generation == connection && !Task.isCancelled { failed[key] = now() }
+            return nil
+        }
+        guard generation == connection, !Task.isCancelled else { return nil }
+        let bitmap = NSBitmapImageRep(cgImage: thumbnail)
+        let image = NSImage(size: bitmap.size)
+        image.addRepresentation(bitmap)
+        cache.setObject(image, forKey: key as NSString, cost: bitmap.bytesPerRow * bitmap.pixelsHigh)
         return image
     }
 
     private func markFailed(_ key: String) { failed[key] = now() }
 
     private func keep(_ image: NSImage, data: Data, key: String) async {
-        cache.setObject(image, forKey: key as NSString, cost: data.count)
+        cacheLogo(image, data: data, key: key)
         guard let media else { return }
         await Task.detached(priority: .utility) { media.store(data: data, key: key, ext: "img") }.value
     }

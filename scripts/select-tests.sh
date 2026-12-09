@@ -29,7 +29,7 @@ while IFS= read -r f; do
       add Librarian UI ArtistsTab ;;
     Sources/DiscairLibrarian/GenrePage.swift|Tests/DiscairLibrarianTests/LibrarianClientGenreTests.swift|Tests/DiscairLibrarianTests/Fixtures/genre_page.json|Sources/DiscairUI/Model/GenreModel.swift|Sources/DiscairUI/Model/GenreListRules.swift|Tests/DiscairUITests/GenreModelTests.swift|Tests/DiscairUITests/GenreListRulesTests.swift)
       add Genre ;;
-    Sources/DiscairLibrarian/Artwork.swift|Sources/DiscairUI/Model/ArtworkStore.swift|Tests/DiscairUITests/LibraryModelTests.swift)
+    Sources/DiscairLibrarian/Artwork.swift|Sources/DiscairUI/Model/ArtworkStore.swift|Sources/DiscairUI/Model/StationLogoStore.swift|Tests/DiscairUITests/StationLogoStoreTests.swift|Tests/DiscairUITests/LibraryModelTests.swift)
       add Artwork ;;
     Sources/DiscairLibrarian/*)  add Librarian UI ;;
     Sources/DiscairAudio/*)      add Audio UI ;;
@@ -132,7 +132,7 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
     *" Player "*) regex="$regex${regex:+|}PlayerModelTests|GrowingFailureTests|WaveformPlaybackTests|PlaylistInboxPlaybackTests|LiveSessionTests|ReconnectModelTests" ;;
   esac
   case "$picked" in
-    *" Artwork "*) regex="$regex${regex:+|}ArtworkStoreTests|LibraryModelTests|CupertinoGenresTabTests|LibraryMigrationClientTests|CacheModelTests|ArtworkBackdropTests|NowPlayingArtworkUITests|PlayerBarRefinementTests" ;;
+    *" Artwork "*) regex="$regex${regex:+|}StationLogoStoreTests|D58RadioStationLogoTests|RadioLiveUITests|ArtworkStoreTests|LibraryModelTests|CupertinoGenresTabTests|LibraryMigrationClientTests|CacheModelTests|ArtworkBackdropTests|NowPlayingArtworkUITests|PlayerBarRefinementTests" ;;
   esac
   case "$picked" in
     *" GenresTab "*) regex="$regex${regex:+|}CupertinoGenresTabTests|LibraryBrowseTests" ;;
