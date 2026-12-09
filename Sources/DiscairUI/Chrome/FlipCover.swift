@@ -173,8 +173,8 @@ struct FlipCover<Front: View>: View {
         let faces = found.coverBackFaces
         backs = faces
         spine = found.slotImage("Spine")
-        // Warm the display size so the first flip shows the image, not an empty card.
-        for picture in faces { _ = await store.albumImage(picture, size: .display) }
+        // Warm only the first back face so the first flip is instant without eagerly downloading every extra face.
+        if let first = faces.first { _ = await store.albumImage(first, size: .display) }
     }
 }
 

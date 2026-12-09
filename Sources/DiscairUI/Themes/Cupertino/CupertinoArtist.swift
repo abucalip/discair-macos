@@ -164,11 +164,12 @@ struct CupertinoArtistBanner: View {
             }
             LinearGradient(colors: [CU.shadowInk.opacity(0.0), CU.shadowInk.opacity(0.4)], startPoint: .top, endPoint: .bottom)
             }
-            .frame(height: CupertinoArtistLayout.height(progress: p)).clipped()
+            .frame(height: CupertinoArtistLayout.bannerHeight)
             .frame(maxWidth: .infinity, alignment: .top)
+            .frame(height: CupertinoArtistLayout.height(progress: p), alignment: .top)
+            .clipped()
             .heroBottomFade(progress: p)
             .allowsHitTesting(false)
-            .frame(height: CupertinoArtistLayout.height(progress: p), alignment: .top)
 
             if p > 0.5 {
                 CupertinoCompactHero(backTitle: AppState.title(of: state.artistBack), title: state.selectedArtist.name,

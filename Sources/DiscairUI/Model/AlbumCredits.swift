@@ -192,6 +192,7 @@ public final class AlbumCreditsModel {
     public private(set) var loading = false
     public private(set) var truncated = false
     @ObservationIgnored private var loadedFor: String?
+    @ObservationIgnored private var loadedWithNavID: String?
 
     public var hasDetails: Bool { !recordingPlaces.isEmpty || !labels.isEmpty || !editions.isEmpty }
 
@@ -199,7 +200,7 @@ public final class AlbumCreditsModel {
 
     public func forget() {
         groups = []; recordingPlaces = []; labels = []; editions = []
-        coverage = nil; notLoaded = []; truncated = false; loadedFor = nil; loading = false
+        coverage = nil; notLoaded = []; truncated = false; loadedFor = nil; loadedWithNavID = nil; loading = false
     }
 
     public func load(navidromeID: String? = nil, rgid: String? = nil, librarian: LibrarianClient?) async {
@@ -208,17 +209,21 @@ public final class AlbumCreditsModel {
         let key = [navID, groupID].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "|")
         guard !key.isEmpty, let librarian else { return }
         if loadedFor == key { return }
+        if let navID, !navID.isEmpty, loadedWithNavID == navID { return }
         loading = true
         defer { loading = false }
         var page: KnowledgeAlbum?
+        var resolvedByNavID = false
         if let navID, !navID.isEmpty {
             page = try? await librarian.knowledgeAlbum(navidromeID: navID)
+            resolvedByNavID = page != nil
         }
         if page == nil, let groupID, !groupID.isEmpty {
             page = try? await librarian.knowledgeAlbum(mbid: groupID, type: "release_group")
         }
         guard !Task.isCancelled else { return }
         loadedFor = key
+        loadedWithNavID = resolvedByNavID ? navID : nil
         groups = ExtendedCredits.groups(page?.people ?? [])
         recordingPlaces = ExtendedCredits.recordingPlaces(page?.recordingPlaces ?? [])
         labels = ExtendedCredits.labels(page?.labels ?? [], editions: page?.editions ?? [])

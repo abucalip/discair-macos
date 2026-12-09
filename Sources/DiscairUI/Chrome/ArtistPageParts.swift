@@ -138,6 +138,18 @@ struct JustifiedText: NSViewRepresentable {
     var lineLimit = 0
     var alignment: NSTextAlignment = .justified
 
+    final class Coordinator {
+        struct Key: Equatable {
+            let text: String
+            let size: CGFloat
+            let lineLimit: Int
+            let alignment: NSTextAlignment
+        }
+        var lastApplied: Key?
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeNSView(context: Context) -> NSTextField {
         let f = NSTextField(wrappingLabelWithString: "")
         f.isSelectable = true
@@ -148,6 +160,9 @@ struct JustifiedText: NSViewRepresentable {
     }
 
     func updateNSView(_ f: NSTextField, context: Context) {
+        let key = Coordinator.Key(text: text, size: size, lineLimit: lineLimit, alignment: alignment)
+        guard context.coordinator.lastApplied != key else { return }
+        context.coordinator.lastApplied = key
         apply(to: f)
     }
 

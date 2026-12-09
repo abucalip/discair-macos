@@ -31,6 +31,8 @@ public final class ArtworkStore {
     public func resetAll() {
         cache.removeAllObjects(); albumCache.removeAllObjects()
         indexes.removeAll(); releaseGroups.removeAll(); failed.removeAll(); lastPDF = nil
+        for load in indexLoads.values { load.task.cancel() }
+        indexLoads.removeAll()
         generation += 1
     }
     /// Counts connections made. A cover asked for before the connection existed (a restored queue at launch) got nothing and is
@@ -46,6 +48,7 @@ public final class ArtworkStore {
         let c = NSCache<NSString, NSImage>(); c.countLimit = 120; c.totalCostLimit = 96 * 1024 * 1024; return c
     }()
     @ObservationIgnored private var imageLoads: [String: AlbumLoad] = [:]
+    @ObservationIgnored private var indexLoads: [String: IndexLoad] = [:]
     @ObservationIgnored private var indexes: [String: ArtworkIndex] = [:]
     /// The owner's cover picks (docs/archive/completed/artwork.md, idea 7), library album id to artwork image id. Views read it, so a new pick redraws.
     public private(set) var choices: [String: Int] = [:]
@@ -58,10 +61,20 @@ public final class ArtworkStore {
         init(task: Task<NSImage?, Never>) { self.task = task }
     }
 
+    private final class IndexLoad: @unchecked Sendable {
+        let task: Task<ArtworkIndexResult, Never>
+        var waiters: Set<UUID> = []
+        init(task: Task<ArtworkIndexResult, Never>) { self.task = task }
+    }
+
+    static let artistPhotoMaxPixels = 512
+    static let cacheMemoryLimit = 128 * 1024 * 1024
+
     public init(transport: any HTTPTransport = URLSessionTransport(keepCookies: false), media: MediaCache? = nil) {
         self.transport = transport
         self.media = media
         cache.countLimit = 400
+        cache.totalCostLimit = Self.cacheMemoryLimit
     }
 
     /// The Librarian finds covers for albums the library does not hold (recommendations, New, missing albums).
@@ -70,6 +83,8 @@ public final class ArtworkStore {
         self.librarian = librarian
         albumCache.removeAllObjects()
         indexes.removeAll()
+        for load in indexLoads.values { load.task.cancel() }
+        indexLoads.removeAll()
         releaseGroups.removeAll()
         for k in failed.keys where k.hasPrefix("lookup|") || k.hasPrefix("owned|") || k.hasPrefix("portrait|") { failed[k] = nil }
         choices = [:]
@@ -104,42 +119,91 @@ public final class ArtworkStore {
     /// small one. nil when the server has nothing better (404) or cannot be reached.
     public func ownedCover(albumID: String, px: Int, size: OwnedArtworkSize? = nil) async -> NSImage? {
         let key = ownedCoverKey(albumID, px: px, size: size)
+        let maxPixels = Self.coverMaxPixels(for: px)
         return await browseImage(key: key) { librarian in
             let got = try await librarian.ownedCover(albumID: albumID, px: px, size: size)
-            return got.isPDF ? nil : NSImage(data: got.data)
+            guard !got.isPDF else { return nil }
+            return await Self.makeImage(from: got.data, maxPixelSize: maxPixels)
         }
     }
 
     func ownedArtistPortrait(id: String) async -> NSImage? {
         await browseImage(key: "portrait|\(id)|\(generation)") { librarian in
             let data = try await librarian.ownedArtistPortrait(id: id)
-            guard let thumbnail = await Self.thumbnail(data, maxPixelSize: 224) else { return nil }
-            return NSImage(cgImage: thumbnail, size: .zero)
+            return await Self.makeImage(from: data, maxPixelSize: 224)
         }
     }
 
     @concurrent
     static func thumbnail(_ data: Data, maxPixelSize: Int) async -> CGImage? {
-        guard !Task.isCancelled, let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+        await decodeImage(data, maxPixelSize: maxPixelSize)
+    }
+
+    @concurrent
+    static func decodeImage(_ data: Data, maxPixelSize: Int?) async -> CGImage? {
+        guard !Task.isCancelled, !data.isEmpty,
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        if let maxPixelSize, maxPixelSize > 0 {
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+                kCGImageSourceShouldCacheImmediately: true,
+            ] as CFDictionary)
+        }
+        return CGImageSourceCreateImageAtIndex(source, 0, [
             kCGImageSourceShouldCacheImmediately: true,
         ] as CFDictionary)
     }
 
-    private func browseImage(key: String, fetch: @escaping (LibrarianClient) async throws -> NSImage?) async -> NSImage? {
+    static func coverMaxPixels(for px: Int) -> Int? {
+        px > 0 ? max(px * 2, 600) : nil
+    }
+
+    static func albumImageMaxPixels(for size: ArtworkSize) -> Int? {
+        switch size {
+        case .thumb: 320
+        case .display: 1200
+        case .full: nil
+        }
+    }
+
+    static func imageCost(_ image: NSImage) -> Int {
+        if let rep = image.representations.first, rep.pixelsWide > 0, rep.pixelsHigh > 0 {
+            return rep.pixelsWide * rep.pixelsHigh * 4
+        }
+        return max(Int(image.size.width * image.size.height) * 4, 1)
+    }
+
+    static func makeImage(from cg: CGImage) -> NSImage {
+        let rep = NSBitmapImageRep(cgImage: cg)
+        rep.size = NSSize(width: cg.width, height: cg.height)
+        let image = NSImage(size: rep.size)
+        image.addRepresentation(rep)
+        return image
+    }
+
+    private static func makeImage(from data: Data, maxPixelSize: Int?) async -> (image: NSImage, cost: Int)? {
+        if let cg = await decodeImage(data, maxPixelSize: maxPixelSize) {
+            guard !Task.isCancelled else { return nil }
+            let image = makeImage(from: cg)
+            return (image, max(cg.bytesPerRow * cg.height, 1))
+        }
+        guard !Task.isCancelled, let fallback = NSImage(data: data) else { return nil }
+        return (fallback, imageCost(fallback))
+    }
+
+    private func browseImage(key: String, fetch: @escaping (LibrarianClient) async throws -> (image: NSImage, cost: Int)?) async -> NSImage? {
         if let hit = cache.object(forKey: key as NSString) { return hit }
         guard !isBlocked(key), let librarian else { return nil }
         let connection = generation
         return await sharedImageLoad(key: "\(key)|\(connection)") { [weak self] in
             do {
-                let image = try await fetch(librarian)
+                let decoded = try await fetch(librarian)
                 guard let self, self.generation == connection, !Task.isCancelled else { return nil }
-                guard let image else { self.block(key); return nil }
-                self.cache.setObject(image, forKey: key as NSString)
-                return image
+                guard let decoded else { self.block(key); return nil }
+                self.cache.setObject(decoded.image, forKey: key as NSString, cost: decoded.cost)
+                return decoded.image
             } catch DiscairError.server(let status, _) where status == 404 {
                 if let self, self.generation == connection, !Task.isCancelled { self.block(key) }
                 return nil
@@ -258,13 +322,15 @@ public final class ArtworkStore {
         let key = Self.lookupCacheKey(artist: artist, album: album, rgid: rgid)
         if let hit = cache.object(forKey: key as NSString) { return hit }
         let connection = generation
+        let maxPixels = Self.coverMaxPixels(for: px)
         return await sharedImageLoad(key: "\(key)|\(connection)") { [self] in
             let diskKey = "cover2|\(key)"
             let cached = await readDiskData(key: diskKey, ext: "img")
             guard generation == connection, !Task.isCancelled else { return nil }
-            if let cached, let image = NSImage(data: cached) {
-                cache.setObject(image, forKey: key as NSString)
-                return image
+            if let cached, let decoded = await Self.makeImage(from: cached, maxPixelSize: maxPixels) {
+                guard generation == connection, !Task.isCancelled else { return nil }
+                cache.setObject(decoded.image, forKey: key as NSString, cost: decoded.cost)
+                return decoded.image
             }
             guard !isBlocked(key), let librarian else { return nil }
             let delays: [Duration] = [.milliseconds(1500), .seconds(3)]
@@ -272,11 +338,11 @@ public final class ArtworkStore {
                 guard let lookup = try? await librarian.artworkLookup(artist: artist, album: album, rgid: cleanRGID),
                       generation == connection, !Task.isCancelled else { return nil }
                 if let url = lookup.url {
-                    guard let (data, image) = await fetchRemoteImage(url),
+                    guard let (data, decoded) = await fetchRemoteImage(url, maxPixelSize: maxPixels),
                           generation == connection, !Task.isCancelled else { return nil }
-                    cache.setObject(image, forKey: key as NSString)
+                    cache.setObject(decoded.image, forKey: key as NSString, cost: decoded.cost)
                     await writeDiskData(data, key: diskKey, ext: "img")
-                    return image
+                    return decoded.image
                 }
                 if !lookup.retryable { block(key); return nil }
                 guard attempt < delays.count else { return nil }
@@ -291,18 +357,20 @@ public final class ArtworkStore {
         guard url.scheme == "https", url.host == "coverartarchive.org" else { return nil }
         let key = "cover-color|\(url.absoluteString)" as NSString
         if let hit = cache.object(forKey: key) { return hit }
-        guard let (_, image) = await fetchRemoteImage(url) else { return nil }
-        cache.setObject(image, forKey: key)
-        return image
+        guard let (_, decoded) = await fetchRemoteImage(url, maxPixelSize: 300) else { return nil }
+        cache.setObject(decoded.image, forKey: key, cost: decoded.cost)
+        return decoded.image
     }
 
-    private func fetchRemoteImage(_ initialURL: URL) async -> (Data, NSImage)? {
+    private func fetchRemoteImage(_ initialURL: URL, maxPixelSize: Int?) async -> (Data, (image: NSImage, cost: Int))? {
         var current = initialURL
         for _ in 0..<5 {
             var request = URLRequest(url: current)
             request.setValue("image/*", forHTTPHeaderField: "Accept")
             guard let (data, http) = try? await transport.send(request) else { return nil }
-            if http.statusCode == 200, let image = NSImage(data: data) { return (data, image) }
+            if http.statusCode == 200, let decoded = await Self.makeImage(from: data, maxPixelSize: maxPixelSize) {
+                return (data, decoded)
+            }
             if [301, 302, 303, 307, 308].contains(http.statusCode),
                let loc = http.value(forHTTPHeaderField: "Location"),
                let next = URL(string: loc, relativeTo: current)?.absoluteURL,
@@ -326,34 +394,48 @@ public final class ArtworkStore {
     public func image(artistName: String, url: URL?) async -> NSImage? {
         let key = "artist|\(artistName.lowercased())"
         if let hit = cache.object(forKey: key as NSString) { return hit }
-        let diskKey = "cover2|\(key)"
-        if let data = await readDiskData(key: diskKey, ext: "img"), let image = NSImage(data: data) {
-            cache.setObject(image, forKey: key as NSString); return image
-        }
-        guard !isBlocked(key) else { return nil }
-        var source = url
-        if source == nil, let librarian { source = try? await librarian.artistImageURL(name: artistName) }
-        guard let source else { block(key); return nil }
-        let data: Data
-        if let portraitID = Self.ownedArtistPortraitID(source) {
-            guard let librarian, let bytes = try? await librarian.ownedArtistPortrait(id: portraitID) else {
-                block(key); return nil
+        let connection = generation
+        let version = artistPhotoVersion
+        return await sharedImageLoad(key: "artist-load|\(key)|\(connection)|\(version)") { [self] in
+            if let hit = cache.object(forKey: key as NSString) { return hit }
+            let diskKey = "cover2|\(key)"
+            if let data = await readDiskData(key: diskKey, ext: "img"),
+               let decoded = await Self.makeImage(from: data, maxPixelSize: Self.artistPhotoMaxPixels) {
+                guard generation == connection, artistPhotoVersion == version, !Task.isCancelled else { return nil }
+                cache.setObject(decoded.image, forKey: key as NSString, cost: decoded.cost)
+                return decoded.image
             }
-            data = bytes
-        } else {
-            var request = URLRequest(url: source)
-            request.setValue("image/*", forHTTPHeaderField: "Accept")
-            guard let (bytes, http) = try? await transport.send(request), http.statusCode == 200 else {
-                block(key); return nil
+            guard generation == connection, artistPhotoVersion == version, !Task.isCancelled else { return nil }
+            guard !isBlocked(key) else { return nil }
+            var source = url
+            if source == nil, let librarian { source = try? await librarian.artistImageURL(name: artistName) }
+            guard generation == connection, artistPhotoVersion == version, !Task.isCancelled else { return nil }
+            guard let source else { block(key); return nil }
+            let data: Data
+            if let portraitID = Self.ownedArtistPortraitID(source) {
+                guard let librarian, let bytes = try? await librarian.ownedArtistPortrait(id: portraitID) else {
+                    if generation == connection, artistPhotoVersion == version, !Task.isCancelled { block(key) }
+                    return nil
+                }
+                data = bytes
+            } else {
+                var request = URLRequest(url: source)
+                request.setValue("image/*", forHTTPHeaderField: "Accept")
+                guard let (bytes, http) = try? await transport.send(request), http.statusCode == 200 else {
+                    if generation == connection, artistPhotoVersion == version, !Task.isCancelled { block(key) }
+                    return nil
+                }
+                data = bytes
             }
-            data = bytes
+            guard let decoded = await Self.makeImage(from: data, maxPixelSize: Self.artistPhotoMaxPixels) else {
+                if generation == connection, artistPhotoVersion == version, !Task.isCancelled { block(key) }
+                return nil
+            }
+            guard generation == connection, artistPhotoVersion == version, !Task.isCancelled else { return nil }
+            cache.setObject(decoded.image, forKey: key as NSString, cost: decoded.cost)
+            await writeDiskData(data, key: diskKey, ext: "img")
+            return decoded.image
         }
-        guard let image = NSImage(data: data) else {
-            block(key); return nil
-        }
-        cache.setObject(image, forKey: key as NSString)
-        await writeDiskData(data, key: diskKey, ext: "img")
-        return image
     }
 
     /// Bumped when the owner changes an artist photo so views reload the image.
@@ -398,14 +480,44 @@ public final class ArtworkStore {
     // MARK: Album images (artwork index)
 
     /// An album's images by MusicBrainz release group. Asks again while the server builds the index (`not_loaded`); a failure or
-    /// a build that does not finish is `unavailable`, never `empty`. A built index is kept for the session. Nothing is shown
-    /// for `empty` or `unavailable`: the caller draws nothing extra.
+    /// a build that does not finish is `unavailable`, never `empty`. A built index is kept for the session, and concurrent
+    /// callers for the same release group share one in-flight request.
     public func artworkIndex(rgid: String, release: String?) async -> ArtworkIndexResult {
         if let hit = indexes[rgid] { return .ready(hit) }
-        guard let librarian else { return .unavailable }
-        let result = await ArtworkIndexResult.load { try await librarian.artworkIndex(rgid: rgid, release: release) }
-        if case .ready(let index) = result { indexes[rgid] = index }
-        return result
+        guard !Task.isCancelled, let librarian else { return .unavailable }
+        let connection = generation
+        let loadKey = "\(rgid)|\(release ?? "")|\(connection)"
+        let load: IndexLoad
+        if let running = indexLoads[loadKey], !running.task.isCancelled {
+            load = running
+        } else {
+            let task = Task<ArtworkIndexResult, Never> { [weak self] in
+                let result = await ArtworkIndexResult.load { try await librarian.artworkIndex(rgid: rgid, release: release) }
+                if let self, self.generation == connection, !Task.isCancelled, case .ready(let index) = result {
+                    self.indexes[rgid] = index
+                }
+                return result
+            }
+            load = IndexLoad(task: task)
+            indexLoads[loadKey] = load
+        }
+        let result = await awaitIndex(load)
+        if load.waiters.isEmpty, indexLoads[loadKey] === load { indexLoads[loadKey] = nil }
+        return connection == generation ? result : .unavailable
+    }
+
+    private func awaitIndex(_ load: IndexLoad) async -> ArtworkIndexResult {
+        let waiter = UUID()
+        load.waiters.insert(waiter)
+        defer { load.waiters.remove(waiter) }
+        let value = await withTaskCancellationHandler {
+            await load.task.value
+        } onCancel: {
+            Task { @MainActor in
+                if load.waiters.remove(waiter) != nil, load.waiters.isEmpty { load.task.cancel() }
+            }
+        }
+        return Task.isCancelled ? .unavailable : value
     }
 
     /// The artist collage (docs/archive/completed/artwork.md, idea 8): the session and band pictures of up to `collageAlbumLimit` of the artist's albums.
@@ -471,9 +583,11 @@ public final class ArtworkStore {
         if image.isPDF && size == .full { return nil }
         let key = "album|\(image.imageID)|\(size.rawValue)"
         if let hit = albumCache.object(forKey: key as NSString) { return hit }
+        let maxPixels = Self.albumImageMaxPixels(for: size)
         let diskKey = "cover2|\(key)"
-        if let data = await readDiskData(key: diskKey, ext: "img"), let decoded = NSImage(data: data) {
-            albumCache.setObject(decoded, forKey: key as NSString, cost: data.count); return decoded
+        if let data = await readDiskData(key: diskKey, ext: "img"),
+           let decoded = await Self.makeImage(from: data, maxPixelSize: maxPixels) {
+            albumCache.setObject(decoded.image, forKey: key as NSString, cost: decoded.cost); return decoded.image
         }
         guard !isBlocked(key), let librarian else { return nil }
         let load: AlbumLoad
@@ -481,9 +595,11 @@ public final class ArtworkStore {
             let task = Task<NSImage?, Never> { [weak self] in
                 do {
                     let got = try await librarian.artworkImage(id: image.imageID, size: size)
-                    guard !got.isPDF, let decoded = NSImage(data: got.data) else { self?.markFailed(key); return nil }
-                    await self?.keep(decoded, data: got.data, key: key, diskKey: diskKey)
-                    return decoded
+                    guard !got.isPDF, let decoded = await Self.makeImage(from: got.data, maxPixelSize: maxPixels) else {
+                        self?.markFailed(key); return nil
+                    }
+                    await self?.keep(decoded.image, cost: decoded.cost, data: got.data, key: key, diskKey: diskKey)
+                    return decoded.image
                 } catch DiscairError.server(let status, _) where status == 404 {
                     self?.markFailed(key); return nil
                 } catch {
@@ -526,8 +642,8 @@ public final class ArtworkStore {
     @ObservationIgnored private var lastPDF: (id: Int, data: Data)?
 
     private func markFailed(_ key: String) { block(key) }
-    private func keep(_ image: NSImage, data: Data, key: String, diskKey: String) async {
-        albumCache.setObject(image, forKey: key as NSString, cost: data.count)
+    private func keep(_ image: NSImage, cost: Int, data: Data, key: String, diskKey: String) async {
+        albumCache.setObject(image, forKey: key as NSString, cost: cost)
         await writeDiskData(data, key: diskKey, ext: "img")
     }
 
@@ -536,6 +652,8 @@ public final class ArtworkStore {
         cache.removeAllObjects()
         albumCache.removeAllObjects()
         indexes.removeAll()
+        for load in indexLoads.values { load.task.cancel() }
+        indexLoads.removeAll()
         failed.removeAll()
         generation += 1
     }
@@ -544,13 +662,15 @@ public final class ArtworkStore {
         let key = "\(coverArt)@\(px)"
         if let hit = cache.object(forKey: key as NSString) { return hit }
         let connection = generation
+        let maxPixels = Self.coverMaxPixels(for: px)
         return await sharedImageLoad(key: "navidrome|\(key)|\(connection)") { [self] in
             let diskKey = "cover2|\(key)"
             let cachedData = await readDiskData(key: diskKey, ext: "img")
             guard generation == connection, !Task.isCancelled else { return nil }
-            if let cachedData, let image = NSImage(data: cachedData) {
-                cache.setObject(image, forKey: key as NSString)
-                return image
+            if let cachedData, let decoded = await Self.makeImage(from: cachedData, maxPixelSize: maxPixels) {
+                guard generation == connection, !Task.isCancelled else { return nil }
+                cache.setObject(decoded.image, forKey: key as NSString, cost: decoded.cost)
+                return decoded.image
             }
             guard !isBlocked(key), let builder,
                   let url = try? builder.coverArtURL(coverArtID: coverArt, size: px) else { return nil }
@@ -558,13 +678,15 @@ public final class ArtworkStore {
             request.setValue("image/*", forHTTPHeaderField: "Accept")
             let response = try? await transport.send(request)
             guard generation == connection, !Task.isCancelled else { return nil }
-            guard let (data, http) = response, http.statusCode == 200, let image = NSImage(data: data) else {
-                block(key)
+            guard let (data, http) = response, http.statusCode == 200,
+                  let decoded = await Self.makeImage(from: data, maxPixelSize: maxPixels) else {
+                if generation == connection, !Task.isCancelled { block(key) }
                 return nil
             }
-            cache.setObject(image, forKey: key as NSString)
+            guard generation == connection, !Task.isCancelled else { return nil }
+            cache.setObject(decoded.image, forKey: key as NSString, cost: decoded.cost)
             await writeDiskData(data, key: diskKey, ext: "img")
-            return image
+            return decoded.image
         }
     }
 }

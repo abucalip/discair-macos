@@ -848,7 +848,11 @@ public final class AppState {
 
     public func loadSelectedAlbum() async {
         let album = selectedAlbum
-        async let relatedLoad: Void = related.loadAlbum(album, librarian: session?.librarian) { [weak self] listed in
+        let navidrome = session?.navidrome
+        let librarian = session?.librarian
+        let libraryArtists = library.artists.map(\.name)
+        let initialRGID = album.releaseGroupMBID
+        async let relatedLoad: Void = related.loadAlbum(album, librarian: librarian) { [weak self] listed in
             guard let self,
                   self.selectedAlbum.remoteID == album.remoteID,
                   self.selectedAlbum.artist == album.artist,
@@ -859,10 +863,20 @@ public final class AppState {
                 self.library.mergeRelatedTracks(listed)
             }
         }
-        await library.loadTracks(for: album, navidrome: session?.navidrome, librarian: session?.librarian, related: related)
-        await relatedLoad
-        await spread.load(album: album, navidrome: session?.navidrome, librarian: session?.librarian, libraryArtists: library.artists.map(\.name), releaseGroupMBID: related.releaseGroupMBID)
-        await albumCredits.load(navidromeID: album.remoteID, rgid: related.releaseGroupMBID, librarian: session?.librarian)
+        async let tracksLoad: Void = library.loadTracks(for: album, navidrome: navidrome, librarian: librarian, related: related)
+        async let spreadLoad: Void = spread.load(album: album, navidrome: navidrome, librarian: librarian, libraryArtists: libraryArtists, releaseGroupMBID: initialRGID)
+        async let creditsLoad: Void = albumCredits.load(navidromeID: album.remoteID, rgid: initialRGID, librarian: librarian)
+        _ = await (tracksLoad, relatedLoad, spreadLoad, creditsLoad)
+        guard !Task.isCancelled,
+              selectedAlbum.remoteID == album.remoteID,
+              selectedAlbum.artist == album.artist,
+              selectedAlbum.title == album.title else { return }
+        let resolvedRGID = related.releaseGroupMBID
+        if resolvedRGID != initialRGID {
+            async let reviewRefresh: Void = spread.load(album: album, navidrome: navidrome, librarian: librarian, libraryArtists: libraryArtists, releaseGroupMBID: resolvedRGID)
+            async let creditsRefresh: Void = albumCredits.load(navidromeID: album.remoteID, rgid: resolvedRGID, librarian: librarian)
+            _ = await (reviewRefresh, creditsRefresh)
+        }
     }
 
     public func retrySpreadReviews() async { await spread.loadReviews(album: selectedAlbum, librarian: session?.librarian) }
@@ -1017,6 +1031,10 @@ public final class AppState {
 
     func open(artist: ArtistItem, owned: Bool?) {
         if screen != .artist { artistBack = Self.listScreen(screen) }
+        if artist.id != selectedArtist.id || artist.remoteID != selectedArtist.remoteID || artist.name != selectedArtist.name {
+            library.clearArtistAlbums()
+            related.clear()
+        }
         selectedArtist = artist
         selectedArtistOwnership = owned
         screen = .artist
@@ -1206,12 +1224,15 @@ public final class AppState {
         // A partly owned artist: the library's albums, then every album the Librarian lists that the library lacks
         // (picks by the artist included), each once, with essential albums placed first.
         let essentialKeys = related.essentialAlbumTitles
+        var seen = Set<String>()
+        seen.reserveCapacity(library.artistAlbums.count + related.artistAlbums.count)
         let owned = library.artistAlbums.map { album -> AlbumItem in
+            let key = Self.albumTitleKey(album.title)
+            seen.insert(key)
             var copy = album
-            copy.essential = essentialKeys.contains(Self.albumTitleKey(album.title))
+            copy.essential = essentialKeys.contains(key)
             return copy
         }
-        var seen = Set(owned.map { Self.albumTitleKey($0.title) })
         let lacking = related.artistAlbums.filter { seen.insert(Self.albumTitleKey($0.title)).inserted }
         let combined = owned + lacking
         guard !essentialKeys.isEmpty else { return combined }
@@ -1220,10 +1241,16 @@ public final class AppState {
     public var shownArtistOwnedCount: Int { library.isLive ? shownArtistAlbums.filter(\.owned).count : library.artistOwnedCount }
     public var shownArtistMissingCount: Int { library.isLive ? shownArtistAlbums.filter { !$0.owned }.count : library.artistMissingCount }
 
+    private static let trailingYearRegex = try! NSRegularExpression(pattern: #"\s*[\(\[]\s*(19|20)\d{2}\s*[\)\]]\s*$"#)
+
     /// Titles compared without case, punctuation or one trailing "(year)", as the server does.
     static func albumTitleKey(_ title: String) -> String {
         var t = title.lowercased()
-        if let r = t.range(of: #"\s*[\(\[]\s*(19|20)\d{2}\s*[\)\]]\s*$"#, options: .regularExpression) { t.removeSubrange(r) }
+        let fullRange = NSRange(t.startIndex..<t.endIndex, in: t)
+        if let match = trailingYearRegex.firstMatch(in: t, range: fullRange),
+           let range = Range(match.range, in: t) {
+            t.removeSubrange(range)
+        }
         return String(t.filter { $0.isLetter || $0.isNumber })
     }
 
