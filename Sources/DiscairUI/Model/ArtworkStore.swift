@@ -113,43 +113,54 @@ public final class ArtworkStore {
     func ownedArtistPortrait(id: String) async -> NSImage? {
         await browseImage(key: "portrait|\(id)|\(generation)") { librarian in
             let data = try await librarian.ownedArtistPortrait(id: id)
-            guard !Task.isCancelled, let source = CGImageSourceCreateWithData(data as CFData, nil),
-                  let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: 224,
-                  ] as CFDictionary) else { return nil }
+            guard let thumbnail = await Self.artistThumbnail(data) else { return nil }
             return NSImage(cgImage: thumbnail, size: .zero)
         }
+    }
+
+    @concurrent
+    private static func artistThumbnail(_ data: Data) async -> CGImage? {
+        guard !Task.isCancelled, let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 224,
+            kCGImageSourceShouldCacheImmediately: true,
+        ] as CFDictionary)
     }
 
     private func browseImage(key: String, fetch: @escaping (LibrarianClient) async throws -> NSImage?) async -> NSImage? {
         if let hit = cache.object(forKey: key as NSString) { return hit }
         guard !isBlocked(key), let librarian else { return nil }
         let connection = generation
-        let loadKey = "\(key)|\(connection)"
+        return await sharedImageLoad(key: "\(key)|\(connection)") { [weak self] in
+            do {
+                let image = try await fetch(librarian)
+                guard let self, self.generation == connection, !Task.isCancelled else { return nil }
+                guard let image else { self.block(key); return nil }
+                self.cache.setObject(image, forKey: key as NSString)
+                return image
+            } catch DiscairError.server(let status, _) where status == 404 {
+                if let self, self.generation == connection, !Task.isCancelled { self.block(key) }
+                return nil
+            } catch {
+                return nil
+            }
+        }
+    }
+
+    private func sharedImageLoad(key: String, fetch: @escaping @MainActor () async -> NSImage?) async -> NSImage? {
+        guard !Task.isCancelled else { return nil }
+        let connection = generation
         let load: AlbumLoad
-        if let running = imageLoads[loadKey], !running.task.isCancelled {
+        if let running = imageLoads[key], !running.task.isCancelled {
             load = running
         } else {
-            load = AlbumLoad(task: Task { [weak self] in
-                do {
-                    let image = try await fetch(librarian)
-                    guard let self, self.generation == connection, !Task.isCancelled else { return nil }
-                    guard let image else { self.block(key); return nil }
-                    self.cache.setObject(image, forKey: key as NSString)
-                    return image
-                } catch DiscairError.server(let status, _) where status == 404 {
-                    if let self, self.generation == connection, !Task.isCancelled { self.block(key) }
-                    return nil
-                } catch {
-                    return nil
-                }
-            })
-            imageLoads[loadKey] = load
+            load = AlbumLoad(task: Task { await fetch() })
+            imageLoads[key] = load
         }
         let result = await awaitImage(load)
-        if load.waiters.isEmpty, imageLoads[loadKey] === load { imageLoads[loadKey] = nil }
+        if load.waiters.isEmpty, imageLoads[key] === load { imageLoads[key] = nil }
         return connection == generation ? result : nil
     }
 
@@ -533,19 +544,29 @@ public final class ArtworkStore {
     public func image(coverArt: String, px: Int) async -> NSImage? {
         let key = "\(coverArt)@\(px)"
         if let hit = cache.object(forKey: key as NSString) { return hit }
-        let diskKey = "cover2|\(key)"
-        if let data = await readDiskData(key: diskKey, ext: "img"), let image = NSImage(data: data) {
-            cache.setObject(image, forKey: key as NSString); return image
+        let connection = generation
+        return await sharedImageLoad(key: "navidrome|\(key)|\(connection)") { [self] in
+            let diskKey = "cover2|\(key)"
+            let cachedData = await readDiskData(key: diskKey, ext: "img")
+            guard generation == connection, !Task.isCancelled else { return nil }
+            if let cachedData, let image = NSImage(data: cachedData) {
+                cache.setObject(image, forKey: key as NSString)
+                return image
+            }
+            guard !isBlocked(key), let builder,
+                  let url = try? builder.coverArtURL(coverArtID: coverArt, size: px) else { return nil }
+            var request = URLRequest(url: url)
+            request.setValue("image/*", forHTTPHeaderField: "Accept")
+            let response = try? await transport.send(request)
+            guard generation == connection, !Task.isCancelled else { return nil }
+            guard let (data, http) = response, http.statusCode == 200, let image = NSImage(data: data) else {
+                block(key)
+                return nil
+            }
+            cache.setObject(image, forKey: key as NSString)
+            await writeDiskData(data, key: diskKey, ext: "img")
+            return image
         }
-        guard !isBlocked(key), let builder, let url = try? builder.coverArtURL(coverArtID: coverArt, size: px) else { return nil }
-        var request = URLRequest(url: url)
-        request.setValue("image/*", forHTTPHeaderField: "Accept")
-        guard let (data, http) = try? await transport.send(request), http.statusCode == 200, let image = NSImage(data: data) else {
-            block(key); return nil
-        }
-        cache.setObject(image, forKey: key as NSString)
-        await writeDiskData(data, key: diskKey, ext: "img")
-        return image
     }
 }
 
