@@ -71,4 +71,25 @@ import DiscairCore
         do { _ = try await c.searchCatalog("x") } catch { threw = true }
         #expect(threw)
     }
+
+    @Test func appendAcceptsRelativeArtworkAndSkipsOwnedOrInsecure() throws {
+        var hits = CatalogHits()
+        let owned = try JSONDecoder().decode(LibrarySearchResult.self, from: Data("""
+            {"type":"artist","owned":true,"id":"1","key":"air","name":"Air","sources":["navidrome"],"artwork_url":"/api/artwork/1"}
+            """.utf8))
+        let unownedRel = try JSONDecoder().decode(LibrarySearchResult.self, from: Data("""
+            {"type":"artist","owned":false,"id":"mb1","key":"air","name":"Air","sources":["musicbrainz"],"artwork_url":"/api/artwork/mb1"}
+            """.utf8))
+        let unownedHttp = try JSONDecoder().decode(LibrarySearchResult.self, from: Data("""
+            {"type":"album","owned":false,"id":"mb2","key":"moon safari","name":"Moon Safari","artist":"Air","sources":["musicbrainz"],"artwork_url":"http://insecure.example/a.jpg"}
+            """.utf8))
+        let addedOwned = hits.append(owned)
+        let addedRel = hits.append(unownedRel)
+        let addedHttp = hits.append(unownedHttp)
+        #expect(!addedOwned)
+        #expect(addedRel)
+        #expect(addedHttp)
+        #expect(hits.artists.count == 1 && hits.artists[0].artworkURL?.absoluteString == "/api/artwork/mb1")
+        #expect(hits.albums.count == 1 && hits.albums[0].artworkURL == nil)
+    }
 }

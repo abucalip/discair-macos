@@ -151,6 +151,10 @@ struct CupertinoLibrary: View {
         .task(id: browseClient == nil ? nil : browseRequest) {
             guard let client = browseClient else { return }
             let request = browseRequest
+            if !request.query.isEmpty {
+                try? await Task.sleep(for: .milliseconds(180))
+                guard !Task.isCancelled else { return }
+            }
             await browse.start { try await fetch(client, request: request, cursor: $0) }
         }
     }

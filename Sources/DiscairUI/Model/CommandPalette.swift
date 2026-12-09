@@ -110,24 +110,42 @@ enum PaletteCatalog {
                       genre: "", format: "", owned: false, hue: LibraryModel.hue(for: title), releaseGroupMBID: h.releaseGroupMBID)
         }
         var out: [PaletteCommand] = []
-        for h in hits.artists.prefix(notInLibraryLimit[.artist] ?? 3) where !ownedKeys.contains(ownedKey(h.name)) {
+        var artistsSeen = Set<String>()
+        var artistCount = 0
+        let artistLimit = notInLibraryLimit[.artist] ?? 3
+        for h in hits.artists {
+            let key = ownedKey(h.name)
+            guard !ownedKeys.contains(key), artistsSeen.insert(key).inserted else { continue }
             let a = ArtistItem.catalogArtist(named: h.name)
-            out.append(PaletteCommand(id: "cat-artist-\(h.name.lowercased())", title: "Open \(h.name)", hint: "Artist", kind: .artist, action: .openArtist(a),
+            out.append(PaletteCommand(id: "cat-artist-\(key)", title: "Open \(h.name)", hint: "Artist", kind: .artist, action: .openArtist(a),
                                       name: h.name, detail: "Artist", artist: a, searchText: h.name, notInLibrary: true))
+            artistCount += 1
+            if artistCount >= artistLimit { break }
         }
         var albumsSeen = Set<String>()
-        for h in hits.albums where !ownedKeys.contains(ownedKey(h.artist, h.name)) && albumsSeen.insert(ownedKey(h.artist, h.name)).inserted {
-            guard out.filter({ $0.kind == .album }).count < (notInLibraryLimit[.album] ?? 4) else { break }
+        var albumCount = 0
+        let albumLimit = notInLibraryLimit[.album] ?? 4
+        for h in hits.albums {
+            let key = ownedKey(h.artist, h.name)
+            guard !ownedKeys.contains(key), albumsSeen.insert(key).inserted else { continue }
             let a = albumItem(h, title: h.name)
-            out.append(PaletteCommand(id: "cat-album-\(ownedKey(h.artist, h.name))", title: "Open \(h.name) · \(h.artist)", hint: "Album", kind: .album, action: .openAlbum(a),
+            out.append(PaletteCommand(id: "cat-album-\(key)", title: "Open \(h.name) · \(h.artist)", hint: "Album", kind: .album, action: .openAlbum(a),
                                       name: h.name, detail: [h.artist, h.year.map(String.init) ?? ""].filter { !$0.isEmpty }.joined(separator: " · "), album: a,
                                       secondary: .get(a), secondaryLabel: "Get", searchText: "\(h.name) \(h.artist)", notInLibrary: true))
+            albumCount += 1
+            if albumCount >= albumLimit { break }
         }
+        var songsSeen = Set<String>()
+        var songCount = 0
+        let songLimit = notInLibraryLimit[.song] ?? 3
         for h in hits.songs where !h.album.isEmpty && !ownedKeys.contains(ownedKey(h.artist, h.album)) {
-            guard out.filter({ $0.kind == .song }).count < (notInLibraryLimit[.song] ?? 3) else { break }
+            let key = ownedKey(h.artist, h.album, h.name)
+            guard songsSeen.insert(key).inserted else { continue }
             let a = albumItem(h, title: h.album)
-            out.append(PaletteCommand(id: "cat-song-\(ownedKey(h.artist, h.album, h.name))", title: "Open \(h.name) · \(h.artist)", hint: "Song", kind: .song, action: .openAlbum(a),
+            out.append(PaletteCommand(id: "cat-song-\(key)", title: "Open \(h.name) · \(h.artist)", hint: "Song", kind: .song, action: .openAlbum(a),
                                       name: h.name, detail: "\(h.artist) — \(h.album)", album: a, searchText: "\(h.name) \(h.artist) \(h.album)", notInLibrary: true))
+            songCount += 1
+            if songCount >= songLimit { break }
         }
         return out
     }
@@ -140,19 +158,21 @@ enum PaletteCatalog {
 
     static func fold(_ s: String) -> String { LibrarySearch.fold(s) }
 
-    /// 0 = no match. Higher is better: starts with the query, then a word starts with it, then it appears inside, then
-    /// its letters appear in order. Every word of the query must match somewhere.
+    /// 0 = no match. Higher is better: exact match, then starts with the query (ignoring leading "the "), then a word
+    /// starts with it, then it appears inside, then its letters appear in order. Every word of the query must match somewhere.
     static func score(_ title: String, query: String) -> Int {
-        score(title, words: fold(query).split(separator: " "))
+        let folded = fold(query)
+        return score(foldedTitle: fold(title), fullQuery: folded, words: folded.split(separator: " "))
     }
 
-    private static func score(_ title: String, words query: [Substring]) -> Int {
+    private static func score(foldedTitle t: String, fullQuery: String, words query: [Substring]) -> Int {
         guard !query.isEmpty else { return 1 }
-        let t = fold(title)
+        let stripped = t.hasPrefix("the ") ? String(t.dropFirst(4)) : t
         let words = t.split(separator: " ")
         var total = 0
+        if t == fullQuery || stripped == fullQuery { total += 20 }
         for part in query {
-            if t.hasPrefix(part) || words.first?.hasPrefix(part) == true { total += 40 }
+            if t.hasPrefix(part) || stripped.hasPrefix(part) || words.first?.hasPrefix(part) == true { total += 40 }
             else if words.contains(where: { $0.hasPrefix(part) }) { total += 30 }
             else if t.contains(part) { total += 20 }
             else if t.count <= 20, isSubsequence(part, of: t) { total += 5 }      // letters in order: short names only, or everything matches
@@ -175,30 +195,89 @@ enum PaletteCatalog {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         let fixed = fixed(playing: playing)
         if trimmed.isEmpty { return Array(fixed.prefix(limit)) }
-        let queryWords = fold(trimmed).split(separator: " ")
-        let all = library(albums: albums, artists: artists) + songs(rows) + fixed
-        let scored = all.enumerated()
-            .compactMap { i, c -> (Int, Int, PaletteCommand)? in
-                guard !Task.isCancelled else { return nil }
-                let s = score(c.searchText.isEmpty ? c.title : c.searchText, words: queryWords)
-                return s > 0 ? (s, i, c) : nil
+        let foldedQuery = fold(trimmed)
+        let queryWords = foldedQuery.split(separator: " ")
+        guard !queryWords.isEmpty else { return Array(fixed.prefix(limit)) }
+
+        var scored: [(Int, Int, PaletteCommand)] = []
+        var order = 0
+        var seenAlbums = Set<String>()
+        var known = Set<String>()
+        known.reserveCapacity(artists.count + albums.count)
+
+        for a in albums {
+            if Task.isCancelled { return [] }
+            let artistFold = fold(a.artist)
+            let titleFold = fold(a.title)
+            let key = "\(artistFold)|\(titleFold)"
+            known.insert(key)
+            guard seenAlbums.insert("\(a.artist.lowercased())|\(a.title.lowercased())").inserted else { continue }
+            let foldedText = titleFold.isEmpty ? artistFold : (artistFold.isEmpty ? titleFold : "\(titleFold) \(artistFold)")
+            let s = score(foldedTitle: foldedText, fullQuery: foldedQuery, words: queryWords)
+            if s > 0 {
+                let cmd = PaletteCommand(
+                    id: "open-album-\(a.id)-\(a.title)", title: "Open \(a.title) · \(a.artist)", hint: "Album", kind: .album, action: .openAlbum(a),
+                    name: a.title, detail: [a.artist, a.year > 0 ? String(a.year) : ""].filter { !$0.isEmpty }.joined(separator: " · "), album: a,
+                    secondary: a.owned ? .play(a) : .get(a), secondaryLabel: a.owned ? "Play" : "Get",
+                    searchText: "\(a.title) \(a.artist)", notInLibrary: !a.owned)
+                scored.append((s, order, cmd))
             }
-            .sorted { $0.0 != $1.0 ? $0.0 > $1.0 : $0.1 < $1.1 }
-            .map { $0.2 }
+            order += 1
+        }
+        for a in artists {
+            if Task.isCancelled { return [] }
+            let nameFold = fold(a.name)
+            known.insert(nameFold)
+            let s = score(foldedTitle: nameFold, fullQuery: foldedQuery, words: queryWords)
+            if s > 0 {
+                let cmd = PaletteCommand(
+                    id: "artist-\(a.id)-\(a.name)", title: "Open \(a.name)", hint: "Artist", kind: .artist, action: .openArtist(a),
+                    name: a.name, detail: a.albumCount == 1 ? "1 album" : "\(a.albumCount) albums", artist: a, searchText: a.name)
+                scored.append((s, order, cmd))
+            }
+            order += 1
+        }
+        for row in rows {
+            if Task.isCancelled { return [] }
+            guard let id = row.remoteID else { continue }
+            let searchText = "\(row.title) \(row.artist) \(row.albumItem.title)"
+            let s = score(foldedTitle: fold(searchText), fullQuery: foldedQuery, words: queryWords)
+            if s > 0 {
+                let cmd = PaletteCommand(
+                    id: "song-\(id)", title: "Open \(row.title) · \(row.artist)", hint: "Song", kind: .song, action: .openSong(row),
+                    name: row.title, detail: "\(row.artist) — \(row.albumItem.title)", song: row, secondary: .playSong(row), secondaryLabel: "Play",
+                    searchText: searchText)
+                scored.append((s, order, cmd))
+            }
+            order += 1
+        }
+        for c in fixed {
+            let s = score(foldedTitle: fold(c.searchText.isEmpty ? c.title : c.searchText), fullQuery: foldedQuery, words: queryWords)
+            if s > 0 { scored.append((s, order, c)) }
+            order += 1
+        }
+
+        let sorted = scored.sorted { $0.0 != $1.0 ? $0.0 > $1.0 : $0.1 < $1.1 }.map(\.2)
         // Three blocks: what the library holds, then music it lacks (the Librarian's picks and what its search found), then pages.
         // An album or artist the library lists is never repeated from the search.
-        var known = Set(artists.map { ownedKey($0.name) })
-        known.formUnion(albums.map { ownedKey($0.artist, $0.title) })
-        let lacking = scored.filter(\.notInLibrary) + notInLibrary(catalog, excluding: known)
+        let lacking = sorted.filter(\.notInLibrary) + notInLibrary(catalog, excluding: known)
         func top(_ rows: [PaletteCommand], _ kinds: [PaletteCommand.Kind], _ limit: (PaletteCommand.Kind) -> Int) -> [PaletteCommand] {
             kinds.flatMap { k in Array(rows.filter { $0.kind == k }.prefix(limit(k))) }
         }
-        let owned = scored.filter { !$0.notInLibrary && $0.kind != .screen && $0.kind != .playback }
-        let pages = scored.filter { $0.kind == .screen || $0.kind == .playback }
+        let owned = sorted.filter { !$0.notInLibrary && $0.kind != .screen && $0.kind != .playback }
+        let pages = sorted.filter { $0.kind == .screen || $0.kind == .playback }
         return top(owned, [.artist, .album, .song]) { perSection[$0] ?? 4 }
             + top(lacking, [.artist, .album, .song]) { notInLibraryLimit[$0] ?? 3 }
             + Array(pages.prefix(perSection[.screen] ?? 4))
     }
+}
+
+struct PaletteRemoteHits: Equatable, Sendable {
+    var songs: [SongRow] = []
+    var catalog = CatalogHits()
+    var status: String?
+    var error: String?
+    var indexUnavailable: String?
 }
 
 struct PaletteSearchRequest: Equatable, Sendable {

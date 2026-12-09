@@ -8,12 +8,8 @@ struct ArtistPickerField: View {
     var prompt = "Search an artist"
     let onPick: (ArtistItem) -> Void
     @State private var text = ""
+    @State private var matches: [ArtistItem] = []
     @FocusState private var focused: Bool
-
-    private var matches: [ArtistItem] {
-        guard !LibrarySearch.fold(text).isEmpty else { return [] }
-        return Array(LibrarySearch.artists(state.library.artists, query: text).prefix(6))
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -50,7 +46,17 @@ struct ArtistPickerField: View {
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(style.ink.opacity(0.12), lineWidth: 1))
             }
         }
+        .task(id: text) {
+            let query = text
+            guard !LibrarySearch.fold(query).isEmpty else { matches = []; return }
+            let artists = state.library.artists
+            let found = await LibrarySearch.inBackground {
+                Array(LibrarySearch.artists(artists, query: query).prefix(6))
+            }
+            guard !Task.isCancelled, text == query else { return }
+            matches = found
+        }
     }
 
-    private func pick(_ a: ArtistItem) { text = ""; focused = false; onPick(a) }
+    private func pick(_ a: ArtistItem) { text = ""; matches = []; focused = false; onPick(a) }
 }

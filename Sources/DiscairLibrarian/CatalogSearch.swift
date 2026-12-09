@@ -29,6 +29,37 @@ public struct CatalogHits: Equatable, Sendable {
     }
     public var isEmpty: Bool { artists.isEmpty && albums.isEmpty && songs.isEmpty }
 
+    /// Appends one `LibrarySearchResult` if it is an unowned artist, album or song with a non-empty name.
+    @discardableResult
+    public mutating func append(_ result: LibrarySearchResult) -> Bool {
+        guard !result.owned else { return false }
+        let kind: CatalogHit.Kind
+        switch result.type {
+        case .artist: kind = .artist
+        case .album: kind = .album
+        case .song: kind = .song
+        case .genre: return false
+        }
+        let name = result.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return false }
+        let url = Self.safeArtworkURL(result.artworkURL?.absoluteString)
+        let hit = CatalogHit(kind: kind, name: name, artist: result.artist ?? "", album: result.album ?? "",
+                             year: result.year, releaseGroupMBID: result.releaseGroupMBID, artworkURL: url)
+        switch kind {
+        case .artist: artists.append(hit)
+        case .album: albums.append(hit)
+        case .song: songs.append(hit)
+        }
+        return true
+    }
+
+    static func safeArtworkURL(_ raw: String?) -> URL? {
+        guard let raw, !raw.isEmpty, let url = URL(string: raw) else { return nil }
+        if url.scheme == "https" { return url }
+        if url.scheme == nil && raw.hasPrefix("/") { return url }
+        return nil
+    }
+
     /// Reads a whole server-sent-events body. Only `result` events with `owned: false` count; every other event, and any
     /// row that is malformed or has no name, is skipped, so one bad row never hides the rest.
     public static func parse(sse body: Data) -> CatalogHits {
@@ -50,7 +81,7 @@ public struct CatalogHits: Equatable, Sendable {
             guard event == "result", let row = try? JSONDecoder().decode(Row.self, from: Data(data.joined(separator: "\n").utf8)),
                   row.owned == false, let kind = row.type.flatMap(CatalogHit.Kind.init(rawValue:)),
                   let name = row.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { continue }
-            let url = row.artworkURL.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
+            let url = Self.safeArtworkURL(row.artworkURL)
             let hit = CatalogHit(kind: kind, name: name, artist: row.artist ?? "", album: row.album ?? "", year: row.year, releaseGroupMBID: row.releaseGroupMBID, artworkURL: url)
             switch kind {
             case .artist: hits.artists.append(hit)

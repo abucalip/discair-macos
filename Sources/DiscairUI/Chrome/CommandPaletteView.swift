@@ -10,16 +10,17 @@ struct CommandPaletteView: View {
     @State private var matches: [PaletteCommand] = []
     @State private var matchedQuery: String?
     @State private var submittedQuery: String?
-    @State private var songHits: (query: String, rows: [SongRow])?
-    @State private var catalogHits: (query: String, rows: CatalogHits)?
+    @State private var remoteHits: (query: String, hits: PaletteRemoteHits)?
     private var query: Binding<String> { Binding(get: { state.palette.query }, set: { state.palette.query = $0 }) }
 
     var body: some View {
         let text = state.palette.query
-        let request = state.paletteSearchRequest(query: text, songs: songHits?.query == text ? songHits?.rows ?? [] : [],
-                                                 catalog: catalogHits?.query == text ? catalogHits?.rows ?? CatalogHits() : CatalogHits())
+        let activeRemote = remoteHits?.query == text ? remoteHits?.hits : nil
+        let request = state.paletteSearchRequest(query: text, songs: activeRemote?.songs ?? [],
+                                                 catalog: activeRemote?.catalog ?? CatalogHits())
         let isEmptyQuery = text.trimmingCharacters(in: .whitespaces).isEmpty
         let results = isEmptyQuery ? Array(PaletteCatalog.fixed(playing: request.playing).prefix(9)) : (matchedQuery == text ? matches : [])
+        let notice = activeRemote?.error ?? activeRemote?.indexUnavailable ?? activeRemote?.status
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         VStack(spacing: 0) {
             HStack(spacing: 8) {
@@ -40,7 +41,8 @@ struct CommandPaletteView: View {
             .padding(14)
             Divider()
             if results.isEmpty {
-                Text(matchedQuery == text ? "Nothing matches “\(text)”" : "Searching…").foregroundStyle(.secondary).padding(20)
+                let emptyMessage = activeRemote?.error ?? activeRemote?.indexUnavailable ?? (matchedQuery == text ? "Nothing matches “\(text)”" : "Searching…")
+                Text(emptyMessage).foregroundStyle(activeRemote?.error != nil ? CU.danger : .secondary).padding(20)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
@@ -51,6 +53,11 @@ struct CommandPaletteView: View {
                                     .accessibilityAddTraits(.isHeader)
                             }
                             row(c, selected: i == state.palette.highlight)
+                        }
+                        if let notice {
+                            Text(notice).font(.system(size: 11.5))
+                                .foregroundStyle(activeRemote?.error != nil ? CU.danger : .secondary)
+                                .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 4)
                         }
                     }
                     .padding(6)
@@ -86,16 +93,11 @@ struct CommandPaletteView: View {
             }
         }
         .task(id: text) {
-            songHits = nil
-            let found = await state.searchSongHits(text)
-            guard !Task.isCancelled, state.palette.query == text else { return }
-            songHits = (text, found)
-        }
-        .task(id: text) {
-            catalogHits = nil
-            let found = await state.searchCatalogHits(text)
-            guard !Task.isCancelled, state.palette.query == text else { return }
-            catalogHits = (text, found)
+            remoteHits = nil
+            await state.streamPaletteSearch(text) { hits in
+                guard state.palette.query == text else { return }
+                remoteHits = (text, hits)
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)

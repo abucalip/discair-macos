@@ -1286,6 +1286,84 @@ extension AppState {
         return found.enumerated().map { LibraryModel.row($0.element, id: 2_000_000 + $0.offset) }
     }
 
+    /// Streams owned songs and catalog hits beyond the library from one `/api/search` request after a short pause,
+    /// delivering incremental updates as events arrive so results appear immediately instead of waiting for the full stream.
+    func streamPaletteSearch(_ query: String, onUpdate: @MainActor @escaping (PaletteRemoteHits) -> Void) async {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        let q = LibrarySearch.fold(trimmed)
+        guard q.count >= 2, library.isLive else { return }
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+
+        if let librarian = session?.librarian {
+            var snapshot = PaletteRemoteHits()
+            var sourceProblem = false
+            var sawDone = false
+            var pendingFlush = false
+            var lastFlush = ContinuousClock.now
+            do {
+                for try await event in librarian.librarySearch(trimmed, types: [.artist, .album, .song], ownedOnly: false, limit: 8) {
+                    if Task.isCancelled { return }
+                    switch event {
+                    case .capabilities(let caps):
+                        if !caps.ownedIndex.available {
+                            snapshot.indexUnavailable = caps.ownedIndex.state == .building
+                                ? "Library index is building…"
+                                : "Library index is unavailable."
+                            onUpdate(snapshot)
+                        }
+                    case .result(let hit):
+                        var changed = false
+                        if hit.owned && hit.type == .song {
+                            snapshot.songs.append(LibraryBrowse.searchSong(hit, index: 2_000_000 + snapshot.songs.count))
+                            changed = true
+                        } else if !hit.owned {
+                            changed = snapshot.catalog.append(hit)
+                        }
+                        if changed {
+                            let now = ContinuousClock.now
+                            let firstHit = (snapshot.songs.count == 1 && hit.owned)
+                                || (snapshot.catalog.artists.count + snapshot.catalog.albums.count + snapshot.catalog.songs.count == 1 && !hit.owned)
+                            if firstHit || now - lastFlush >= .milliseconds(60) {
+                                lastFlush = now
+                                pendingFlush = false
+                                onUpdate(snapshot)
+                            } else {
+                                pendingFlush = true
+                            }
+                        }
+                    case .source(let src):
+                        if ["failed", "timeout", "rate_limited"].contains(src.state) {
+                            sourceProblem = true
+                        }
+                    case .done(let done):
+                        sawDone = true
+                        if done.partial || sourceProblem {
+                            snapshot.status = "Some sources did not answer, so results may be incomplete."
+                        }
+                        pendingFlush = false
+                        onUpdate(snapshot)
+                    }
+                }
+                if !Task.isCancelled && (pendingFlush || !sawDone) {
+                    if !sawDone && snapshot.status == nil {
+                        snapshot.status = "Search ended early, so results may be incomplete."
+                    }
+                    onUpdate(snapshot)
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                snapshot.error = ErrorMapping.map(error).summary
+                onUpdate(snapshot)
+            }
+            return
+        }
+
+        guard let nav = session?.navidrome, let found = try? await nav.searchSongs(q, count: 8), !Task.isCancelled else { return }
+        let rows = found.enumerated().map { LibraryModel.row($0.element, id: 2_000_000 + $0.offset) }
+        onUpdate(PaletteRemoteHits(songs: rows))
+    }
+
     /// Asks the Librarian for music beyond the library matching `query`, after a pause longer than the song search's, because the
     /// server asks outside services. A newer query cancels this one (call it from `.task(id:)`).
     func searchCatalogHits(_ query: String) async -> CatalogHits {
