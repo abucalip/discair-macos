@@ -49,6 +49,15 @@ import Testing
         #expect(recent.count == 20 && recent.first?.title == "S0" && recent.last?.title == "S19")
     }
 
+    @Test func overviewAlwaysLoadsAllSongsWhenLive() {
+        #expect(CupertinoLibraryHub.shouldLoadAllSongs(tab: .overview, isLive: true))
+        #expect(!CupertinoLibraryHub.shouldLoadAllSongs(tab: .overview, isLive: false))
+        #expect(!CupertinoLibraryHub.shouldLoadAllSongs(tab: .albums, isLive: true))
+        #expect(!CupertinoLibraryHub.shouldLoadAllSongs(tab: .artists, isLive: true))
+        #expect(!CupertinoLibraryHub.shouldLoadAllSongs(tab: .songs, isLive: true))
+        #expect(!CupertinoLibraryHub.shouldLoadAllSongs(tab: .genres, isLive: true))
+    }
+
     @Test func gapCardsGrowWithTheirAlbumsAndSmallOnesStayNarrow() {
         #expect(GapCardWidth.width(albums: 2) == GapCardWidth.minimum)
         #expect(GapCardWidth.width(albums: 12) > GapCardWidth.width(albums: 6))
