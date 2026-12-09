@@ -14,13 +14,13 @@ public struct StorySpan: Equatable, Sendable {
 /// never says "this album" or "a recording": it names the start album, the stop and their tracks.
 public enum PathStory {
     static let maxParagraphs = 3
-    static let maxTitles = 4
+    static let maxTitles = 3
 
     public static func compose(_ reasons: [PathReason], start: String, stop: String) -> [[StorySpan]] {
         var order: [String] = []
         var groups: [String: [PathReason]] = [:]
         for r in reasons {
-            let key = r.code + "|" + (r.via?.name ?? r.text)
+            let key = r.code + "|" + (r.via.map(latinName(for:)) ?? r.text)
             if groups[key] == nil { order.append(key) }
             groups[key, default: []].append(r)
         }
@@ -29,7 +29,8 @@ public enum PathStory {
 
     static func paragraph(_ rs: [PathReason], start: String, stop: String) -> [StorySpan] {
         let first = rs[0]
-        guard let via = first.via?.name, !via.isEmpty, !start.isEmpty, !stop.isEmpty else { return [StorySpan(first.text.endingInPeriod)] }
+        guard let viaEntity = first.via, !viaEntity.name.isEmpty, !start.isEmpty, !stop.isEmpty else { return [StorySpan(first.text.endingInPeriod)] }
+        let via = latinName(for: viaEntity)
         let mine = startSide(rs, start: start)
         let theirs = stopSide(first.target, stop: stop)
         let single = mine.count == 1
@@ -71,7 +72,34 @@ public enum PathStory {
         return [.init(t.name, .title), .init(" from "), .init(stop, .title)]
     }
 
-    /// "A, B and C"; past four titles, "A, B, C, D and 2 more".
+    /// Returns `entity.name` in Latin characters: keeps Latin names unchanged, prefers a Latin `sortName`
+    /// (reordering `"Last, First"` to `"First Last"`), and falls back to ICU Latin transliteration.
+    public static func latinName(for entity: KnowledgeEntity) -> String {
+        let name = entity.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, needsLatinTransliteration(name) else { return name }
+        if let sort = entity.sortName?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !sort.isEmpty, !needsLatinTransliteration(sort) {
+            let parts = sort.split(separator: ",", omittingEmptySubsequences: false)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            if parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty {
+                return "\(parts[1]) \(parts[0])"
+            }
+            return sort
+        }
+        if let latin = name.applyingTransform(.toLatin, reverse: false)?
+            .applyingTransform(.stripCombiningMarks, reverse: false)?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           !latin.isEmpty {
+            return latin == latin.lowercased() ? latin.localizedCapitalized : latin
+        }
+        return name
+    }
+
+    private static func needsLatinTransliteration(_ s: String) -> Bool {
+        s.range(of: #"[^\p{Latin}\p{Common}\p{Inherited}]"#, options: .regularExpression) != nil
+    }
+
+    /// "A, B and C"; past three titles, "A, B, C and 2 more".
     static func list(_ names: [String]) -> [StorySpan] {
         var shown = Array(names.prefix(maxTitles))
         let more = names.count - shown.count
