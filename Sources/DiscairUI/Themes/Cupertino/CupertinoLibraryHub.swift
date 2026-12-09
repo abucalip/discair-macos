@@ -62,7 +62,7 @@ struct CupertinoLibraryHub: View {
         }
         .onAppear(perform: syncTab)
         .onChange(of: state.screen) { _, _ in syncTab() }
-        .task(id: tab) { if tab == .overview { await state.loadAllSongs() } }
+        .task(id: tab) { if tab == .overview && state.libraryBrowse.client == nil { await state.loadAllSongs() } }
         .task { await state.playlists.load() }
         .task(id: request) {
             guard !request.query.isEmpty else { matches = nil; return }

@@ -179,4 +179,31 @@ struct CommandPaletteTests {
         #expect(rows.map(\.section) == ["In your library", "Not in your library", "Not in your library", "Pages and settings"])
         #expect(rows[1].secondaryLabel == "Get" && rows[2].secondaryLabel == "Get")
     }
+
+    @Test func unownedArtistsAreFilteredBeforeApplyingLimitAndDeduplicated() {
+        let ownedArtists = (1...3).map { ArtistItem(id: $0, name: "Band \($0)", albumCount: 1) }
+        let catalog = CatalogHits(artists: [
+            CatalogHit(kind: .artist, name: "Band 1"),
+            CatalogHit(kind: .artist, name: "Band 2"),
+            CatalogHit(kind: .artist, name: "Band 3"),
+            CatalogHit(kind: .artist, name: "Band 4"),
+            CatalogHit(kind: .artist, name: "band 4"),
+            CatalogHit(kind: .artist, name: "Band 5"),
+        ])
+        let rows = PaletteCatalog.results(query: "band", playing: false, albums: [], artists: ownedArtists, catalog: catalog)
+        let unownedNames = rows.filter { $0.notInLibrary && $0.kind == .artist }.map(\.name)
+        #expect(unownedNames == ["Band 4", "Band 5"])
+    }
+
+    @Test func exactMatchOutranksPrefixAndLeadingTheIsIgnored() {
+        let airborne = ArtistItem(id: 1, name: "Airborne", albumCount: 2)
+        let air = ArtistItem(id: 2, name: "Air", albumCount: 4)
+        let airRows = PaletteCatalog.results(query: "air", playing: false, albums: [], artists: [airborne, air])
+        #expect(airRows.first?.name == "Air")
+
+        let beatles = ArtistItem(id: 3, name: "The Beatles", albumCount: 10)
+        let beatlesCover = ArtistItem(id: 4, name: "Beatles Tribute", albumCount: 1)
+        let beatlesRows = PaletteCatalog.results(query: "beatles", playing: false, albums: [], artists: [beatlesCover, beatles])
+        #expect(beatlesRows.first?.name == "The Beatles")
+    }
 }

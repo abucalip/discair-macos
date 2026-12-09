@@ -52,6 +52,10 @@ struct CupertinoAlbumsGrid: View {
         .scrollEdgeEffectStyle(.hard, for: .top)
         .task(id: request) {
             guard let client else { return }
+            if !request.query.isEmpty {
+                try? await Task.sleep(for: .milliseconds(180))
+                guard !Task.isCancelled else { return }
+            }
             await page.start {
                 try await client.libraryAlbums(query: request.query, sort: request.sort, cursor: $0, filter: request.filter)
             }
