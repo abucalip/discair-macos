@@ -86,20 +86,25 @@ public final class MediaCache: @unchecked Sendable {
     private func entries(in dir: URL) -> [(url: URL, date: Date, size: Int64)] {
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
         let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys)) ?? []
+        let resourceKeys = Set(keys)
         return files.compactMap { u in
-            guard let v = try? u.resourceValues(forKeys: Set(keys)) else { return nil }
+            guard let v = try? u.resourceValues(forKeys: resourceKeys) else { return nil }
             return (u, v.contentModificationDate ?? .distantPast, Int64(v.fileSize ?? 0))
         }
     }
 
     private func evict(in dir: URL, keeping keep: URL) {
-        var all = entries(in: dir).sorted { $0.date < $1.date }
+        var all = entries(in: dir)
         var total = all.reduce(Int64(0)) { $0 + $1.size }
-        while total > limit, let oldest = all.first {
-            all.removeFirst()
-            if oldest.url == keep { continue }
-            try? FileManager.default.removeItem(at: oldest.url)
-            total -= oldest.size
+        guard total > limit else { return }
+        all.sort { $0.date < $1.date }
+        let keptName = keep.lastPathComponent
+        for oldest in all {
+            if total <= limit { break }
+            if oldest.url.lastPathComponent == keptName { continue }
+            if (try? FileManager.default.removeItem(at: oldest.url)) != nil {
+                total -= oldest.size
+            }
         }
     }
 
