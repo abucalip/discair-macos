@@ -39,6 +39,8 @@ while IFS= read -r f; do
       add GenrePage ;;
     Sources/DiscairUI/Themes/Cupertino/RadioComponents.swift|Tests/DiscairUITests/RadioComponentsRenderTests.swift)
       add RadioComponentsRenderTests ;;
+    Sources/DiscairUI/Model/QueueWorkspace.swift|Tests/DiscairUITests/QueueWorkspaceTests.swift)
+      add QueueWorkspace ;;
     Sources/DiscairUI/Model/PlayerModel.swift|Tests/DiscairUITests/PlayerModelTests.swift)
       add Player ;;
     Sources/DiscairUI/Model/PlayerModel+Live.swift|Tests/DiscairUITests/LiveSessionTests.swift|Tests/DiscairUITests/LiveSongTests.swift|Tests/DiscairUITests/ReconnectModelTests.swift)
@@ -94,6 +96,7 @@ fi
 if $all; then echo "tests=all"; echo "bundle=true"; exit 0; fi
 if [ "$picked" = " " ]; then echo "tests=none"; else
   regex=""
+  case "$picked" in *" QueueWorkspace "*) regex="$regex${regex:+|}RadioPlannerTests|RadioModelTests|SavedQueueStoreTests|SonicRadioModelTests" ;; esac
   for t in Core Navidrome Librarian Audio UI; do
     case "$picked" in *" $t "*) regex="$regex${regex:+|}Discair${t}Tests" ;; esac
   done
