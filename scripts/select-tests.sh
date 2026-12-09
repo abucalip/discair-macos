@@ -32,6 +32,7 @@ while IFS= read -r f; do
     Sources/DiscairLibrarian/Artwork.swift|Sources/DiscairUI/Model/ArtworkStore.swift|Sources/DiscairUI/Model/StationLogoStore.swift|Tests/DiscairUITests/StationLogoStoreTests.swift|Tests/DiscairUITests/LibraryModelTests.swift)
       add Artwork ;;
     Sources/DiscairLibrarian/*)  add Librarian UI ;;
+    Sources/DiscairAudio/MediaCache.swift|Tests/DiscairAudioTests/MediaCacheTests.swift) add MediaCache ;;
     Sources/DiscairAudio/*)      add Audio UI ;;
     Sources/DiscairUI/Themes/Cupertino/CupertinoGenresTab.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoGenreTiles.swift|Tests/DiscairUITests/CupertinoGenresTabTests.swift)
       add GenresTab ;;
@@ -87,7 +88,7 @@ fi
 # Keep the full-suite fallback for CI configuration edits outside recognized changes.
 if $config_changed; then
   case "$picked" in
-    *" Artwork "*|*" Player "*|*" RadioPlayback "*|*" CommandPaletteTests "*|*" ArtistsTab "*|*" LibraryHub "*|*" Playlists "*|*" Genre "*|*" GenrePage "*|*" GenresTab "*) ;;
+    *" MediaCache "*|*" Artwork "*|*" Player "*|*" RadioPlayback "*|*" CommandPaletteTests "*|*" ArtistsTab "*|*" LibraryHub "*|*" Playlists "*|*" Genre "*|*" GenrePage "*|*" GenresTab "*) ;;
     " RadioComponentsRenderTests "|" RadioStations "|" RadioExplore "|" RadioExplore RadioStations "|" RadioStations RadioExplore "|" Librarian UI LibraryMigration "|" LibraryMigration Librarian UI "|" LibraryMigration "|" UI LibraryBrowse "|" LibraryBrowse UI ") ;;
     *) all=true ;;
   esac
@@ -97,6 +98,7 @@ if $all; then echo "tests=all"; echo "bundle=true"; exit 0; fi
 if [ "$picked" = " " ]; then echo "tests=none"; else
   regex=""
   case "$picked" in *" QueueWorkspace "*) regex="$regex${regex:+|}RadioPlannerTests|RadioModelTests|SavedQueueStoreTests|SonicRadioModelTests" ;; esac
+  case "$picked" in *" MediaCache "*) regex="$regex${regex:+|}MediaCacheTests|CachingFetcherTests|CacheModelTests|StationLogoStoreTests|ArtistPhotoRefreshTests|FlipCoverHitTests|ArtistAlbumHitTests" ;; esac
   for t in Core Navidrome Librarian Audio UI; do
     case "$picked" in *" $t "*) regex="$regex${regex:+|}Discair${t}Tests" ;; esac
   done

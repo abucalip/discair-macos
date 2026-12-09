@@ -52,6 +52,19 @@ struct MediaCacheTests {
         #expect(c.usedBytes() <= 250)
     }
 
+    @Test func oversizedTrackEvictsAllOlderEntriesAndKeepsTheTrack() throws {
+        let cache = make(limit: 10)
+        defer { cache.clear() }
+        for key in ["a", "b", "c"] {
+            cache.store(data: Data([1]), key: key, ext: "img")
+        }
+        let track = try source(12)
+        defer { try? FileManager.default.removeItem(at: track) }
+        cache.store(copyOf: track, key: "song", ext: "flac")
+        #expect(cache.usedBytes() == 12)
+        #expect(cache.file(for: "song", ext: "flac") != nil)
+    }
+
     @Test func clearRemovesEverythingAndKeysCannotEscape() throws {
         let c = make()
         c.store(data: Data([1]), key: "../../evil", ext: "../x")
