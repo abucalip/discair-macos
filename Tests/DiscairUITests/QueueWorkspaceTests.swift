@@ -25,6 +25,13 @@ struct RadioPlannerTests {
         #expect(RadioPlanner.pick(groups: [[song("a")]], exclude: [], count: 0, using: &g).isEmpty)
     }
 
+    @Test func continuesAfterShorterLanesRunOut() {
+        var g = SystemRandomNumberGenerator()
+        let groups = [[], [song("a")], [song("b", "B"), song("c", "B"), song("d", "B")]]
+        let result = RadioPlanner.pick(groups: groups, exclude: [], count: 3, using: &g)
+        #expect(result.map(\.artist) == ["A", "B", "B"])
+    }
+
     @Test func aSongInTwoListsIsPickedOnce() {
         var g = SystemRandomNumberGenerator()
         let out = RadioPlanner.pick(groups: [[song("x")], [song("x")]], exclude: [], count: 5, using: &g)

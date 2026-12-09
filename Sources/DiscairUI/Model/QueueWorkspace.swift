@@ -74,17 +74,22 @@ enum RadioPlanner {
     static func pick(groups: [[QueueItem]], exclude: Set<String>, count: Int, using rng: inout some RandomNumberGenerator) -> [QueueItem] {
         guard count > 0 else { return [] }
         var taken = exclude
-        var lanes: [[QueueItem]] = groups.map { g in
+        let lanes: [[QueueItem]] = groups.map { g in
             var seen = Set<String>()
-            return g.filter { !taken.contains($0.songID) && seen.insert($0.songID).inserted }.shuffled(using: &rng)
+            var songs = g.filter { !taken.contains($0.songID) && seen.insert($0.songID).inserted }
+            songs.shuffle(using: &rng)
+            return songs
         }
         var out: [QueueItem] = []
-        while out.count < count, lanes.contains(where: { !$0.isEmpty }) {
-            for i in lanes.indices where out.count < count {
-                guard !lanes[i].isEmpty else { continue }
-                let song = lanes[i].removeFirst()
+        var round = 0
+        let rounds = lanes.map(\.count).max() ?? 0
+        while out.count < count, round < rounds {
+            for lane in lanes where round < lane.count {
+                let song = lane[round]
                 if taken.insert(song.songID).inserted { out.append(song) }
+                if out.count == count { return out }
             }
+            round += 1
         }
         return out
     }
@@ -167,8 +172,8 @@ public final class RadioModel {
         { seed in
             guard let me = artists.first(where: { $0.name.caseInsensitiveCompare(seed.artist) == .orderedSame }), let id = me.remoteID,
                   let info = try await navidrome.artistInfo(id: id, similar: 20) else { return [] }
-            let held = Dictionary(artists.compactMap { a in a.remoteID.map { ($0, a) } }, uniquingKeysWith: { a, _ in a })
-            let similar = info.similarArtists.filter { held[$0.id] != nil }.prefix(maxArtists)
+            let held = Set(artists.lazy.compactMap(\.remoteID))
+            let similar = info.similarArtists.lazy.filter { held.contains($0.id) }.prefix(maxArtists)
             var groups: [[QueueItem]] = []
             for a in similar {
                 guard let detail = try? await navidrome.artist(id: a.id), let album = detail.albums.randomElement(),
