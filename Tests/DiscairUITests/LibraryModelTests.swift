@@ -95,8 +95,11 @@ struct LibraryModelTests {
 private struct CountingTransport: HTTPTransport {
     let counter: Counter
     let status: Int
+    var delay: Duration = .zero
+
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         counter.hit(request.url!)
+        if delay > .zero { try await Task.sleep(for: delay) }
         let png = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 4, bitsPerSample: 8, samplesPerPixel: 4,
                                    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         let data = status == 200 ? png.representation(using: .png, properties: [:])! : Data()
@@ -128,6 +131,18 @@ struct ArtworkStoreTests {
         #expect(counter.all[0].path.hasSuffix("/rest/getCoverArt"))
         _ = await store.image(coverArt: "al-1", px: 600)   // a different size is a different request
         #expect(counter.all.count == 2)
+    }
+
+    @Test func simultaneousCoverRequestsShareTheDownload() async throws {
+        let counter = Counter()
+        let store = ArtworkStore(transport: CountingTransport(counter: counter, status: 200, delay: .milliseconds(100)))
+        store.configure(try builder())
+
+        async let first = store.image(coverArt: "al-1", px: 300)
+        async let second = store.image(coverArt: "al-1", px: 300)
+        let (a, b) = await (first, second)
+        #expect(a != nil && a === b)
+        #expect(counter.all.count == 1)
     }
 
     @Test func doesNothingWithoutAProfileAndRemembersFailures() async throws {

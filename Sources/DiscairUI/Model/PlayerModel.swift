@@ -238,15 +238,19 @@ public final class PlayerModel {
 
     // MARK: Saving the queue
 
-    /// Writes the queue and the position. Called when the queue changes, a song changes, playback pauses and every few
-    /// seconds while playing; the cost is one small JSON write.
+    /// Saves queue edits and track changes together with the playback position.
     public func persist() {
         let snap = queue.snapshot
         guard !snap.items.isEmpty else { defaults.removeObject(forKey: Self.queueKey); defaults.removeObject(forKey: Self.positionKey); return }
         let capped = snap.items.count > 500 && snap.index.map({ $0 < 500 }) == true
             ? PlayQueue.Snapshot(items: Array(snap.items.prefix(500)), index: snap.index, shuffle: snap.shuffle, repeatMode: snap.repeatMode) : snap
         defaults.set(try? JSONEncoder().encode(capped), forKey: Self.queueKey)
-        defaults.set(phase == .idle ? resumeAt : (output.position > 0 ? output.position : position), forKey: Self.positionKey)
+        persistPosition()
+    }
+
+    private func persistPosition() {
+        let currentPosition = output.position
+        defaults.set(phase == .idle ? resumeAt : (currentPosition > 0 ? currentPosition : position), forKey: Self.positionKey)
     }
 
     /// Sends each skip to the feedback outbox, then flushes in the background. Playback does not wait for either.
@@ -603,13 +607,16 @@ public final class PlayerModel {
         tickTask = Task { [weak self] in
             var n = 0
             while !Task.isCancelled {
-                self?.position = self?.output.position ?? 0
-                self?.noteBrokenDownload()
-                self?.syncWaveform()
-                if let self, !self.output.isGrowing, self.phase == .playing { self.refreshPreload() }
-                if let self { self.scrobbler.update(position: self.output.position, playerDuration: self.output.duration, isPlaying: self.output.isPlaying) }
-                n += 1
-                if n % 20 == 0 { self?.persist() }
+                if let self {
+                    let currentPosition = self.output.position
+                    self.position = currentPosition
+                    self.noteBrokenDownload()
+                    self.syncWaveform()
+                    if !self.output.isGrowing, self.phase == .playing { self.refreshPreload() }
+                    self.scrobbler.update(position: currentPosition, playerDuration: self.output.duration, isPlaying: self.output.isPlaying)
+                    n += 1
+                    if n % 20 == 0 { self.persistPosition() }
+                }
                 try? await Task.sleep(for: .milliseconds(250))
             }
         }

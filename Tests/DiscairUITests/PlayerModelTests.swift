@@ -155,6 +155,38 @@ struct GrowingFailureTests {
 
 @MainActor
 struct PlayerModelTests {
+    @Test func playbackCheckpointSavesPositionWithoutRewritingTheQueue() async throws {
+        let suite = "discair-checkpoint-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let output = FakeOutput()
+        let player = PlayerModel(output: output, fetcher: FakeFetcher(), defaults: defaults)
+        defer {
+            player.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        player.configure(urls: try streamBuilder())
+        player.play(songs(3))
+        await until { player.phase == .playing }
+        try #require(player.phase == .playing)
+
+        let queueKey = "discair.queue"
+        var savedQueue = try #require(defaults.data(forKey: queueKey))
+        // Trailing JSON whitespace lets the test detect a rewrite even when the queue's contents are identical.
+        savedQueue.append(0x0A)
+        defaults.set(savedQueue, forKey: queueKey)
+        output.position = 42
+        let deadline = ContinuousClock.now + .seconds(20)
+        while defaults.double(forKey: PlayerModel.positionKey) != 42, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(defaults.double(forKey: PlayerModel.positionKey) == 42)
+        #expect(defaults.data(forKey: queueKey) == savedQueue)
+
+        player.addToQueue(songs(1)[0])
+        let updated = try #require(defaults.data(forKey: queueKey))
+        #expect(try JSONDecoder().decode(PlayQueue.Snapshot.self, from: updated).items.count == 4)
+    }
+
     @Test func aHandoffStartsAtThePositionFromTheWholeFileNotAGrowingDownload() async throws {
         let out = FakeOutput(), fetcher = OfferingFetcher()
         let p = PlayerModel(output: out, fetcher: fetcher, defaults: UserDefaults(suiteName: "discair-handoff-\(UUID().uuidString)")!)
