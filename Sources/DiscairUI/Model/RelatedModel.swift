@@ -8,6 +8,7 @@ import Observation
 @MainActor
 @Observable
 public final class RelatedModel {
+    public private(set) var albumArtists: [SimilarArtistEntry] = []
     public private(set) var artists: [SimilarArtistEntry] = []
     public private(set) var albums: [AlbumItem] = []
     public private(set) var loading = false
@@ -78,6 +79,7 @@ public final class RelatedModel {
     }
 
     private func applyAlbumPage(_ page: AlbumPageRelated, onTracks: (@MainActor ([RelatedTrack]) -> Void)?) {
+        if !page.albumArtists.isEmpty { albumArtists = Self.cleaned(page.albumArtists) }
         if !page.similarArtists.isEmpty { artists = Self.cleaned(page.similarArtists) }
         if !page.similarAlbums.isEmpty {
             albums = page.similarAlbums.enumerated().map { i, a in
@@ -139,7 +141,7 @@ public final class RelatedModel {
         catch { lastError = ((error as? DiscairError)?.summary) ?? "The Librarian did not answer."; return nil }
     }
 
-    public func clear() { releaseGroupMBID = nil; editionIdentity = nil; artistIdentity = nil; ownedGroups = []; artists = []; albums = []; tracks = []; bio = nil; bioSource = nil; topSongs = []; artistAlbums = []; essentialAlbumTitles = []; incomplete = false; loadedFor = nil }
+    public func clear() { releaseGroupMBID = nil; editionIdentity = nil; artistIdentity = nil; ownedGroups = []; albumArtists = []; artists = []; albums = []; tracks = []; bio = nil; bioSource = nil; topSongs = []; artistAlbums = []; essentialAlbumTitles = []; incomplete = false; loadedFor = nil }
 
     /// Test and preview seam for setting artist identity or edition identity directly.
     public func showIdentity(artist: ArtistIdentityMetadata? = nil, edition: EditionIdentity? = nil) {
