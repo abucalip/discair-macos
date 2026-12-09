@@ -62,7 +62,9 @@ struct CupertinoLibraryHub: View {
         }
         .onAppear(perform: syncTab)
         .onChange(of: state.screen) { _, _ in syncTab() }
-        .task(id: tab) { if tab == .overview && state.libraryBrowse.client == nil { await state.loadAllSongs() } }
+        .task(id: "\(tab.rawValue)|\(state.library.isLive)") {
+            if Self.shouldLoadAllSongs(tab: tab, isLive: state.library.isLive) { await state.loadAllSongs() }
+        }
         .task { await state.playlists.load() }
         .task(id: request) {
             guard !request.query.isEmpty else { matches = nil; return }
@@ -79,6 +81,12 @@ struct CupertinoLibraryHub: View {
                   state.librarySearch.trimmingCharacters(in: .whitespacesAndNewlines) == remoteQuery else { return }
             songHits = (remoteQuery, rows)
         }
+    }
+
+    /// Recently played on Overview reads `state.library.songs`, so Overview must load the full song list even when
+    /// Librarian browse is active.
+    static func shouldLoadAllSongs(tab: LibraryTab, isLive: Bool) -> Bool {
+        tab == .overview && isLive
     }
 
     /// The old screens (Albums, Artists, Recently Added) are tabs of this page now.
