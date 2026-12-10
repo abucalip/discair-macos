@@ -92,6 +92,29 @@ struct LibraryModelTests {
         #expect(model.more(by: model.albums[0]).map(\.title) == ["One", "Two", "Three", "Four", "Five"])
     }
 
+    @Test(arguments: ["Various Artists", " various ", " va ", "v/A", "V.a."])
+    func compilationAlbumsHaveNoMoreBySection(artist: String) throws {
+        let model = LibraryModel()
+        let albums = try decode([NavidromeAlbum].self, #"[{"id":"1","name":"One","artist":"\#(artist)"},{"id":"2","name":"Two","artist":"\#(artist)"}]"#)
+        model.apply(newest: [], first: albums, artists: [], picks: [])
+        #expect(model.more(by: model.albums[0]).isEmpty)
+    }
+
+    @Test func compilationTrackSubtitleCombinesArtistAndWorkCredits() {
+        #expect(albumTrackSubtitle(albumArtist: " VA ", trackArtist: " Nina Simone ", workLine: "Composer: Duke Ellington") == "Nina Simone · Composer: Duke Ellington")
+        #expect(albumTrackSubtitle(albumArtist: "VA", trackArtist: "Nina Simone", workLine: nil) == "Nina Simone")
+        #expect(albumTrackSubtitle(albumArtist: "Various Artists", trackArtist: " v.a. ", workLine: "Composer: Duke Ellington") == "Composer: Duke Ellington")
+        #expect(albumTrackSubtitle(albumArtist: "Various Artists", trackArtist: " ", workLine: nil) == nil)
+        #expect(albumTrackSubtitle(albumArtist: "Various Artists Orchestra", trackArtist: "Nina Simone", workLine: nil) == nil)
+    }
+
+    @Test func navidromeAlbumTracksCarrySongArtists() throws {
+        let songs = try decode([NavidromeSong].self, #"[{"id":"one","title":"One","artist":"Nina Simone"},{"id":"two","title":"Two","artist":"V/A"},{"id":"three","title":"Three"}]"#)
+        #expect(LibraryModel.tracks(songs).map(\.artist) == ["Nina Simone", "V/A", nil])
+        let listed = [RelatedTrack(title: "One"), RelatedTrack(title: "Two", artist: "Duke Ellington")]
+        #expect(LibraryModel.mergeTracks(owned: songs, listed: listed).map(\.artist) == ["Nina Simone", "Duke Ellington", nil])
+    }
+
     @Test func moreByArtistSkipsTheAlbumItself() throws {
         let m = LibraryModel()
         let list = try decode([NavidromeAlbum].self, #"[{"id":"a","name":"One","artist":"X"},{"id":"b","name":"Two","artist":"X"},{"id":"c","name":"Three","artist":"Y"}]"#)

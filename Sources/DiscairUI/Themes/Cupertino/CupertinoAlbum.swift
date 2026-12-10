@@ -301,6 +301,11 @@ private struct AlbumTrackCell<Content: View>: View {
 }
 
 /// Isolated track row so playback state (`isCurrent` / `player.isPlaying`) only invalidates track rows instead of the whole album page.
+func albumTrackSubtitle(albumArtist: String, trackArtist: String?, workLine: String?) -> String? {
+    guard isVariousArtists(albumArtist), let artist = individualTrackArtist(trackArtist) else { return workLine }
+    return [artist, workLine].compactMap { $0 }.joined(separator: " · ")
+}
+
 private struct AlbumTrackRow: View {
     let state: AppState
     let track: TrackItem
@@ -319,8 +324,9 @@ private struct AlbumTrackRow: View {
             AlbumTrackCell(width: AlbumTrackColumns.widths[1]) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(track.title).lineLimit(1)
-                    if let workLine = AlbumEditionFormatter.trackSubtitle(for: track.songID, in: state.related.editionIdentity) {
-                        Text(workLine)
+                    let workLine = AlbumEditionFormatter.trackSubtitle(for: track.songID, in: state.related.editionIdentity)
+                    if let subtitle = albumTrackSubtitle(albumArtist: state.selectedAlbum.artist, trackArtist: track.artist, workLine: workLine) {
+                        Text(subtitle)
                             .font(.system(size: 11))
                             .foregroundStyle(on ? CU.onAccent.opacity(0.82) : CU.textSecondary)
                             .lineLimit(1)

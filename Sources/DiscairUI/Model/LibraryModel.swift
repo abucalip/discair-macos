@@ -311,7 +311,7 @@ public final class LibraryModel {
     public func showRelatedTracks(_ listed: [RelatedTrack]) {
         guard !listed.isEmpty else { return }
         tracks = listed.enumerated().map {
-            TrackItem(id: $0.offset, title: $0.element.title, duration: Self.clock($0.element.durationSeconds), format: "", owned: false, playing: false, trackNumber: $0.element.number)
+            TrackItem(id: $0.offset, title: $0.element.title, duration: Self.clock($0.element.durationSeconds), format: "", owned: false, playing: false, trackNumber: $0.element.number, artist: $0.element.artist)
         }
     }
 
@@ -357,7 +357,7 @@ public final class LibraryModel {
         items.enumerated().map {
             TrackItem(id: $0.offset, title: $0.element.title, duration: clock(Int($0.element.duration)),
                       format: $0.element.quality ?? "", owned: true, playing: false,
-                      songID: $0.element.songID, trackNumber: $0.element.track)
+                      songID: $0.element.songID, trackNumber: $0.element.track, artist: $0.element.artist)
         }
     }
 
@@ -365,7 +365,7 @@ public final class LibraryModel {
         guard !listed.isEmpty else { return tracks(items) }
         guard !items.isEmpty else {
             return listed.enumerated().map {
-                TrackItem(id: $0.offset, title: $0.element.title, duration: clock($0.element.durationSeconds), format: "", owned: false, playing: false, trackNumber: $0.element.number)
+                TrackItem(id: $0.offset, title: $0.element.title, duration: clock($0.element.durationSeconds), format: "", owned: false, playing: false, trackNumber: $0.element.number, artist: $0.element.artist)
             }
         }
         var unmatched = items
@@ -393,13 +393,13 @@ public final class LibraryModel {
         var out: [TrackItem] = listed.enumerated().map { i, t in
             if let s = matched[i] {
                 return TrackItem(id: i, title: s.title, duration: clock(Int(s.duration)), format: s.quality ?? "",
-                                 owned: true, playing: false, songID: s.songID, trackNumber: s.track ?? t.number)
+                                 owned: true, playing: false, songID: s.songID, trackNumber: s.track ?? t.number, artist: individualTrackArtist(s.artist) ?? t.artist)
             }
-            return TrackItem(id: i, title: t.title, duration: clock(t.durationSeconds), format: "", owned: false, playing: false, songID: nil, trackNumber: t.number)
+            return TrackItem(id: i, title: t.title, duration: clock(t.durationSeconds), format: "", owned: false, playing: false, songID: nil, trackNumber: t.number, artist: t.artist)
         }
         for s in unmatched {
             out.append(TrackItem(id: out.count, title: s.title, duration: clock(Int(s.duration)), format: s.quality ?? "",
-                                 owned: true, playing: false, songID: s.songID, trackNumber: s.track))
+                                 owned: true, playing: false, songID: s.songID, trackNumber: s.track, artist: s.artist))
         }
         return out
     }
@@ -409,7 +409,7 @@ public final class LibraryModel {
         guard !listed.isEmpty else { return tracks(songs) }
         guard !songs.isEmpty else {
             return listed.enumerated().map {
-                TrackItem(id: $0.offset, title: $0.element.title, duration: clock($0.element.durationSeconds), format: "", owned: false, playing: false, trackNumber: $0.element.number)
+                TrackItem(id: $0.offset, title: $0.element.title, duration: clock($0.element.durationSeconds), format: "", owned: false, playing: false, trackNumber: $0.element.number, artist: $0.element.artist)
             }
         }
         var unmatched = songs
@@ -439,12 +439,12 @@ public final class LibraryModel {
         }
         var out: [TrackItem] = listed.enumerated().map { i, t in
             if let s = matched[i] {
-                return TrackItem(id: i, title: s.title, duration: clock(s.duration), format: quality(s), owned: true, playing: false, songID: s.id, trackNumber: s.track ?? t.number)
+                return TrackItem(id: i, title: s.title, duration: clock(s.duration), format: quality(s), owned: true, playing: false, songID: s.id, trackNumber: s.track ?? t.number, artist: individualTrackArtist(s.artist) ?? t.artist)
             }
-            return TrackItem(id: i, title: t.title, duration: clock(t.durationSeconds), format: "", owned: false, playing: false, songID: nil, trackNumber: t.number)
+            return TrackItem(id: i, title: t.title, duration: clock(t.durationSeconds), format: "", owned: false, playing: false, songID: nil, trackNumber: t.number, artist: t.artist)
         }
         for s in unmatched {
-            out.append(TrackItem(id: out.count, title: s.title, duration: clock(s.duration), format: quality(s), owned: true, playing: false, songID: s.id, trackNumber: s.track))
+            out.append(TrackItem(id: out.count, title: s.title, duration: clock(s.duration), format: quality(s), owned: true, playing: false, songID: s.id, trackNumber: s.track, artist: s.artist))
         }
         return out
     }
@@ -503,6 +503,7 @@ public final class LibraryModel {
 
     /// Other albums by the same artist among those already loaded.
     public func more(by album: AlbumItem) -> [AlbumItem] {
+        guard !isVariousArtists(album.artist) else { return [] }
         guard isLive else { return Fixtures.albums([1, 13, 11]) }
         var matches: [AlbumItem] = []
         var titles: Set<String> = []
@@ -661,7 +662,7 @@ public final class LibraryModel {
 
     static func tracks(_ songs: [NavidromeSong]) -> [TrackItem] {
         songs.enumerated().map { i, s in
-            TrackItem(id: i, title: s.title, duration: clock(s.duration), format: quality(s), owned: true, playing: false, songID: s.id, trackNumber: s.track)
+            TrackItem(id: i, title: s.title, duration: clock(s.duration), format: quality(s), owned: true, playing: false, songID: s.id, trackNumber: s.track, artist: s.artist)
         }
     }
 
@@ -678,4 +679,17 @@ public final class LibraryModel {
         if lossless.contains(fmt) { return fmt }
         return s.bitRate.map { "\(fmt) \($0)" } ?? fmt
     }
+}
+
+func isVariousArtists(_ name: String) -> Bool {
+    switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+    case "various artists", "various", "va", "v/a", "v.a.": true
+    default: false
+    }
+}
+
+func individualTrackArtist(_ artist: String?) -> String? {
+    guard let name = artist?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !name.isEmpty, !isVariousArtists(name) else { return nil }
+    return name
 }

@@ -73,6 +73,7 @@ public struct TrackItem: Identifiable, Equatable, Sendable {
     public var songID: String? = nil
     /// Track number reported by Navidrome or the Librarian, used when requesting a missing song.
     public var trackNumber: Int? = nil
+    public var artist: String? = nil
 }
 
 public struct SongRow: Identifiable, Equatable, Sendable {

@@ -115,7 +115,10 @@ struct NonOwnedAlbumPageTests {
         data: {"section":"album","album":{"release_group_mbid":"rg-1"}}
 
         event: section
-        data: {"section":"tracks","items":[{"title":"Track One","track_number":1,"duration_seconds":180},{"title":"Track Two","track_number":2,"duration_seconds":210}]}
+        data: {"section":"tracks","items":[{"title":"Track One","track_number":1,"duration_seconds":180,"artist":"Bark Psychosis"},{"title":"Track Two","track_number":2,"duration_seconds":210,"artist":"Talk Talk"}]}
+
+        event: section
+        data: {"section":"album_artists","items":[{"name":" Bark Psychosis ","key":"bark psychosis"},{"name":"Talk Talk","key":"talk talk"},{"name":"talk talk"},{"name":" "}]}
 
         event: section
         data: {"section":"similar_artists","items":[{"name":"Talk Talk","key":"talk talk","owned":true}]}
@@ -141,7 +144,7 @@ struct NonOwnedAlbumPageTests {
         let library = LibraryModel()
         library.apply(newest: [], first: [], artists: [], picks: [])
 
-        let album = AlbumItem(id: 7000, title: "Hex", artist: "Bark Psychosis", year: 1994, genre: "", format: "", owned: false, hue: 10, suggestedTracks: ["Provisional"])
+        let album = AlbumItem(id: 7000, title: "Compilation", artist: "Various Artists", year: 1994, genre: "", format: "", owned: false, hue: 10, suggestedTracks: ["Provisional"])
         await library.loadTracks(for: album, navidrome: nil, librarian: nil, related: model)
         #expect(library.tracks.map(\.title) == ["Provisional"])
 
@@ -160,6 +163,8 @@ struct NonOwnedAlbumPageTests {
         #expect(model.albums.map(\.title) == ["Spirit of Eden"])
         #expect(library.tracks.map(\.title) == ["Track One", "Track Two"])
         #expect(library.tracks.map(\.duration) == ["3:00", "3:30"])
+        #expect(library.tracks.map(\.artist) == ["Bark Psychosis", "Talk Talk"])
+        #expect(model.albumArtists.map(\.name) == ["Bark Psychosis", "Talk Talk"])
     }
 
     @MainActor

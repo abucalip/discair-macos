@@ -60,10 +60,12 @@ public struct RelatedTrack: Decodable, Equatable, Sendable {
     public let number: Int?
     public let durationSeconds: Int?
     public let owned: Bool?
-    enum CodingKeys: String, CodingKey { case title, number = "track_number", durationSeconds = "duration_seconds", owned }
+    public let artist: String?
+    enum CodingKeys: String, CodingKey { case title, number = "track_number", durationSeconds = "duration_seconds", owned, artist }
 
-    public init(title: String, number: Int? = nil, durationSeconds: Int? = nil, owned: Bool? = nil) {
+    public init(title: String, number: Int? = nil, durationSeconds: Int? = nil, owned: Bool? = nil, artist: String? = nil) {
         self.title = title; self.number = number; self.durationSeconds = durationSeconds; self.owned = owned
+        self.artist = artist
     }
 }
 

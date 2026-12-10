@@ -86,10 +86,11 @@ struct LibraryDetailAndSearchTests {
         ]
         let listed = [
             RelatedTrack(title: "Track One", number: 1, durationSeconds: 200, owned: true),
-            RelatedTrack(title: "Missing Track", number: 2, durationSeconds: 180, owned: false),
+            RelatedTrack(title: "Missing Track", number: 2, durationSeconds: 180, owned: false, artist: "Guest Artist"),
         ]
         let merged = LibraryModel.mergeTracks(owned: owned, listed: listed)
         #expect(merged.count == 2)
+        #expect(merged.map(\.artist) == ["Artist", "Guest Artist"])
         #expect(merged[0].owned && merged[0].songID == "nd-1" && merged[0].format == "FLAC 16/44")
         #expect(!merged[1].owned && merged[1].songID == nil && merged[1].title == "Missing Track")
     }
