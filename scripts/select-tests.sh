@@ -19,6 +19,9 @@ while IFS= read -r f; do
     Sources/DiscairNavidrome/*)  add Navidrome Audio UI ;;
     Tests/DiscairLibrarianTests/LibraryMigrationClientTests.swift|Tests/DiscairLibrarianTests/Fixtures/m1_*.json)
       add LibraryMigration ;;
+    Sources/DiscairLibrarian/Related.swift) add Librarian UI DetailPages ;;
+    Sources/DiscairUI/Model/LibraryModel.swift|Sources/DiscairUI/Model/Fixtures.swift|Tests/DiscairUITests/LibraryDetailAndSearchTests.swift)
+      add UI DetailPages ;;
     Sources/DiscairUI/Model/RelatedModel.swift|Tests/DiscairUITests/NonOwnedAlbumPageTests.swift) add DetailPages ;;
     Sources/DiscairUI/Themes/Cupertino/CupertinoArtist.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoAlbum.swift|Sources/DiscairUI/Chrome/ArtistCollage.swift|Sources/DiscairUI/Chrome/ArtistPageParts.swift|Sources/DiscairUI/Chrome/RelatedGrids.swift|Sources/DiscairUI/Chrome/FlipCover.swift|Sources/DiscairUI/Chrome/CoverView.swift|Sources/DiscairUI/Model/AlbumCredits.swift|Tests/DiscairUITests/HeroAlignmentTests.swift)
       add DetailPages ;;
