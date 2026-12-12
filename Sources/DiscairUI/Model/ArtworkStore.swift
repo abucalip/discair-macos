@@ -7,6 +7,33 @@ import ImageIO
 import Observation
 import SwiftUI
 
+/// Evict the oldest metadata without retaining the image payloads.
+struct ArtworkMetadataCache<Value> {
+    let limit: Int
+    private var values: [String: Value] = [:]
+    private var order: [String] = []
+
+    init(limit: Int) { self.limit = limit }
+
+    subscript(key: String) -> Value? {
+        get { values[key] }
+        set {
+            if newValue == nil {
+                order.removeAll { $0 == key }
+            } else if values[key] == nil {
+                if order.count == limit { values.removeValue(forKey: order.removeFirst()) }
+                order.append(key)
+            }
+            values[key] = newValue
+        }
+    }
+
+    mutating func removeAll() {
+        values.removeAll()
+        order.removeAll()
+    }
+}
+
 /// Fetches and caches cover art through the active Navidrome profile. One request per cover and size; redirects are
 /// refused like every other call. Covers are kept in memory; with the optional media cache on they are also kept on disk,
 /// so they still show offline.
@@ -25,7 +52,18 @@ public final class ArtworkStore {
         if now().timeIntervalSince(at) < Self.retryAfter { return true }
         failed[key] = nil; return false
     }
-    private func block(_ key: String) { failed[key] = now() }
+    @ObservationIgnored private var lastSweep = Date.distantPast
+    var failureCount: Int { failed.count }
+
+    func block(_ key: String) {
+        let date = now()
+        if date.timeIntervalSince(lastSweep) >= Self.retryAfter {
+            failed = failed.filter { date.timeIntervalSince($0.value) < Self.retryAfter }
+            lastSweep = date
+        }
+        if failed.count >= 1024, let victim = failed.keys.first { failed[victim] = nil }
+        failed[key] = date
+    }
 
     /// Settings "Reset saved data": forgets every cover held in memory and every failure; views ask again.
     public func resetAll() {
@@ -49,11 +87,11 @@ public final class ArtworkStore {
     }()
     @ObservationIgnored private var imageLoads: [String: AlbumLoad] = [:]
     @ObservationIgnored private var indexLoads: [String: IndexLoad] = [:]
-    @ObservationIgnored private var indexes: [String: ArtworkIndex] = [:]
+    @ObservationIgnored private var indexes = ArtworkMetadataCache<ArtworkIndex>(limit: 128)
     /// The owner's cover picks (docs/archive/completed/artwork.md, idea 7), library album id to artwork image id. Views read it, so a new pick redraws.
     public private(set) var choices: [String: Int] = [:]
     /// Release group of an album by artist and title, found once per album (Now Playing has no album page to read it from).
-    @ObservationIgnored private var releaseGroups: [String: String] = [:]
+    @ObservationIgnored private var releaseGroups = ArtworkMetadataCache<String>(limit: 512)
 
     private final class AlbumLoad: @unchecked Sendable {
         let task: Task<NSImage?, Never>

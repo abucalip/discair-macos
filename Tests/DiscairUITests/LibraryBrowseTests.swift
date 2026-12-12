@@ -5,6 +5,32 @@ import Testing
 
 @MainActor
 struct LibraryBrowseTests {
+    @Test func directoryExpiresAndCannotCrossConnections() throws {
+        let browse = LibraryBrowse()
+        let start = ContinuousClock.now
+        let artists = try page("A", cursor: nil, snapshot: "one").items
+        browse.cacheArtists(artists, connection: 0, at: start)
+        #expect(browse.cachedArtists(at: start)?.first?.name == "A")
+        #expect(browse.cachedArtists(at: start.advanced(by: .seconds(300))) == nil)
+        browse.configure(nil)
+        browse.cacheArtists(artists, connection: 0, at: start)
+        #expect(browse.cachedArtists(at: start) == nil)
+    }
+
+    @Test func convertsOnlyIncomingPagesAndRestartsOnSnapshotChange() async {
+        var starts: [Int] = []
+        let browse = MappedBrowsePage<LibraryArtist, String> { items, start in
+            starts.append(start)
+            return items.map { $0.name }
+        }
+        await browse.start { _ in try page("A", cursor: "b", snapshot: "1") }
+        await browse.more { _ in try page("B", cursor: "c", snapshot: "1") }
+        #expect(browse.items == ["A", "B"])
+        await browse.more { cursor in try page(cursor == nil ? "New" : "Old", cursor: nil, snapshot: "2") }
+        #expect(starts == [0, 1, 0])
+        #expect(browse.items == ["New"])
+    }
+
     private func page(_ name: String, cursor: String?, snapshot: String, state: String = "fresh") throws -> LibraryPage<LibraryArtist> {
         let item: [String: Any] = ["id": name, "key": name.lowercased(), "name": name, "album_count": 1]
         let data = try JSONSerialization.data(withJSONObject: [

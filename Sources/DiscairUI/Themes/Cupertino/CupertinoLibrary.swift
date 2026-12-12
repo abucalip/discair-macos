@@ -10,7 +10,9 @@ struct CupertinoLibrary: View {
     /// Inside the Library page: no heading or source switch of its own.
     var embedded = false
     var filtered: [SongRow]?
-    @State private var browse = LibraryBrowsePage<LibraryTrack>()
+    @State private var browse = MappedBrowsePage<LibraryTrack, SongRow> { tracks, start in
+        tracks.enumerated().map { LibraryBrowse.song($0.element, index: start + $0.offset) }
+    }
     @State private var sortKey: SongColumn = .title
     @State private var ascending = true
     @State private var selected = 1
@@ -45,7 +47,7 @@ struct CupertinoLibrary: View {
 
     private var rows: [SongRow] {
         if browseClient != nil {
-            return browse.items.enumerated().map { LibraryBrowse.song($0.element, index: $0.offset) }
+            return browse.items
         }
         let source = state.tasteFilter == nil ? filtered ?? LibrarySearch.songs(state.library.songs, query: query)
             : LibrarySearch.songs(state.library.songs, query: query)

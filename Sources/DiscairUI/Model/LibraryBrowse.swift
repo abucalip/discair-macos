@@ -3,11 +3,17 @@ import DiscairLibrarian
 import Foundation
 import Observation
 
+typealias LibraryBrowsePage<Item: Decodable & Sendable> = MappedBrowsePage<Item, Item>
+
 /// Cursor state belongs to one collection and one set of query parameters.
 @MainActor
 @Observable
-final class LibraryBrowsePage<Item: Decodable & Sendable> {
-    private(set) var items: [Item] = []
+final class MappedBrowsePage<Item: Decodable & Sendable, Row> {
+    private(set) var items: [Row] = []
+    private let convert: ([Item], Int) -> [Row]
+
+    init(convert: @escaping ([Item], Int) -> [Row]) { self.convert = convert }
+    convenience init() where Item == Row { self.init { items, _ in items } }
     private(set) var nextCursor: String?
     private(set) var total: Int?
     private(set) var loading = false
@@ -55,7 +61,12 @@ final class LibraryBrowsePage<Item: Decodable & Sendable> {
                 error = page.indexState == .building ? "The library index is building." : "The library index is unavailable."
                 return
             }
-            if cursor == nil || changed { items = page.items } else { items += page.items }
+            if cursor == nil || changed {
+                items = convert(page.items, 0)
+            } else {
+                let rows = convert(page.items, items.count)
+                items += rows
+            }
             snapshot = page.snapshotAt
             total = page.total
             nextCursor = !changed && page.nextCursor == cursor ? nil : page.nextCursor
@@ -74,9 +85,22 @@ final class LibraryBrowse {
     let albums = LibraryBrowsePage<LibraryAlbum>()
     let recent = LibraryBrowsePage<LibraryAlbum>()
 
+    @ObservationIgnored private var directory: (artists: [LibraryArtist], expires: ContinuousClock.Instant)?
+
+    func cachedArtists(at now: ContinuousClock.Instant = .now) -> [LibraryArtist]? {
+        guard let directory, now < directory.expires else { return nil }
+        return directory.artists
+    }
+
+    func cacheArtists(_ artists: [LibraryArtist], connection: Int, at now: ContinuousClock.Instant = .now) {
+        guard connection == self.connection else { return }
+        directory = (artists, now.advanced(by: .seconds(300)))
+    }
+
     func configure(_ client: LibrarianClient?) {
         self.client = client
         connection += 1
+        directory = nil
         albums.reset()
         recent.reset()
     }

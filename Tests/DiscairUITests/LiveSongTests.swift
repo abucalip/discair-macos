@@ -353,9 +353,9 @@ private func make(proxied: Bool = true) -> (PlayerModel, FakeNowSource, RadioSta
 
     @Test func theMiniPlayerShowsTheSongOverArtistAndStation() {
         let live = LiveSession(stationID: "7", name: "FIP", logoPath: "", startedAt: Date(), phase: .playing)
-        let c = MiniPlayerContent(current: nil, upNext: [], live: live, liveNow: song("Air", "Playground Love"))
+        let c = MiniPlayerContent(current: nil, nextItem: nil, live: live, liveNow: song("Air", "Playground Love"))
         #expect(c.title == "Playground Love" && c.artist == "Air · FIP" && c.isLive)
-        let none = MiniPlayerContent(current: nil, upNext: [], live: live, liveNow: RadioNow(state: .noMetadata))
+        let none = MiniPlayerContent(current: nil, nextItem: nil, live: live, liveNow: RadioNow(state: .noMetadata))
         #expect(none.title == "FIP" && none.artist == "This station sends no track titles.")
     }
 
@@ -372,7 +372,7 @@ private func make(proxied: Bool = true) -> (PlayerModel, FakeNowSource, RadioSta
     }
 
     @Test func openLiveAlbumOpensUnownedMetadataAlbumOrFallsBackToArtist() async {
-        let state = AppState()
+        let state = AppState(output: FakeOutput())
         let source = FakeNowSource()
         let station = RadioStation(id: "7", name: "FIP", proxied: true, playableURL: "/radio/stream/tok7")
         state.player.liveBase = URL(string: "http://librarian.example.invalid:8689")

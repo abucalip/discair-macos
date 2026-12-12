@@ -12,6 +12,19 @@ private func songs(_ n: Int) -> [QueueItem] { (0..<n).map { QueueItem(songID: "s
 private func titles(_ q: PlayQueue) -> [String] { ([q.current].compactMap { $0 } + q.upNext).map(\.title) }
 
 @Suite("Play queue") struct PlayQueueTests {
+    @Test func directAccessFollowsPlayOrder() {
+        var q = PlayQueue()
+        #expect(q.firstUpNext == nil && q.upNextCount == 0)
+        q.set(songs(10))
+        var rng = Seeded(state: 12)
+        q.setShuffle(true, using: &rng)
+        for _ in 0..<10 {
+            #expect(q.firstUpNext == q.upNext.first)
+            #expect(q.upNextCount == q.upNext.count)
+            _ = q.advance(natural: true)
+        }
+    }
+
     @Test func startsAtTheChosenSongAndWalksForwardThenStops() {
         var q = PlayQueue(); q.set(songs(4), startAt: 1)
         #expect(q.current?.title == "T1" && q.upNext.map(\.title) == ["T2", "T3"])
