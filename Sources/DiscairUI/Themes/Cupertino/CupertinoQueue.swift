@@ -150,7 +150,7 @@ struct CupertinoQueueInspector: View {
                         .disabled(state.player.queue.isEmpty)
                 }
                 Button("Clear") { if live { state.player.clearUpNext() } }.buttonStyle(CapsuleButtonStyle())
-                    .disabled(live && state.player.queue.upNext.isEmpty)
+                    .disabled(live && state.player.queue.upNextCount == 0)
             }
             .padding(.top, 8)
         }
@@ -208,9 +208,9 @@ struct CupertinoQueueInspector: View {
 
     private var liveSummary: String {
         let p = state.player
-        let up = p.queue.upNext
-        let minutes = Int(up.reduce(0) { $0 + $1.duration } / 60)
-        return up.isEmpty ? "Nothing queued" : "\(up.count) to come · \(minutes) min"
+        let count = p.queue.upNextCount
+        let minutes = Int(p.queue.upNextDuration / 60)
+        return count == 0 ? "Nothing queued" : "\(count) to come · \(minutes) min"
     }
 
     @ViewBuilder private var liveRows: some View {

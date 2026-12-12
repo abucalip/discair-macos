@@ -9,31 +9,31 @@ struct MiniPlayerTests {
     private func item(_ t: String, _ a: String = "Artist") -> QueueItem { QueueItem(songID: t, title: t, artist: a) }
 
     @Test func emptyQueueShowsNothingPlayingAndNothingNext() {
-        let c = MiniPlayerContent(current: nil, upNext: [])
+        let c = MiniPlayerContent(current: nil, nextItem: nil)
         #expect(c.title == "Nothing playing")
         #expect(!c.hasSong)
         #expect(c.next == nil)
     }
 
     @Test func peeksAtTheFirstSongInUpNextOnly() {
-        let c = MiniPlayerContent(current: item("One"), upNext: [item("Two", "B"), item("Three")])
+        let c = MiniPlayerContent(current: item("One"), nextItem: item("Two", "B"))
         #expect(c.hasSong)
         #expect(c.title == "One")
         #expect(c.next == "Two · B")
     }
 
     @Test func lastSongHasNoNext() {
-        #expect(MiniPlayerContent(current: item("One"), upNext: []).next == nil)
+        #expect(MiniPlayerContent(current: item("One"), nextItem: nil).next == nil)
     }
 
     @Test func nextWithoutArtistShowsTitleAlone() {
-        #expect(MiniPlayerContent(current: item("One"), upNext: [item("Two", "")]).next == "Two")
+        #expect(MiniPlayerContent(current: item("One"), nextItem: item("Two", "")).next == "Two")
     }
 
     @Test(arguments: ThemeID.allCases)
     func rendersMiniWindow(theme: ThemeID) throws {
         RenderMode.offscreenScreenshot = true
-        let state = AppState(themeID: theme, screen: .home)
+        let state = AppState(themeID: theme, screen: .home, output: FakeOutput())
         state.player.play([QueueItem(songID: "a", title: "After the Flood", artist: "Talk Talk", duration: 300),
                            QueueItem(songID: "b", title: "Glory Box", artist: "Portishead", duration: 200)])
         let size = MiniPlayerView.size
@@ -53,7 +53,7 @@ struct MiniPlayerTests {
 
     @Test func aStationShowsItsNameOnAirAndNoNextLine() {
         let live = LiveSession(stationID: "fip", name: "FIP", logoPath: "", startedAt: Date(), phase: .playing)
-        let c = MiniPlayerContent(current: item("One"), upNext: [item("Two")], live: live)
+        let c = MiniPlayerContent(current: item("One"), nextItem: item("Two"), live: live)
         #expect(c.isLive && !c.hasSong)
         #expect(c.title == "FIP" && c.artist == "On air")
         #expect(c.next == nil)
@@ -61,12 +61,12 @@ struct MiniPlayerTests {
 
     @Test func aStationThatIsNotPlayingYetSaysWhy() {
         var live = LiveSession(stationID: "fip", name: "FIP", logoPath: "", startedAt: Date(), phase: .reconnecting)
-        #expect(MiniPlayerContent(current: nil, upNext: [], live: live).artist == "Reconnecting…")
+        #expect(MiniPlayerContent(current: nil, nextItem: nil, live: live).artist == "Reconnecting…")
         live.phase = .unreachable
-        #expect(MiniPlayerContent(current: nil, upNext: [], live: live).artist == "Station unreachable")
+        #expect(MiniPlayerContent(current: nil, nextItem: nil, live: live).artist == "Station unreachable")
     }
 
     @Test func aSongIsNotLive() {
-        #expect(!MiniPlayerContent(current: item("One"), upNext: []).isLive)
+        #expect(!MiniPlayerContent(current: item("One"), nextItem: nil).isLive)
     }
 }

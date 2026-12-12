@@ -10,10 +10,10 @@ struct LibraryBrowseRequest: Hashable {
 }
 
 /// Place in lazy scroll content so approaching the end triggers the next cursor.
-struct LibraryBrowseFooter<Item: Decodable & Sendable>: View {
-    let page: LibraryBrowsePage<Item>
+struct LibraryBrowseFooter<Item: Decodable & Sendable, Row>: View {
+    let page: MappedBrowsePage<Item, Row>
     let request: LibraryBrowseRequest
-    let fetch: LibraryBrowsePage<Item>.Fetch
+    let fetch: MappedBrowsePage<Item, Row>.Fetch
     var prefetch = true
 
     var body: some View {

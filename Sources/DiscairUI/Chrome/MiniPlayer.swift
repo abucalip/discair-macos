@@ -14,7 +14,7 @@ struct MiniPlayerContent: Equatable {
     /// "next" line.
     var isLive = false
 
-    init(current: QueueItem?, upNext: [QueueItem], live: LiveSession? = nil, liveNow: RadioNow? = nil) {
+    init(current: QueueItem?, nextItem: QueueItem?, live: LiveSession? = nil, liveNow: RadioNow? = nil) {
         if let live {
             isLive = true; hasSong = false
             let line = LiveSongLine.of(liveNow, phase: live.phase)
@@ -27,7 +27,7 @@ struct MiniPlayerContent: Equatable {
         hasSong = current != nil
         title = current?.title ?? "Nothing playing"
         artist = current?.artist ?? ""
-        next = upNext.first.map { $0.artist.isEmpty ? $0.title : "\($0.title) · \($0.artist)" }
+        next = nextItem.map { $0.artist.isEmpty ? $0.title : "\($0.title) · \($0.artist)" }
     }
 }
 
@@ -53,7 +53,7 @@ public struct MiniPlayerView: View {
     }
 
     public var body: some View {
-        let content = MiniPlayerContent(current: p.current, upNext: p.queue.upNext, live: p.live, liveNow: p.liveNow)
+        let content = MiniPlayerContent(current: p.current, nextItem: p.queue.firstUpNext, live: p.live, liveNow: p.liveNow)
         Group {
             if let live = p.live { liveBody(live, content) } else { songBody(content) }
         }

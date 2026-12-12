@@ -66,7 +66,9 @@ struct CupertinoLibraryArtists: View {
             }
         }
         .task(id: [state.libraryBrowse.connection, retry]) {
-            directory = nil
+            let browse = state.libraryBrowse
+            let connection = browse.connection
+            directory = retry == 0 ? browse.cachedArtists() : nil
             profiles = nil
             insights = nil
             error = nil
@@ -80,9 +82,12 @@ struct CupertinoLibraryArtists: View {
             async let taste = try? client.taste()
             async let recent = try? client.recentArtistInsights()
             do {
-                let rows = try await loadDirectory(client)
-                guard !Task.isCancelled else { return }
-                directory = rows
+                if directory == nil {
+                    let rows = try await loadDirectory(client)
+                    guard !Task.isCancelled, connection == browse.connection else { return }
+                    browse.cacheArtists(rows, connection: connection)
+                    directory = rows
+                }
                 let response = await taste
                 guard !Task.isCancelled else { return }
                 profiles = response?.profiles

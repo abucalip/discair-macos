@@ -39,6 +39,8 @@ while IFS= read -r f; do
       add Artwork ;;
     Sources/DiscairLibrarian/*)  add Librarian UI ;;
     Sources/DiscairAudio/MediaCache.swift|Tests/DiscairAudioTests/MediaCacheTests.swift) add MediaCache ;;
+    Sources/DiscairAudio/PlayQueue.swift|Sources/DiscairUI/Chrome/MiniPlayer.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoQueue.swift)
+      add Player QueueWorkspace Audio UI ;;
     Sources/DiscairAudio/*)      add Audio UI ;;
     Sources/DiscairUI/Themes/Cupertino/CupertinoGenresTab.swift|Sources/DiscairUI/Themes/Cupertino/CupertinoGenreTiles.swift|Tests/DiscairUITests/CupertinoGenresTabTests.swift)
       add GenresTab ;;
@@ -63,7 +65,7 @@ while IFS= read -r f; do
     Sources/DiscairUI/Themes/Cupertino/CupertinoLibraryBrowse.swift)
       add GenresTab ;;
     Sources/DiscairUI/Model/LibraryBrowse.swift|Tests/DiscairUITests/LibraryBrowseTests.swift|Tests/DiscairUITests/LibraryDetailAndSearchTests.swift)
-      add LibraryBrowse UI ;;
+      add LibraryBrowse UI ArtistsTab ;;
     Sources/DiscairUI/Chrome/CommandPaletteView.swift|Sources/DiscairUI/Model/CommandPalette.swift|Tests/DiscairUITests/CommandPaletteTests.swift)
       add CommandPaletteTests ;;
     Sources/DiscairUI/Model/AppState.swift|Tests/DiscairUITests/CupertinoPagesRenderTests.swift)
@@ -137,7 +139,7 @@ if [ "$picked" = " " ]; then echo "tests=none"; else
     *" Playlists "*) regex="$regex${regex:+|}PlayQueueTests|StreamURLTests|ScrobbleClientTests|ScrobbleTrackerTests" ;;
   esac
   case "$picked" in
-    *" Player "*) regex="$regex${regex:+|}PlayerModelTests|GrowingFailureTests|WaveformPlaybackTests|PlaylistInboxPlaybackTests|LiveSessionTests|ReconnectModelTests" ;;
+    *" Player "*) regex="$regex${regex:+|}PlayQueueTests|MiniPlayerTests|LiveSongTests|PlayerModelTests|GrowingFailureTests|WaveformPlaybackTests|PlaylistInboxPlaybackTests|LiveSessionTests|ReconnectModelTests" ;;
   esac
   case "$picked" in
     *" DetailPages "*) regex="$regex${regex:+|}HeroAlignmentTests|NonOwnedAlbumPageTests|UnownedArtistAndRetryTests|LibraryDetailAndSearchTests|CollageLayoutTests|ArtworkStoreTests|ArtworkBackdropTests|ArtistAlbumHitTests|LibraryModelTests|AlbumCreditsDossierTests|ArtistBioWrappingTests|FlipCoverHitTests" ;;

@@ -146,6 +146,23 @@ final class Counter: @unchecked Sendable {
 
 @MainActor
 struct ArtworkStoreTests {
+    @Test func metadataAndFailuresStayBounded() {
+        var cache = ArtworkMetadataCache<Int>(limit: 2)
+        cache["one"] = 1
+        cache["two"] = 2
+        cache["two"] = 22
+        cache["three"] = 3
+        #expect(cache["one"] == nil && cache["two"] == 22 && cache["three"] == 3)
+        let store = ArtworkStore()
+        let start = Date()
+        store.now = { start }
+        for i in 0...1024 { store.block(String(i)) }
+        #expect(store.failureCount == 1024)
+        store.now = { start.addingTimeInterval(300) }
+        store.block("new")
+        #expect(store.failureCount == 1)
+    }
+
     private func builder() throws -> StreamURLBuilder {
         try StreamURLBuilder(baseURL: URL(string: "http://192.168.1.87:4533")!,
                              auth: SubsonicAuth(credential: Credential(username: "owner", password: "pw")))

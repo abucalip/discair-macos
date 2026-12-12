@@ -100,6 +100,18 @@ public struct PlayQueue: Equatable, Sendable {
     public var currentIndex: Int? { cursor.map { order[$0] } }
     public var isEmpty: Bool { items.isEmpty }
 
+    public var upNextCount: Int { cursor.map { order.count - $0 - 1 } ?? 0 }
+
+    public var firstUpNext: QueueItem? {
+        guard let cursor, cursor + 1 < order.count else { return nil }
+        return items[order[cursor + 1]]
+    }
+
+    public var upNextDuration: Double {
+        guard let cursor else { return 0 }
+        return order[(cursor + 1)...].reduce(0) { $0 + items[$1].duration }
+    }
+
     /// Songs after the current one, in play order (what the Up Next list shows).
     public var upNext: [QueueItem] {
         guard let c = cursor else { return [] }
@@ -181,7 +193,7 @@ public struct PlayQueue: Equatable, Sendable {
 
     /// Removes a song from Up Next by its position in `upNext`.
     public mutating func removeUpNext(at offset: Int) {
-        guard let c = cursor, upNext.indices.contains(offset) else { return }
+        guard let c = cursor, (0..<upNextCount).contains(offset) else { return }
         let removed = order[c + 1 + offset]
         items.remove(at: removed)
         order = order.enumerated().filter { $0.offset != c + 1 + offset }.map { $0.element > removed ? $0.element - 1 : $0.element }
@@ -189,7 +201,7 @@ public struct PlayQueue: Equatable, Sendable {
 
     /// Moves a song inside Up Next (a button path for reordering, so it never needs a drag).
     public mutating func moveUpNext(from: Int, to: Int) {
-        guard let c = cursor, upNext.indices.contains(from), upNext.indices.contains(to), from != to else { return }
+        guard let c = cursor, (0..<upNextCount).contains(from), (0..<upNextCount).contains(to), from != to else { return }
         if shuffle {
             let v = order.remove(at: c + 1 + from)
             order.insert(v, at: c + 1 + to)
@@ -230,7 +242,7 @@ public struct PlayQueue: Equatable, Sendable {
 
     /// Jumps to a song in Up Next by its position there.
     public mutating func jump(upNext offset: Int) {
-        guard let c = cursor, upNext.indices.contains(offset) else { return }
+        guard let c = cursor, (0..<upNextCount).contains(offset) else { return }
         cursor = c + 1 + offset
     }
 
